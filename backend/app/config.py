@@ -1,0 +1,19 @@
+"""Application settings, read from environment variables or a .env file."""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # SQLite for local development; set a PostgreSQL URL in deployment.
+    database_url: str = "sqlite:///./cvere.db"
+
+    # Self-hosted model served by Ollama. No external AI service is used.
+    llm_base_url: str = "http://localhost:11434"
+    llm_model: str = "qwen2.5:3b"
+
+    upload_dir: str = "data/uploads"
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+
+settings = Settings()

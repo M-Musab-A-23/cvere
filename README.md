@@ -1,2 +1,59 @@
-# cvere
-CVERE - evidence verifying multiagent hiring pipeline
+# CVere
+
+*Pronounced "severe".* An evidence-verifying, multiagent hiring pipeline: job posting, application, screening, shortlisting, interview scheduling, interview, and decision. AI agents gather and check the evidence; people make every decision. All models are self-hosted.
+
+Final Year Design Project, BESE, SEECS, NUST.
+Team: Muhammad Musab Abdullah, Abdul Manan, Abdul Rehman.
+Advisor: Dr. Syed Imran Ali. Co-Advisor: Prof. Maajid Maqbool.
+
+## Repository layout
+
+```
+agents/       rubric generator, section agents, verification
+backend/      FastAPI app, database models, pipeline stages
+frontend/     React app: careers page, candidate portal, recruiter workspace
+evaluation/   baselines B1 to B3 and the experiment harness
+docs/         SRS, SDS, test plan
+```
+
+## Getting started (Windows, PowerShell)
+
+Requirements: Python 3.11 or newer, Node 20 or newer, and [Ollama](https://ollama.com) for the local model.
+
+**1. Local model**
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+**2. Backend**, from the repository root:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r backend\requirements.txt
+copy .env.example .env
+uvicorn backend.app.main:app --reload
+```
+
+API docs: http://localhost:8000/docs
+
+**3. Frontend**, in a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+App: http://localhost:5173
+
+**4. Tests**, from the repository root:
+
+```powershell
+pytest backend
+```
+
+## Data handling
+
+Candidate CVs and evaluation data live in `data/` and model weights in `models/`. Both are excluded from git and must never be committed.
