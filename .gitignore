@@ -218,3 +218,26 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------- CVere ----------
+# secrets
+.env
+*.env
+!.env.example
+
+# candidate data and evaluation sets (never commit)
+data/
+
+# model weights (too large for git)
+models/
+*.gguf
+*.safetensors
+*.bin
+
+# local development database
+*.db
+*.sqlite3
+
+# frontend
+node_modules/
+frontend/dist/

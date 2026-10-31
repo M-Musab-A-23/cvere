@@ -1,0 +1,197 @@
+"""Database tables for the seven-stage hiring pipeline.
+
+Stage 1 Job posting        -> Job, Rubric
+Stage 2 Application        -> Candidate, Application, Profile
+Stage 3 Screening          -> EvidenceRecord, DimensionScore
+Stage 4 Shortlisting       -> Application.stage
+Stage 5 Scheduling         -> InterviewSlot
+Stage 6 Interview          -> Scorecard
+Stage 7 Decision and offer -> Decision
+Every stage                -> AuditLog
+"""
+import enum
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+class JobStatus(str, enum.Enum):
+    open = "open"
+    closed = "closed"
+
+
+class ApplicationStage(str, enum.Enum):
+    applied = "applied"
+    screened = "screened"
+    shortlisted = "shortlisted"
+    scheduled = "scheduled"
+    interviewed = "interviewed"
+    decided = "decided"
+
+
+class Verdict(str, enum.Enum):
+    unchecked = "unchecked"
+    supported = "supported"
+    partly_supported = "partly_supported"
+    contradicted = "contradicted"
+    unverifiable = "unverifiable"
+
+
+class SourceType(str, enum.Enum):
+    cv_span = "cv_span"
+    linked_work = "linked_work"
+    certificate = "certificate"
+    scorecard = "scorecard"
+
+
+class Outcome(str, enum.Enum):
+    hire = "hire"
+    reject = "reject"
+
+
+# ---------- Stage 1: job posting ----------
+class Job(Base):
+    __tablename__ = "jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.open)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    rubrics: Mapped[list["Rubric"]] = relationship(back_populates="job", cascade="all, delete-orphan")
+    applications: Mapped[list["Application"]] = relationship(back_populates="job")
+
+
+class Rubric(Base):
+    """Evaluation dimensions generated for one job; stored and reused for every candidate."""
+    __tablename__ = "rubrics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    # [{"dimension": str, "description": str, "evidence_types": [str], "weight": float}]
+    dimensions: Mapped[list] = mapped_column(JSON)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    job: Mapped[Job] = relationship(back_populates="rubrics")
+
+
+# ---------- Stage 2: application ----------
+class Candidate(Base):
+    __tablename__ = "candidates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    applications: Mapped[list["Application"]] = relationship(back_populates="candidate")
+
+
+class Application(Base):
+    __tablename__ = "applications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id"))
+    cv_path: Mapped[str] = mapped_column(String(500))
+    consent_given: Mapped[bool] = mapped_column(Boolean, default=False)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    stage: Mapped[ApplicationStage] = mapped_column(Enum(ApplicationStage), default=ApplicationStage.applied)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    job: Mapped[Job] = relationship(back_populates="applications")
+    candidate: Mapped[Candidate] = relationship(back_populates="applications")
+    profile: Mapped["Profile | None"] = relationship(back_populates="application", uselist=False)
+    evidence: Mapped[list["EvidenceRecord"]] = relationship(back_populates="application")
+    scores: Mapped[list["DimensionScore"]] = relationship(back_populates="application")
+
+
+class Profile(Base):
+    """Structured profile parsed from the CV, plus the links it contains."""
+    __tablename__ = "profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    data: Mapped[dict] = mapped_column(JSON)
+    links: Mapped[list] = mapped_column(JSON, default=list)
+
+    application: Mapped[Application] = relationship(back_populates="profile")
+
+
+# ---------- Stage 3: screening ----------
+class EvidenceRecord(Base):
+    """One finding in the common form every agent and stage uses."""
+    __tablename__ = "evidence_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
+    claim: Mapped[str] = mapped_column(Text)
+    source_type: Mapped[SourceType] = mapped_column(Enum(SourceType))
+    source_ref: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[Verdict] = mapped_column(Enum(Verdict), default=Verdict.unchecked)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    produced_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    application: Mapped[Application] = relationship(back_populates="evidence")
+
+
+class DimensionScore(Base):
+    __tablename__ = "dimension_scores"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
+    rubric_id: Mapped[int] = mapped_column(ForeignKey("rubrics.id"))
+    dimension: Mapped[str] = mapped_column(String(200))
+    score: Mapped[float] = mapped_column(Float)  # 0 to 5
+    rationale: Mapped[str] = mapped_column(Text)
+    citations: Mapped[list] = mapped_column(JSON, default=list)  # evidence record ids
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    application: Mapped[Application] = relationship(back_populates="scores")
+
+
+# ---------- Stages 5 and 6: scheduling and interview ----------
+class InterviewSlot(Base):
+    __tablename__ = "interview_slots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
+    interviewer: Mapped[str] = mapped_column(String(200))
+    starts_at: Mapped[datetime] = mapped_column(DateTime)
+    ends_at: Mapped[datetime] = mapped_column(DateTime)
+    application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"), nullable=True)
+
+
+class Scorecard(Base):
+    __tablename__ = "scorecards"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
+    interviewer: Mapped[str] = mapped_column(String(200))
+    overall: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    # {"<evidence_record_id>": "confirmed" | "refuted" | "not_discussed"}
+    claim_verdicts: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+# ---------- Stage 7: decision ----------
+class Decision(Base):
+    __tablename__ = "decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    outcome: Mapped[Outcome] = mapped_column(Enum(Outcome))
+    decided_by: Mapped[str] = mapped_column(String(200))
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+# ---------- every stage ----------
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor: Mapped[str] = mapped_column(String(200))
+    action: Mapped[str] = mapped_column(String(100))
+    entity_type: Mapped[str] = mapped_column(String(100))
+    entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
