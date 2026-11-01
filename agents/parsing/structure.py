@@ -2,13 +2,14 @@
 import json
 import logging
 import re
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
 from backend.app import llm
 
-from .links import find_links
-from .schema import Profile
+from .links import dedupe_key, find_links, normalise_url
+from .schema import Link, Profile
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,67 @@ def find_phone(text: str) -> str | None:
         if 9 <= len(re.sub(r"\D", "", value)) <= 15:
             return value
     return None
+
+
+def _blank(value: str | None) -> bool:
+    return value is None or not value.strip()
+
+
+# list field -> fields that identify an entry; an entry where all of them are empty is dropped
+_IDENTIFYING = {
+    "education": ("institution", "degree"),
+    "experience": ("title", "organization"),
+    "projects": ("name",),
+    "publications": ("title",),
+    "certifications": ("name",),
+}
+
+
+def clean_entries(profile: Profile) -> None:
+    """Drop entries with no identifying fields, then exact duplicates."""
+    for field, keys in _IDENTIFYING.items():
+        kept, seen = [], []
+        for entry in getattr(profile, field):
+            if all(_blank(getattr(entry, key)) for key in keys):
+                continue
+            dumped = entry.model_dump()
+            if dumped in seen:
+                continue
+            seen.append(dumped)
+            kept.append(entry)
+        setattr(profile, field, kept)
+
+
+def _squash(value: str) -> str:
+    return re.sub(r"[-_]", "", value.lower())
+
+
+def _reconcile(raw: str | None, by_key: dict[str, Link]) -> str | None:
+    """Replace a model-supplied link with the deterministic one it matches, or null if none does."""
+    url = normalise_url(raw) if raw and raw.strip() else None
+    match = by_key.get(dedupe_key(url)) if url else None
+    return match.url if match else None
+
+
+def reconcile_links(profile: Profile) -> None:
+    """The model may not invent links: keep only those that deterministic extraction also found."""
+    by_key = {dedupe_key(link.url): link for link in profile.links if link.url}
+    for entry in (*profile.projects, *profile.publications, *profile.certifications):
+        entry.link = _reconcile(entry.link, by_key)
+
+    for entries, kind in ((profile.certifications, "certificate"), (profile.publications, "publication")):
+        candidates = [link for link in profile.links if link.kind == kind]
+        if len(entries) == 1 and len(candidates) == 1 and not entries[0].link:
+            entries[0].link = candidates[0].url
+
+    for project in profile.projects:
+        if project.link or _blank(project.name):
+            continue
+        name = _squash(project.name)
+        for link in profile.links:
+            if link.url and name in _squash(urlsplit(link.url).path):
+                project.link = link.url
+                break
 
 
 def _regex_profile(text: str) -> Profile:
@@ -75,7 +137,9 @@ def structure_profile_with_error(text: str, annotation_uris: list[str] | None = 
         logger.warning("Falling back to regex-only profile")
         profile = _regex_profile(text)
 
+    clean_entries(profile)
     profile.links = find_links(text, annotation_uris)
+    reconcile_links(profile)
     profile.email = profile.email or find_email(text)
     profile.phone = profile.phone or find_phone(text)
     return profile, (error if used_fallback else None)

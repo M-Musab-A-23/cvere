@@ -43,6 +43,13 @@ def test_find_links_normalises_classifies_and_dedupes():
     assert not any("example.com" in u for u in by_url)
 
 
+def test_bare_domains_need_known_host_or_path():
+    assert find_links("Built with socket.io, node.js and next.js") == []
+    assert [l.url for l in find_links("Code at github.com/user")] == ["https://github.com/user"]
+    assert [l.url for l in find_links("See myname.dev/portfolio")] == ["https://myname.dev/portfolio"]
+    assert [l.url for l in find_links("Uses https://socket.io today")] == ["https://socket.io"]
+
+
 def test_find_links_ignores_email_local_parts():
     assert find_links("Contact jane.me@example.com or john.doe@mail.co.uk") == []
 
@@ -125,8 +132,8 @@ def test_upload_stores_profile_and_reuses_candidate(job_client):
     client, job_id, tmp_path = job_client
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
     first = apply(client, job_id, pdf)
-    assert first.status_code == 201, first.text
-    assert first.json()["profile"]["email"] == "jane.doe@example.com"
+    assert first.status_code == 202, first.text
+    assert client.get(f"/api/applications/{first.json()['id']}").json()["profile"]["email"] == "jane.doe@example.com"
     second = apply(client, job_id, pdf)
     assert second.json()["candidate_id"] == first.json()["candidate_id"]
     saved = list((tmp_path / "uploads").iterdir())
@@ -163,8 +170,8 @@ def test_model_unreachable_keeps_application_as_partial(job_client):
     client, job_id, tmp_path = job_client  # the test config points the model client at a dead port
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
     response = apply(client, job_id, pdf)
-    assert response.status_code == 201
-    body = response.json()
+    assert response.status_code == 202
+    body = client.get(f"/api/applications/{response.json()['id']}").json()
     assert body["parse_status"] == "partial"
     assert body["parse_error"]
     assert body["profile"]["email"] == "jane.doe@example.com"
@@ -178,34 +185,43 @@ def test_successful_parse_logs_cv_parsed_and_get_returns_profile(job_client, mon
     client, job_id, tmp_path = job_client
     monkeypatch.setattr(structure.llm, "generate_json", lambda *a, **k: json.dumps({"name": "Jane Doe", "skills": ["Python"]}))
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
-    created = apply(client, job_id, pdf).json()
-    assert created["parse_status"] == "parsed" and created["parse_error"] is None
+    upload = apply(client, job_id, pdf)
+    assert upload.status_code == 202
+    created = upload.json()
+    assert created["parse_status"] == "pending" and created["profile"] is None
     assert [a for a, _ in audit_actions(created["id"])] == ["application_created", "cv_parsed"]
 
     fetched = client.get(f"/api/applications/{created['id']}")
     assert fetched.status_code == 200
     body = fetched.json()
-    assert body["parse_status"] == "parsed"
+    assert body["parse_status"] == "parsed" and body["parse_error"] is None
     assert body["profile"]["skills"] == ["Python"]
     assert any(l["kind"] == "code_repository" for l in body["profile"]["links"])
     assert body["consent_given"] is True
     assert client.get("/api/applications/99999").status_code == 404
 
 
+def test_unreadable_pdf_keeps_application_as_failed(job_client):
+    client, job_id, _ = job_client
+    response = apply(client, job_id, b"%PDF-1.4 this is not really a pdf")
+    assert response.status_code == 202
+    assert response.json()["parse_status"] == "failed"
+    assert [a for a, _ in audit_actions(response.json()["id"])] == ["application_created", "cv_parse_failed"]
+
+
 def test_unexpected_parser_error_keeps_application_as_failed(job_client, monkeypatch):
     client, job_id, tmp_path = job_client
 
-    def boom(path):
+    def boom(*args):
         raise RuntimeError("parser exploded")
 
-    monkeypatch.setattr("backend.app.routers.applications.parse_cv_with_error", boom)
+    monkeypatch.setattr("backend.app.routers.applications.structure_profile_with_error", boom)
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
     response = apply(client, job_id, pdf)
-    assert response.status_code == 201
-    body = response.json()
+    assert response.status_code == 202
+    body = client.get(f"/api/applications/{response.json()['id']}").json()
     assert body["parse_status"] == "failed"
     assert "parser exploded" in body["parse_error"]
-    assert client.get(f"/api/applications/{body['id']}").json()["parse_status"] == "failed"
     assert [a for a, _ in audit_actions(body["id"])] == ["application_created", "cv_parse_failed"]
 
 
@@ -218,3 +234,64 @@ def test_scanned_pdf_is_rejected_with_422(job_client):
     assert response.status_code == 422
     assert "No extractable text" in response.json()["detail"]
     assert not list((tmp_path / "uploads").iterdir())
+
+
+def run_structure(monkeypatch, reply, text="Jane Doe", uris=None):
+    monkeypatch.setattr(structure.llm, "generate_json", lambda *a, **k: json.dumps(reply))
+    return structure.structure_profile(text, uris)
+
+
+def test_empty_and_duplicate_entries_are_dropped(monkeypatch):
+    edu = {"institution": "NUST", "degree": "BSc", "start": "2019"}
+    reply = {
+        "education": [edu, {"institution": None, "degree": " ", "start": "2019"}, dict(edu)],
+        "experience": [{"title": None, "organization": None, "description": "x"}, {"title": "Dev"}],
+        "projects": [{"name": ""}, {"name": "A"}],
+        "publications": [{"venue": "V"}],
+        "certifications": [{"issuer": "Coursera"}],
+    }
+    profile = run_structure(monkeypatch, reply)
+    assert [e.institution for e in profile.education] == ["NUST"]
+    assert [e.title for e in profile.experience] == ["Dev"]
+    assert [p.name for p in profile.projects] == ["A"]
+    assert profile.publications == [] and profile.certifications == []
+
+
+def test_model_links_are_normalised_to_deterministic_or_nulled(monkeypatch):
+    reply = {
+        "projects": [
+            {"name": "Alpha", "link": "github.com/jane/alpha"},
+            {"name": "Beta", "link": "https://github.com/made/up"},
+        ],
+        "publications": [{"title": "P1", "link": "https://invented.example/paper"}],
+    }
+    text = "Jane\nhttps://github.com/jane/alpha/ and https://arxiv.org/abs/1"
+    profile = run_structure(monkeypatch, reply, text)
+    assert profile.projects[0].link == "https://github.com/jane/alpha"
+    assert profile.projects[1].link is None
+    # the invented publication link is nulled, then the single publication gets the single arxiv link
+    assert profile.publications[0].link == "https://arxiv.org/abs/1"
+
+
+def test_single_certification_gets_the_certificate_link(monkeypatch):
+    uris = ["https://www.coursera.org/account/accomplishments/verify/X1"]
+    one = run_structure(monkeypatch, {"certifications": [{"name": "DL"}]}, uris=uris)
+    assert one.certifications[0].link == uris[0]
+    two = run_structure(monkeypatch, {"certifications": [{"name": "DL"}, {"name": "ML"}]}, uris=uris)
+    assert [c.link for c in two.certifications] == [None, None]
+
+
+def test_single_publication_gets_the_publication_link(monkeypatch):
+    uris = ["https://doi.org/10.1/x"]
+    profile = run_structure(monkeypatch, {"publications": [{"title": "T"}]}, uris=uris)
+    assert profile.publications[0].link == uris[0]
+    none = run_structure(monkeypatch, {"publications": [{"title": "T"}]})
+    assert none.publications[0].link is None
+
+
+def test_project_link_attached_only_when_name_is_in_path(monkeypatch):
+    uris = ["https://github.com/jane/task-flow", "https://github.com/jane/other"]
+    reply = {"projects": [{"name": "TaskFlow"}, {"name": "Unrelated"}]}
+    profile = run_structure(monkeypatch, reply, uris=uris)
+    assert profile.projects[0].link == "https://github.com/jane/task-flow"
+    assert profile.projects[1].link is None

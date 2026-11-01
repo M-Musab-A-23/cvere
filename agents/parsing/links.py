@@ -34,11 +34,20 @@ _URL_RE = re.compile(
     re.IGNORECASE | re.VERBOSE,
 )
 _TRAILING = ".,;:!?)]}>'\""
-# Bare "domains" that are really file names or abbreviations are filtered by requiring a known-looking TLD
-# only when no scheme or path is given.
-_BARE_TLDS = {
-    "com", "org", "net", "io", "edu", "pk", "dev", "ai", "co", "me", "app", "info", "xyz", "uk", "us", "ly", "gov",
-}
+
+
+def _known_hosts() -> set[str]:
+    return {pattern.split("/")[0] for patterns in LINK_KINDS.values() for pattern in patterns}
+
+
+def _accept_bare(raw: str) -> bool:
+    """A scheme-less match is a link only on a known host or when it has a path (myname.dev/portfolio)."""
+    candidate = raw.rstrip(_TRAILING)
+    host, _, path = candidate.partition("/")
+    host = host.lower().removeprefix("www.")
+    if any(host == known or host.endswith("." + known) for known in _known_hosts()):
+        return True
+    return bool(path.strip("/"))
 
 
 def normalise_url(raw: str) -> str | None:
@@ -75,7 +84,7 @@ def classify(url: str) -> str:
     return "other"
 
 
-def _dedupe_key(url: str) -> str:
+def dedupe_key(url: str) -> str:
     return url.removeprefix("https://").removeprefix("http://").removeprefix("www.")
 
 
@@ -85,11 +94,8 @@ def find_links(text: str, annotation_uris: list[str] | None = None) -> list[Link
         raw = match.group(0)
         if text[match.end():match.end() + 1] == "@":  # local part of an email, e.g. jane.me@example.com
             continue
-        if not re.match(r"https?://", raw, re.IGNORECASE):
-            host = raw.split("/")[0].lower()
-            has_path = "/" in raw.rstrip(_TRAILING)
-            if not has_path and host.rsplit(".", 1)[-1] not in _BARE_TLDS:
-                continue
+        if not re.match(r"https?://", raw, re.IGNORECASE) and not _accept_bare(raw):
+            continue
         candidates.append(raw)
 
     links: list[Link] = []
@@ -98,8 +104,8 @@ def find_links(text: str, annotation_uris: list[str] | None = None) -> list[Link
         if raw.lower().startswith("mailto:"):
             continue
         url = normalise_url(raw)
-        if url is None or _dedupe_key(url) in seen:
+        if url is None or dedupe_key(url) in seen:
             continue
-        seen.add(_dedupe_key(url))
+        seen.add(dedupe_key(url))
         links.append(Link(url=url, kind=classify(url)))
     return links
