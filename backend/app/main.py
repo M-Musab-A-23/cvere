@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import Base, engine
-from .routers import jobs
+from .routers import applications, jobs
 
 
 @asynccontextmanager
@@ -28,6 +28,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(jobs.router)
+app.include_router(applications.router)
+app.include_router(applications.applications_router)
 
 
 @app.get("/api/health")

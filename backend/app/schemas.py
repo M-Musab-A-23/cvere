@@ -18,3 +18,15 @@ class JobOut(BaseModel):
     description: str
     status: JobStatus
     created_at: datetime
+
+
+class ApplicationOut(BaseModel):
+    id: int
+    job_id: int
+    candidate_id: int
+    stage: str
+    consent_given: bool
+    created_at: datetime | None = None
+    parse_status: str  # parsed | partial | failed
+    parse_error: str | None = None
+    profile: dict | None = None  # parsed profile, without the raw CV text
