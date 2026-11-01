@@ -1,0 +1,220 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from fpdf import FPDF
+
+from agents.parsing import structure
+from agents.parsing.extract import extract_text, extract_text_and_links
+from agents.parsing.links import find_links
+from agents.parsing.parse import parse_cv
+from agents.parsing.schema import Profile
+from backend.app.main import app
+
+CV_LINES = [
+    "Jane Doe",
+    "jane.doe@example.com | +92 300 1234567",
+    "Education: BSc Computer Science, NUST, 2023",
+    "Projects: see github.com/janedoe/cvere",
+]
+
+
+def make_pdf(path, lines=CV_LINES, link=None):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    for line in lines:
+        pdf.cell(0, 8, line, new_x="LMARGIN", new_y="NEXT")
+    if link:
+        pdf.cell(0, 8, "My portfolio", link=link, new_x="LMARGIN", new_y="NEXT")
+    pdf.output(str(path))
+    return str(path)
+
+
+def test_find_links_normalises_classifies_and_dedupes():
+    text = "Mail jane@example.com. Code: GitHub.com/jane/repo, https://github.com/jane/repo/ and linkedin.com/in/jane."
+    links = find_links(text, ["https://doi.org/10.1/abc", "https://www.coursera.org/verify/XYZ"])
+    by_url = {l.url: l.kind for l in links}
+    assert by_url["https://github.com/jane/repo"] == "code_repository"
+    assert by_url["https://linkedin.com/in/jane"] == "linkedin"
+    assert by_url["https://doi.org/10.1/abc"] == "publication"
+    assert by_url["https://www.coursera.org/verify/XYZ"] == "certificate"
+    assert len(links) == 4
+    assert not any("example.com" in u for u in by_url)
+
+
+def test_find_links_ignores_email_local_parts():
+    assert find_links("Contact jane.me@example.com or john.doe@mail.co.uk") == []
+
+
+def test_extract_text_and_annotation_links(tmp_path):
+    path = make_pdf(tmp_path / "cv.pdf", link="https://behance.net/jane")
+    text, uris = extract_text_and_links(path)
+    assert "Jane Doe" in text
+    assert "https://behance.net/jane" in uris
+    assert "Jane Doe" in extract_text(path)
+
+
+def test_extract_text_rejects_empty_pdf(tmp_path):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.output(str(tmp_path / "blank.pdf"))
+    with pytest.raises(ValueError, match="No extractable text"):
+        extract_text(str(tmp_path / "blank.pdf"))
+
+
+def test_structure_uses_model_but_overrides_links(monkeypatch):
+    reply = {"name": "Jane Doe", "skills": ["Python"], "links": [{"url": "https://fake.example", "kind": "other"}]}
+    monkeypatch.setattr(structure.llm, "generate_json", lambda *a, **k: json.dumps(reply))
+    profile = structure.structure_profile("Jane Doe\njane@example.com\n+92 300 1234567\ngithub.com/jane")
+    assert profile.name == "Jane Doe"
+    assert profile.skills == ["Python"]
+    assert profile.email == "jane@example.com"
+    assert profile.phone == "+92 300 1234567"
+    assert [l.url for l in profile.links] == ["https://github.com/jane"]
+
+
+def test_structure_retries_then_succeeds(monkeypatch):
+    replies = iter(['{"skills": "not a list"}', json.dumps({"name": "Jane"})])
+    prompts = []
+
+    def fake(prompt, system=None, **k):
+        prompts.append(prompt)
+        return next(replies)
+
+    monkeypatch.setattr(structure.llm, "generate_json", fake)
+    assert structure.structure_profile("Jane").name == "Jane"
+    assert "invalid" in prompts[1]
+
+
+def test_structure_falls_back_after_repeated_failures(monkeypatch, caplog):
+    calls = []
+    monkeypatch.setattr(structure.llm, "generate_json", lambda *a, **k: calls.append(1) or "{bad")
+    profile = structure.structure_profile("Jane Doe\njane@example.com")
+    assert len(calls) == 3
+    assert profile.email == "jane@example.com"
+    assert profile.name == "Jane Doe"
+    assert profile.skills == []
+    assert "Falling back" in caplog.text
+
+
+def test_parse_cv_falls_back_when_model_unreachable(tmp_path):
+    profile, text = parse_cv(make_pdf(tmp_path / "cv.pdf"))
+    assert isinstance(profile, Profile)
+    assert profile.email == "jane.doe@example.com"
+    assert "Jane Doe" in text
+
+
+@pytest.fixture
+def job_client(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.app.routers.applications.settings.upload_dir", str(tmp_path / "uploads"))
+    with TestClient(app) as client:
+        job_id = client.post("/api/jobs", json={"title": "Lecturer", "description": "Teach."}).json()["id"]
+        yield client, job_id, tmp_path
+
+
+def apply(client, job_id, pdf_bytes, consent="true", filename="cv.pdf"):
+    return client.post(
+        f"/api/jobs/{job_id}/applications",
+        data={"name": "Jane Doe", "email": "Jane@Example.com", "consent": consent},
+        files={"cv": (filename, pdf_bytes, "application/pdf")},
+    )
+
+
+def test_upload_stores_profile_and_reuses_candidate(job_client):
+    client, job_id, tmp_path = job_client
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    first = apply(client, job_id, pdf)
+    assert first.status_code == 201, first.text
+    assert first.json()["profile"]["email"] == "jane.doe@example.com"
+    second = apply(client, job_id, pdf)
+    assert second.json()["candidate_id"] == first.json()["candidate_id"]
+    saved = list((tmp_path / "uploads").iterdir())
+    assert len(saved) == 2 and all(p.name != "cv.pdf" for p in saved)
+
+    from backend.app.db import SessionLocal
+    from backend.app.models import Profile as ProfileRow
+
+    with SessionLocal() as db:
+        row = db.query(ProfileRow).filter_by(application_id=first.json()["id"]).one()
+        assert "Jane Doe" in row.data["raw_text"]
+        assert any(l["url"] == "https://github.com/janedoe/cvere" for l in row.links)
+
+
+def test_upload_validation(job_client):
+    client, job_id, tmp_path = job_client
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    assert apply(client, 99999, pdf).status_code == 404
+    assert apply(client, job_id, pdf, consent="false").status_code == 400
+    assert apply(client, job_id, b"not a pdf", filename="cv.txt").status_code == 400
+    assert apply(client, job_id, b"%PDF-" + b"0" * (5 * 1024 * 1024)).status_code == 400
+
+
+def audit_actions(application_id):
+    from backend.app.db import SessionLocal
+    from backend.app.models import AuditLog
+
+    with SessionLocal() as db:
+        rows = db.query(AuditLog).filter_by(entity_type="application", entity_id=application_id).order_by(AuditLog.id).all()
+        return [(r.action, r.detail) for r in rows]
+
+
+def test_model_unreachable_keeps_application_as_partial(job_client):
+    client, job_id, tmp_path = job_client  # the test config points the model client at a dead port
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    response = apply(client, job_id, pdf)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["parse_status"] == "partial"
+    assert body["parse_error"]
+    assert body["profile"]["email"] == "jane.doe@example.com"
+    assert "raw_text" not in body["profile"]
+    actions = audit_actions(body["id"])
+    assert [a for a, _ in actions] == ["application_created", "cv_parse_failed"]
+    assert actions[1][1]["error"] == body["parse_error"]
+
+
+def test_successful_parse_logs_cv_parsed_and_get_returns_profile(job_client, monkeypatch):
+    client, job_id, tmp_path = job_client
+    monkeypatch.setattr(structure.llm, "generate_json", lambda *a, **k: json.dumps({"name": "Jane Doe", "skills": ["Python"]}))
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    created = apply(client, job_id, pdf).json()
+    assert created["parse_status"] == "parsed" and created["parse_error"] is None
+    assert [a for a, _ in audit_actions(created["id"])] == ["application_created", "cv_parsed"]
+
+    fetched = client.get(f"/api/applications/{created['id']}")
+    assert fetched.status_code == 200
+    body = fetched.json()
+    assert body["parse_status"] == "parsed"
+    assert body["profile"]["skills"] == ["Python"]
+    assert any(l["kind"] == "code_repository" for l in body["profile"]["links"])
+    assert body["consent_given"] is True
+    assert client.get("/api/applications/99999").status_code == 404
+
+
+def test_unexpected_parser_error_keeps_application_as_failed(job_client, monkeypatch):
+    client, job_id, tmp_path = job_client
+
+    def boom(path):
+        raise RuntimeError("parser exploded")
+
+    monkeypatch.setattr("backend.app.routers.applications.parse_cv_with_error", boom)
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    response = apply(client, job_id, pdf)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["parse_status"] == "failed"
+    assert "parser exploded" in body["parse_error"]
+    assert client.get(f"/api/applications/{body['id']}").json()["parse_status"] == "failed"
+    assert [a for a, _ in audit_actions(body["id"])] == ["application_created", "cv_parse_failed"]
+
+
+def test_scanned_pdf_is_rejected_with_422(job_client):
+    client, job_id, tmp_path = job_client
+    blank = FPDF()
+    blank.add_page()
+    blank.output(str(tmp_path / "blank.pdf"))
+    response = apply(client, job_id, open(tmp_path / "blank.pdf", "rb").read())
+    assert response.status_code == 422
+    assert "No extractable text" in response.json()["detail"]
+    assert not list((tmp_path / "uploads").iterdir())
