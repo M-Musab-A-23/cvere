@@ -333,6 +333,37 @@ def test_project_link_attached_only_when_name_is_in_path(monkeypatch):
     assert profile.projects[1].link is None
 
 
+def test_bare_domain_rejected_when_first_segment_is_a_tech_name():
+    assert find_links("Stack: React.js/Node.js and Next.js/Node.js") == []
+    assert [link.url for link in find_links("See myname.dev/portfolio")] == [
+        "https://myname.dev/portfolio"
+    ]
+    assert [link.url for link in find_links("Uses https://react.js/docs")] == [
+        "https://react.js/docs"
+    ]
+
+
+def _project_link(name, url):
+    from agents.parsing.links import classify
+    from agents.parsing.schema import Link, Project
+
+    profile = Profile(projects=[Project(name=name)], links=[Link(url=url, kind=classify(url))])
+    structure.reconcile_links(profile)
+    return profile.projects[0].link
+
+
+def test_project_name_matches_whole_path_segment_only():
+    assert _project_link("API", "https://github.com/user/rapid-api") is None
+    assert _project_link("rapid", "https://github.com/user/rapid-api") is None
+    assert (
+        _project_link("cvere", "https://github.com/user/cvere") == "https://github.com/user/cvere"
+    )
+    assert (
+        _project_link("Rapid API", "https://github.com/user/rapid-api")
+        == "https://github.com/user/rapid-api"
+    )
+
+
 def _stale_application(client, job_id, tmp_path):
     from sqlalchemy import select
 
