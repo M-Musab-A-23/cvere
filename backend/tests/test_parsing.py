@@ -331,3 +331,86 @@ def test_project_link_attached_only_when_name_is_in_path(monkeypatch):
     profile = run_structure(monkeypatch, reply, uris=uris)
     assert profile.projects[0].link == "https://github.com/jane/task-flow"
     assert profile.projects[1].link is None
+
+
+def _stale_application(client, job_id, tmp_path):
+    from sqlalchemy import select
+
+    from backend.app.db import SessionLocal
+    from backend.app.models import Profile as ProfileRow
+
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    app_id = apply(client, job_id, pdf).json()["id"]
+    with SessionLocal() as db:
+        row = db.scalars(select(ProfileRow).where(ProfileRow.application_id == app_id)).one()
+        row.data = {**row.data, "parse_status": "pending", "parse_error": None}
+        db.commit()
+    return app_id
+
+
+def test_startup_recovery_fails_stale_parses_and_rubrics(job_client):
+    from backend.app.db import SessionLocal
+    from backend.app.models import AuditLog, Rubric, RubricStatus
+    from backend.app.recovery import INTERRUPTED, recover_interrupted_jobs
+
+    client, job_id, tmp_path = job_client
+    app_id = _stale_application(client, job_id, tmp_path)
+    with SessionLocal() as db:
+        rubric = Rubric(job_id=job_id, version=99, status=RubricStatus.generating)
+        db.add(rubric)
+        db.commit()
+        rubric_id = rubric.id
+
+    recover_interrupted_jobs()
+
+    body = client.get(f"/api/applications/{app_id}").json()
+    assert body["parse_status"] == "failed" and body["parse_error"] == INTERRUPTED
+    assert audit_actions(app_id)[-1] == (
+        "cv_parse_failed",
+        {"error": INTERRUPTED, "parse_status": "failed"},
+    )
+    with SessionLocal() as db:
+        rubric = db.get(Rubric, rubric_id)
+        assert rubric.status == RubricStatus.failed and rubric.error == INTERRUPTED
+        entry = (
+            db.query(AuditLog)
+            .filter_by(entity_type="rubric", entity_id=rubric_id, action="rubric_generation_failed")
+            .one()
+        )
+        assert entry.actor == "system"
+
+    recover_interrupted_jobs()  # nothing left to recover: no duplicate audit entries
+    assert [a for a, _ in audit_actions(app_id)].count("cv_parse_failed") == 2
+
+
+def test_reparse_reruns_failed_and_partial_but_not_parsed(job_client, monkeypatch):
+    client, job_id, tmp_path = job_client
+    pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
+    app_id = apply(client, job_id, pdf).json()["id"]  # model unreachable: partial
+    assert client.get(f"/api/applications/{app_id}").json()["parse_status"] == "partial"
+
+    monkeypatch.setattr(
+        structure.llm, "generate_json", lambda *a, **k: json.dumps({"name": "Jane Doe"})
+    )
+    response = client.post(f"/api/applications/{app_id}/reparse")
+    assert response.status_code == 202
+    assert response.json()["parse_status"] == "pending"
+    body = client.get(f"/api/applications/{app_id}").json()
+    assert body["parse_status"] == "parsed" and body["parse_error"] is None
+    assert [a for a, _ in audit_actions(app_id)] == [
+        "application_created",
+        "cv_parse_failed",
+        "cv_reparse_requested",
+        "cv_parsed",
+    ]
+
+    assert client.post(f"/api/applications/{app_id}/reparse").status_code == 409
+    assert client.post("/api/applications/99999/reparse").status_code == 404
+
+
+def test_reparse_failed_application_with_unreadable_pdf(job_client):
+    client, job_id, _ = job_client
+    app_id = apply(client, job_id, b"%PDF-1.4 this is not really a pdf").json()["id"]
+    response = client.post(f"/api/applications/{app_id}/reparse")
+    assert response.status_code == 202
+    assert client.get(f"/api/applications/{app_id}").json()["parse_status"] == "failed"

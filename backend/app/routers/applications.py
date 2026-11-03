@@ -93,6 +93,20 @@ def parse_in_background(application_id: int, raw_text: str, uris: list[str]) -> 
         _finish_parse(db, application_id, profile, raw_text, status, error)
 
 
+def reparse_in_background(application_id: int, cv_path: str) -> None:
+    """Re-run parsing from the stored file; never raises."""
+    try:
+        raw_text, uris = extract_text_and_links(cv_path)
+    except Exception as exc:
+        logger.exception("CV text extraction failed on reparse")
+        with SessionLocal() as db:
+            _finish_parse(
+                db, application_id, ProfileSchema(), "", "failed", f"{type(exc).__name__}: {exc}"
+            )
+        return
+    parse_in_background(application_id, raw_text, uris)
+
+
 @router.post("/{job_id}/applications", status_code=202, response_model=ApplicationOut)
 def create_application(
     job_id: int,
@@ -170,6 +184,41 @@ def create_application(
         db.commit()
         background_tasks.add_task(parse_in_background, application.id, raw_text, uris)
 
+    db.refresh(application)
+    return _to_out(application)
+
+
+@applications_router.post(
+    "/{application_id}/reparse", status_code=202, response_model=ApplicationOut
+)
+def reparse_application(
+    application_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
+):
+    application = db.get(Application, application_id)
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    profile = application.profile
+    status = profile.data.get("parse_status") if profile else None
+    if status not in ("failed", "partial"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot reparse an application with parse status '{status}'",
+        )
+    if not Path(application.cv_path).is_file():
+        raise HTTPException(status_code=409, detail="The stored CV file is missing")
+
+    profile.data = {**profile.data, "parse_status": "pending", "parse_error": None}
+    db.add(
+        AuditLog(
+            actor="system",
+            action="cv_reparse_requested",
+            entity_type="application",
+            entity_id=application_id,
+            detail={"previous_status": status},
+        )
+    )
+    db.commit()
+    background_tasks.add_task(reparse_in_background, application_id, application.cv_path)
     db.refresh(application)
     return _to_out(application)
 
