@@ -11,11 +11,12 @@ Every stage                -> AuditLog
 """
 
 import enum
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -32,6 +33,7 @@ from .db import Base
 
 
 class JobStatus(str, enum.Enum):
+    draft = "draft"
     open = "open"
     closed = "closed"
 
@@ -71,13 +73,22 @@ class Job(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text)
-    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.open)
+    department: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    employment_type: Mapped[str] = mapped_column(String(20), default="full_time")
+    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.draft)
+    closes_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     rubrics: Mapped[list["Rubric"]] = relationship(
         back_populates="job", cascade="all, delete-orphan"
     )
     applications: Mapped[list["Application"]] = relationship(back_populates="job")
+
+    @property
+    def application_count(self) -> int:
+        return len(self.applications)
 
 
 class RubricStatus(str, enum.Enum):
@@ -140,6 +151,12 @@ class Application(Base):
     cv_path: Mapped[str] = mapped_column(String(500))
     consent_given: Mapped[bool] = mapped_column(Boolean, default=False)
     consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    consent_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # links typed into the application form: [{"url", "kind", "source": "form"}]
+    form_links: Mapped[list] = mapped_column(JSON, default=list)
+    # SHA-256 of the status token; the raw token is shown to the candidate once
+    status_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     stage: Mapped[ApplicationStage] = mapped_column(
         Enum(ApplicationStage), default=ApplicationStage.applied
     )

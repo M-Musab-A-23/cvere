@@ -1,15 +1,22 @@
 """Request and response shapes for the API."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import JobStatus, RubricSource, RubricStatus
 
+EmploymentType = Literal["full_time", "part_time", "internship", "contract"]
+
 
 class JobCreate(BaseModel):
-    title: str
-    description: str
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1)
+    department: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=200)
+    employment_type: EmploymentType = "full_time"
+    closes_at: date | None = None
 
 
 class JobOut(BaseModel):
@@ -17,8 +24,14 @@ class JobOut(BaseModel):
     id: int
     title: str
     description: str
+    department: str | None
+    location: str | None
+    employment_type: str
     status: JobStatus
+    closes_at: date | None
     created_at: datetime
+    published_at: datetime | None
+    application_count: int
 
 
 class ApplicationOut(BaseModel):
@@ -31,6 +44,11 @@ class ApplicationOut(BaseModel):
     parse_status: str  # parsed | partial | failed
     parse_error: str | None = None
     profile: dict | None = None  # parsed profile, without the raw CV text
+
+
+class SubmittedApplicationOut(ApplicationOut):
+    reference: str
+    status_token: str  # shown once; only its hash is stored
 
 
 class RubricActor(BaseModel):

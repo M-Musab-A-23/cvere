@@ -12,6 +12,7 @@ LinkKind = Literal[
 class Link(BaseModel):
     url: str | None = None
     kind: LinkKind = "other"
+    source: Literal["cv", "form"] = "cv"  # "form" when the candidate typed it into the application
 
 
 class Education(BaseModel):
