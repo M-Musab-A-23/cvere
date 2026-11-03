@@ -60,7 +60,8 @@ pytest backend
 - Lint and format check, from the repository root with the virtual environment active:
 
   ```powershell
-  pip install -r backendequirements-dev.txt
+  pip install -r backend
+equirements-dev.txt
   ruff check .
   ruff format --check .   # run `ruff format .` to fix
   ```
@@ -73,6 +74,10 @@ pytest backend
 
 - Frontend build: `cd frontend; npm ci; npm run build`.
 - Open a pull request against `main`. The `backend` and `frontend` CI checks must pass and 1 review is required before merging.
+
+## Database
+
+Tables are created with `create_all` and there are no migrations yet, so a schema change does not alter existing tables. The rubric tables changed in M2 (rubric versions, status, source, warnings): delete the development database (`cvere.db` by default, see `DATABASE_URL` in `.env`) and restart the API.
 
 ## Data handling
 
