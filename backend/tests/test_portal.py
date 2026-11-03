@@ -97,6 +97,10 @@ def test_close_and_edit_rules(client):
 def test_job_list_reports_application_counts(client):
     job_id = new_open_job(client)
     apply(client, job_id, client.pdf)
+    rows = client.get(f"/api/jobs/{job_id}/applications").json()
+    assert [r["candidate_name"] for r in rows] == ["Jane Doe"]
+    assert rows[0]["parse_status"] in ("parsed", "partial") and "profile" not in rows[0]
+    assert client.get("/api/jobs/99999/applications").status_code == 404
     row = next(j for j in client.get("/api/jobs").json() if j["id"] == job_id)
     assert row["application_count"] == 1
 

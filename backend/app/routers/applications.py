@@ -20,7 +20,7 @@ from agents.parsing.structure import structure_profile_with_error
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..models import Application, AuditLog, Candidate, Job, Profile
-from ..schemas import ApplicationOut, SubmittedApplicationOut
+from ..schemas import ApplicationOut, ApplicationRow, SubmittedApplicationOut
 from .public import hash_token, is_accepting
 
 logger = logging.getLogger(__name__)
@@ -133,6 +133,32 @@ def reparse_in_background(application_id: int, cv_path: str) -> None:
             )
         return
     parse_in_background(application_id, raw_text, uris)
+
+
+@router.get("/{job_id}/applications", response_model=list[ApplicationRow])
+def list_applications(job_id: int, db: Session = Depends(get_db)):
+    if db.get(Job, job_id) is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    applications = db.scalars(
+        select(Application)
+        .where(Application.job_id == job_id)
+        .order_by(Application.created_at.desc(), Application.id.desc())
+    ).all()
+    rows = []
+    for application in applications:
+        out = _to_out(application)
+        rows.append(
+            {
+                "id": application.id,
+                "candidate_name": application.candidate.name,
+                "email": application.candidate.email,
+                "created_at": application.created_at,
+                "stage": out["stage"],
+                "parse_status": out["parse_status"],
+                "parse_error": out["parse_error"],
+            }
+        )
+    return rows
 
 
 @router.post("/{job_id}/applications", status_code=202, response_model=SubmittedApplicationOut)

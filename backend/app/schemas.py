@@ -46,6 +46,18 @@ class ApplicationOut(BaseModel):
     profile: dict | None = None  # parsed profile, without the raw CV text
 
 
+class ApplicationRow(BaseModel):
+    """One line of a job's application list for recruiters."""
+
+    id: int
+    candidate_name: str
+    email: str
+    created_at: datetime | None
+    stage: str
+    parse_status: str
+    parse_error: str | None = None
+
+
 class SubmittedApplicationOut(ApplicationOut):
     reference: str
     status_token: str  # shown once; only its hash is stored
