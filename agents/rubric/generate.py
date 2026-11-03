@@ -26,6 +26,19 @@ def apply_lint(draft: RubricDraft, posting_warnings: list[str] | None = None) ->
     return draft
 
 
+SOFT_SKILL_TERMS = ("communication", "teamwork", "collaboration", "attitude", "soft_skill")
+
+
+def strip_soft_skill_must_haves(draft: RubricDraft) -> RubricDraft:
+    """Soft skills are never must-have, whatever the model said."""
+    for dim in draft.dimensions:
+        text = f"{dim.key} {dim.name}".lower().replace(" ", "_")
+        if dim.must_have and any(term in text for term in SOFT_SKILL_TERMS):
+            dim.must_have = False
+            draft.warnings.append(f"must_have removed from soft skill '{dim.key}'")
+    return draft
+
+
 def _from_model(title: str, description: str, requirements: str) -> RubricDraft | None:
     base = build_prompt(title, description, requirements)
     prompt = base
@@ -54,4 +67,5 @@ def generate_rubric(title: str, description: str, requirements: str = "") -> Rub
     if draft is None:
         logger.warning("Falling back to the keyword rubric")
         draft = fallback_rubric(title, description, requirements)
+    strip_soft_skill_must_haves(draft)
     return apply_lint(draft, lint_posting(title, description, requirements))
