@@ -2,6 +2,8 @@ const TONES = {
   open: "ok",
   approved: "ok",
   parsed: "ok",
+  done: "ok",
+  running: "info",
   draft: "info",
   pending: "info",
   generating: "info",
