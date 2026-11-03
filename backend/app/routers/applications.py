@@ -1,28 +1,54 @@
 """Stage 2: application upload and CV parsing."""
 
 import logging
+import re
+import secrets
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agents.parsing.extract import extract_text_and_links
+from agents.parsing.links import merge_links, normalise_url
+from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
 from agents.parsing.structure import structure_profile_with_error
 
 from ..config import settings
 from ..db import SessionLocal, get_db
 from ..models import Application, AuditLog, Candidate, Job, Profile
-from ..schemas import ApplicationOut
+from ..schemas import ApplicationOut, SubmittedApplicationOut
+from .public import hash_token, is_accepting
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/jobs", tags=["applications"])
 applications_router = APIRouter(prefix="/api/applications", tags=["applications"])
 
 MAX_CV_BYTES = 5 * 1024 * 1024
+CONSENT_VERSION = "v1"
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# form field -> link kind
+_FORM_LINK_KINDS = {
+    "linkedin_url": "linkedin",
+    "github_url": "code_repository",
+    "portfolio_url": "portfolio",
+}
+
+
+def _form_links(values: dict[str, str | None]) -> list[dict]:
+    links = []
+    for field, raw in values.items():
+        raw = (raw or "").strip()
+        if not raw:
+            continue
+        url = None if re.search(r"\s", raw) else normalise_url(raw)
+        if url is None:
+            raise HTTPException(status_code=422, detail=f"{field} is not a valid URL")
+        links.append(Link(url=url, kind=_FORM_LINK_KINDS[field], source="form").model_dump())
+    return links
 
 
 def _to_out(application: Application) -> dict:
@@ -52,6 +78,8 @@ def _finish_parse(
     error: str | None,
 ) -> None:
     row = db.scalars(select(Profile).where(Profile.application_id == application_id)).one()
+    form_links = [Link(**link) for link in db.get(Application, application_id).form_links]
+    profile.links = merge_links(form_links, profile.links)
     row.data = {
         **profile.model_dump(),
         "raw_text": raw_text,
@@ -107,20 +135,48 @@ def reparse_in_background(application_id: int, cv_path: str) -> None:
     parse_in_background(application_id, raw_text, uris)
 
 
-@router.post("/{job_id}/applications", status_code=202, response_model=ApplicationOut)
+@router.post("/{job_id}/applications", status_code=202, response_model=SubmittedApplicationOut)
 def create_application(
     job_id: int,
     background_tasks: BackgroundTasks,
-    name: str = Form(...),
+    full_name: str = Form(...),
     email: str = Form(...),
     consent: bool = Form(...),
     cv: UploadFile = File(...),
+    phone: str | None = Form(None),
+    linkedin_url: str | None = Form(None),
+    github_url: str | None = Form(None),
+    portfolio_url: str | None = Form(None),
     db: Session = Depends(get_db),
 ):
-    if db.get(Job, job_id) is None:
+    job = db.get(Job, job_id)
+    if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
+    if not is_accepting(job):
+        raise HTTPException(status_code=409, detail="This job is not accepting applications")
     if not consent:
-        raise HTTPException(status_code=400, detail="Consent is required to apply")
+        raise HTTPException(status_code=422, detail="Consent is required to apply")
+
+    full_name = full_name.strip()
+    email = email.strip().lower()
+    if not full_name:
+        raise HTTPException(status_code=422, detail="Full name is required")
+    if len(email) > 320 or not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+    form_links = _form_links(
+        {"linkedin_url": linkedin_url, "github_url": github_url, "portfolio_url": portfolio_url}
+    )
+
+    duplicate = db.scalar(
+        select(Application.id)
+        .join(Candidate)
+        .where(Application.job_id == job_id, func.lower(Candidate.email) == email)
+    )
+    if duplicate is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="An application from this email address already exists for this job",
+        )
 
     content = cv.file.read(MAX_CV_BYTES + 1)
     if len(content) > MAX_CV_BYTES:
@@ -144,19 +200,23 @@ def create_application(
         logger.exception("CV text extraction failed")
         extract_error = f"{type(exc).__name__}: {exc}"
 
-    email = email.strip().lower()
     candidate = db.scalars(select(Candidate).where(Candidate.email == email)).first()
     if candidate is None:
-        candidate = Candidate(name=name.strip(), email=email)
+        candidate = Candidate(name=full_name, email=email)
         db.add(candidate)
         db.flush()
 
+    token = secrets.token_urlsafe(24)
     application = Application(
         job_id=job_id,
         candidate_id=candidate.id,
         cv_path=str(cv_path),
         consent_given=True,
         consent_at=datetime.now(UTC).replace(tzinfo=None),
+        consent_version=CONSENT_VERSION,
+        phone=(phone or "").strip() or None,
+        form_links=form_links,
+        status_token_hash=hash_token(token),
     )
     db.add(application)
     db.flush()
@@ -167,13 +227,14 @@ def create_application(
         "parse_status": "pending",
         "parse_error": None,
     }
-    db.add(Profile(application_id=application.id, data=pending, links=[]))
+    db.add(Profile(application_id=application.id, data=pending, links=form_links))
     db.add(
         AuditLog(
             actor="candidate",
             action="application_created",
             entity_type="application",
             entity_id=application.id,
+            detail={"consent_version": CONSENT_VERSION},
         )
     )
     db.flush()
@@ -185,7 +246,11 @@ def create_application(
         background_tasks.add_task(parse_in_background, application.id, raw_text, uris)
 
     db.refresh(application)
-    return _to_out(application)
+    return {
+        **_to_out(application),
+        "reference": f"CV-{application.id:06d}",
+        "status_token": token,
+    }
 
 
 @applications_router.post(
