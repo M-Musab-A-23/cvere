@@ -1,0 +1,169 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../api.js";
+import ApplyForm from "./ApplyForm.jsx";
+
+vi.mock("../../api.js", () => ({
+  api: { publicJob: vi.fn(), apply: vi.fn() },
+  ApiError: class extends Error {},
+}));
+
+function Landing() {
+  return <pre data-testid="landing">{JSON.stringify(useLocation().state)}</pre>;
+}
+
+function renderForm() {
+  return render(
+    <MemoryRouter initialEntries={["/careers/7/apply"]}>
+      <Routes>
+        <Route path="/careers/:jobId/apply" element={<ApplyForm />} />
+        <Route path="/application/submitted" element={<Landing />} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+const pdf = (size = 1000, name = "cv.pdf", type = "application/pdf") => {
+  const file = new File(["x"], name, { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+};
+
+async function fill(user, { name = "Jane Doe", email = "jane@example.com", file = pdf(), consent = true } = {}) {
+  if (name) await user.type(screen.getByLabelText(/full name/i), name);
+  if (email) await user.type(screen.getByLabelText(/^email/i), email);
+  if (file) await user.upload(screen.getByLabelText(/^cv/i), file);
+  if (consent) await user.click(screen.getByRole("checkbox"));
+}
+
+const submit = (user) => user.click(screen.getByRole("button", { name: /submit application/i }));
+
+describe("ApplyForm", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.publicJob.mockResolvedValue({ id: 7, title: "Backend Engineer" });
+  });
+
+  it("flags every missing required field and does not call the API", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await submit(user);
+
+    expect(screen.getByText("Enter your full name.")).toBeInTheDocument();
+    expect(screen.getByText("Enter your email address.")).toBeInTheDocument();
+    expect(screen.getByText("Attach your CV as a PDF.")).toBeInTheDocument();
+    expect(screen.getByText("You need to agree before you can apply.")).toBeInTheDocument();
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it("links each error to its field with aria-describedby", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await submit(user);
+    const field = screen.getByLabelText(/full name/i);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(document.getElementById(field.getAttribute("aria-describedby"))).toHaveTextContent(
+      "Enter your full name."
+    );
+  });
+
+  it("rejects a badly formed email", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user, { email: "not-an-email" });
+    await submit(user);
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it("rejects a bad link", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user);
+    await user.type(screen.getByLabelText(/github/i), "not a url");
+    await submit(user);
+    expect(screen.getByText(/valid GitHub web address/)).toBeInTheDocument();
+  });
+
+  it("rejects a file that is not a PDF", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user, { file: pdf(1000, "cv.docx", "application/msword") });
+    await submit(user);
+    expect(screen.getByText("Your CV must be a PDF file.")).toBeInTheDocument();
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it("rejects a PDF over 5 MB", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user, { file: pdf(5 * 1024 * 1024 + 1) });
+    await submit(user);
+    expect(screen.getByText("Your CV must be 5 MB or smaller.")).toBeInTheDocument();
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it("requires the consent box", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user, { consent: false });
+    await submit(user);
+    expect(screen.getByText("You need to agree before you can apply.")).toBeInTheDocument();
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it("submits once and navigates to the submitted page with the token", async () => {
+    let resolve;
+    api.apply.mockReturnValue(new Promise((r) => (resolve = r)));
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user);
+    await user.type(screen.getByLabelText(/github/i), "github.com/jane");
+
+    await submit(user);
+    const button = screen.getByRole("button", { name: /submitting/i });
+    expect(button).toBeDisabled();
+    await user.click(button); // double submit is ignored
+    expect(api.apply).toHaveBeenCalledTimes(1);
+
+    const [jobId, body] = api.apply.mock.calls[0];
+    expect(jobId).toBe("7");
+    expect(body.get("full_name")).toBe("Jane Doe");
+    expect(body.get("email")).toBe("jane@example.com");
+    expect(body.get("consent")).toBe("true");
+    expect(body.get("github_url")).toBe("github.com/jane");
+    expect(body.get("cv")).toBeInstanceOf(File);
+
+    resolve({ status_token: "tok123", reference: "CV-000001" });
+    const landing = await screen.findByTestId("landing");
+    expect(JSON.parse(landing.textContent)).toMatchObject({
+      token: "tok123",
+      reference: "CV-000001",
+      jobTitle: "Backend Engineer",
+    });
+    expect(JSON.stringify(localStorage)).not.toContain("tok123");
+  });
+
+  it("shows the server's message when the application is rejected", async () => {
+    api.apply.mockRejectedValue(new Error("An application from this email address already exists for this job"));
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user);
+    await submit(user);
+    expect(await screen.findByText(/already exists for this job/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /submit application/i })).toBeEnabled()
+    );
+  });
+});

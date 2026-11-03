@@ -11,6 +11,8 @@ from agents.parsing.parse import parse_cv
 from agents.parsing.schema import Profile
 from backend.app.main import app
 
+from .helpers import new_open_job
+
 CV_LINES = [
     "Jane Doe",
     "jane.doe@example.com | +92 300 1234567",
@@ -133,16 +135,15 @@ def job_client(tmp_path, monkeypatch):
         "backend.app.routers.applications.settings.upload_dir", str(tmp_path / "uploads")
     )
     with TestClient(app) as client:
-        job_id = client.post(
-            "/api/jobs", json={"title": "Lecturer", "description": "Teach."}
-        ).json()["id"]
-        yield client, job_id, tmp_path
+        yield client, new_open_job(client), tmp_path
 
 
-def apply(client, job_id, pdf_bytes, consent="true", filename="cv.pdf"):
+def apply(
+    client, job_id, pdf_bytes, consent="true", filename="cv.pdf", email="Jane@Example.com", **extra
+):
     return client.post(
         f"/api/jobs/{job_id}/applications",
-        data={"name": "Jane Doe", "email": "Jane@Example.com", "consent": consent},
+        data={"full_name": "Jane Doe", "email": email, "consent": consent, **extra},
         files={"cv": (filename, pdf_bytes, "application/pdf")},
     )
 
@@ -156,7 +157,7 @@ def test_upload_stores_profile_and_reuses_candidate(job_client):
         client.get(f"/api/applications/{first.json()['id']}").json()["profile"]["email"]
         == "jane.doe@example.com"
     )
-    second = apply(client, job_id, pdf)
+    second = apply(client, new_open_job(client), pdf)
     assert second.json()["candidate_id"] == first.json()["candidate_id"]
     saved = list((tmp_path / "uploads").iterdir())
     assert len(saved) == 2 and all(p.name != "cv.pdf" for p in saved)
@@ -174,7 +175,7 @@ def test_upload_validation(job_client):
     client, job_id, tmp_path = job_client
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
     assert apply(client, 99999, pdf).status_code == 404
-    assert apply(client, job_id, pdf, consent="false").status_code == 400
+    assert apply(client, job_id, pdf, consent="false").status_code == 422
     assert apply(client, job_id, b"not a pdf", filename="cv.txt").status_code == 400
     assert apply(client, job_id, b"%PDF-" + b"0" * (5 * 1024 * 1024)).status_code == 400
 

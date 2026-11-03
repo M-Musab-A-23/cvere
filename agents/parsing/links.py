@@ -125,3 +125,16 @@ def find_links(text: str, annotation_uris: list[str] | None = None) -> list[Link
         seen.add(dedupe_key(url))
         links.append(Link(url=url, kind=classify(url)))
     return links
+
+
+def merge_links(form_links: list[Link], parsed_links: list[Link]) -> list[Link]:
+    """Form links first, then CV links not already present (same normalisation as find_links)."""
+    merged: list[Link] = []
+    seen: set[str] = set()
+    for link in [*form_links, *parsed_links]:
+        url = normalise_url(link.url) if link.url else None
+        if url is None or dedupe_key(url) in seen:
+            continue
+        seen.add(dedupe_key(url))
+        merged.append(link.model_copy(update={"url": url}))
+    return merged

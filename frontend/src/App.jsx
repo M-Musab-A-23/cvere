@@ -1,29 +1,29 @@
-import { useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout.jsx";
+import ApplyForm from "./pages/candidate/ApplyForm.jsx";
+import CareersList from "./pages/candidate/CareersList.jsx";
+import JobDetail from "./pages/candidate/JobDetail.jsx";
+import StatusPage from "./pages/candidate/StatusPage.jsx";
+import Submitted from "./pages/candidate/Submitted.jsx";
+import JobPage from "./pages/recruiter/JobPage.jsx";
+import JobsList from "./pages/recruiter/JobsList.jsx";
+import NewJob from "./pages/recruiter/NewJob.jsx";
 
 export default function App() {
-  const [health, setHealth] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then(setHealth)
-      .catch(() => setError("Backend not reachable. Is uvicorn running?"));
-  }, []);
-
   return (
-    <main className="page">
-      <h1>CVere</h1>
-      <p className="muted">Evidence-verifying hiring pipeline</p>
-      {error && <p className="bad">{error}</p>}
-      {health && (
-        <ul>
-          <li>Backend: {health.status}</li>
-          <li>
-            Model {health.llm_model}: {health.llm_available ? "available" : "not running"}
-          </li>
-        </ul>
-      )}
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Navigate to="/careers" replace />} />
+        <Route path="/careers" element={<CareersList />} />
+        <Route path="/careers/:jobId" element={<JobDetail />} />
+        <Route path="/careers/:jobId/apply" element={<ApplyForm />} />
+        <Route path="/application/submitted" element={<Submitted />} />
+        <Route path="/status/:token" element={<StatusPage />} />
+        <Route path="/recruiter/jobs" element={<JobsList />} />
+        <Route path="/recruiter/jobs/new" element={<NewJob />} />
+        <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
+        <Route path="*" element={<Navigate to="/careers" replace />} />
+      </Route>
+    </Routes>
   );
 }

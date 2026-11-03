@@ -12,7 +12,7 @@ from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import Base, engine
 from .recovery import recover_interrupted_jobs
-from .routers import applications, jobs, rubrics
+from .routers import applications, jobs, public, rubrics
 
 
 @asynccontextmanager
@@ -35,6 +35,7 @@ app.include_router(applications.router)
 app.include_router(applications.applications_router)
 app.include_router(rubrics.router)
 app.include_router(rubrics.rubrics_router)
+app.include_router(public.router)
 
 
 @app.get("/api/health")
