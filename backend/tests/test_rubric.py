@@ -125,7 +125,7 @@ def test_retry_feeds_errors_back_and_ends_as_llm(monkeypatch):
     prompts = []
     replies = iter([json.dumps({"dimensions": []}), json.dumps(rubric_payload())])
 
-    def fake(prompt, system=None, temperature=0.1):
+    def fake(prompt, system=None, temperature=0.1, timeout=0):
         prompts.append((prompt, temperature))
         return next(replies)
 

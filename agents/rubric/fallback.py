@@ -135,7 +135,7 @@ def _matches(text: str, keywords: list[str]) -> list[str]:
 def _anchors(subject: str) -> list[ScoringAnchor]:
     levels = [
         f"No evidence of {subject} in the CV or linked work.",
-        f"{subject.capitalize()} is listed as a skill with no project or role showing it.",
+        f"{subject.capitalize()} is only a listed skill, with no project or role to show it.",
         f"One course project or short task that uses {subject}.",
         f"Several projects or a work placement that use {subject}, with code or a description "
         "of what was built.",

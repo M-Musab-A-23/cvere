@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
 TEMPERATURE = 0.2
+TIMEOUT_SECONDS = 600.0  # a full rubric is long; a small model on CPU needs several minutes
 
 
 def apply_lint(draft: RubricDraft, posting_warnings: list[str] | None = None) -> RubricDraft:
@@ -30,7 +31,12 @@ def _from_model(title: str, description: str, requirements: str) -> RubricDraft 
     prompt = base
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            raw = llm.generate_json(prompt, system=SYSTEM_PROMPT, temperature=TEMPERATURE)
+            raw = llm.generate_json(
+                prompt,
+                system=SYSTEM_PROMPT,
+                temperature=TEMPERATURE,
+                timeout=TIMEOUT_SECONDS,
+            )
             draft = RubricDraft.model_validate_json(raw)
             draft.source = "llm"
             return draft
