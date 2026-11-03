@@ -1,4 +1,5 @@
 """Database engine, session factory and declarative base."""
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 

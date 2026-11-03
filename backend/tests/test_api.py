@@ -12,7 +12,9 @@ def test_health_reports_status():
 
 def test_create_and_list_jobs():
     with TestClient(app) as client:
-        created = client.post("/api/jobs", json={"title": "Lecturer", "description": "Teach and publish."})
+        created = client.post(
+            "/api/jobs", json={"title": "Lecturer", "description": "Teach and publish."}
+        )
         assert created.status_code == 201
         job_id = created.json()["id"]
         assert client.get(f"/api/jobs/{job_id}").json()["title"] == "Lecturer"

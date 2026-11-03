@@ -1,4 +1,5 @@
 """Request and response shapes for the API."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict

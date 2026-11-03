@@ -1,7 +1,8 @@
 """CVere API entry point. Run from the repository root:
 
-    uvicorn backend.app.main:app --reload
+uvicorn backend.app.main:app --reload
 """
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI

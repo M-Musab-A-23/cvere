@@ -9,6 +9,7 @@ Stage 6 Interview          -> Scorecard
 Stage 7 Decision and offer -> Decision
 Every stage                -> AuditLog
 """
+
 import enum
 from datetime import datetime
 
@@ -61,12 +62,15 @@ class Job(Base):
     status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.open)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
-    rubrics: Mapped[list["Rubric"]] = relationship(back_populates="job", cascade="all, delete-orphan")
+    rubrics: Mapped[list["Rubric"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
     applications: Mapped[list["Application"]] = relationship(back_populates="job")
 
 
 class Rubric(Base):
     """Evaluation dimensions generated for one job; stored and reused for every candidate."""
+
     __tablename__ = "rubrics"
     id: Mapped[int] = mapped_column(primary_key=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
@@ -98,9 +102,13 @@ class Application(Base):
     cv_path: Mapped[str] = mapped_column(String(500))
     consent_given: Mapped[bool] = mapped_column(Boolean, default=False)
     consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    stage: Mapped[ApplicationStage] = mapped_column(Enum(ApplicationStage), default=ApplicationStage.applied)
+    stage: Mapped[ApplicationStage] = mapped_column(
+        Enum(ApplicationStage), default=ApplicationStage.applied
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
 
     job: Mapped[Job] = relationship(back_populates="applications")
     candidate: Mapped[Candidate] = relationship(back_populates="applications")
@@ -111,6 +119,7 @@ class Application(Base):
 
 class Profile(Base):
     """Structured profile parsed from the CV, plus the links it contains."""
+
     __tablename__ = "profiles"
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
@@ -123,6 +132,7 @@ class Profile(Base):
 # ---------- Stage 3: screening ----------
 class EvidenceRecord(Base):
     """One finding in the common form every agent and stage uses."""
+
     __tablename__ = "evidence_records"
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
