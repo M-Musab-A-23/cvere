@@ -217,6 +217,15 @@ def test_lint_does_not_match_inside_other_words():
     assert lint_posting("Agent developer", "Manage packages and image storage") == []
 
 
+def test_lint_native_speaker_allows_words_in_between():
+    for text in ("native English speaker", "Native  speaker", "a native-level Urdu speaker"):
+        assert lint_posting("Dev", text) == [
+            "posting: description contains protected attribute 'native speaker'"
+        ], text
+    assert lint_posting("Dev", "Native apps for smart home hardware speaker") == []
+    assert lint_posting("Dev", "native code and a conference speaker") == []
+
+
 def test_lint_male_does_not_match_female_and_vice_versa():
     warnings = lint_rubric(draft_with(description="female applicants"))
     assert any("'female'" in w for w in warnings)

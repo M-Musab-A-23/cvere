@@ -29,8 +29,13 @@ FAIRNESS_PREFIX = "fairness: "
 POSTING_PREFIX = "posting: "
 
 
+# Terms where a few words may sit between the two parts ("native English speaker").
+_GAPPED = {"native speaker": r"native[\s-]+(?:[\w-]+\s+){0,2}speaker"}
+
+
 def _pattern(term: str) -> re.Pattern:
-    return re.compile(r"\b" + r"\s+".join(map(re.escape, term.split())) + r"\b", re.IGNORECASE)
+    body = _GAPPED.get(term) or r"\s+".join(map(re.escape, term.split()))
+    return re.compile(r"\b" + body + r"\b", re.IGNORECASE)
 
 
 _PATTERNS = {
