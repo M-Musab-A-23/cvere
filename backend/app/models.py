@@ -13,7 +13,19 @@ Every stage                -> AuditLog
 import enum
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -68,17 +80,43 @@ class Job(Base):
     applications: Mapped[list["Application"]] = relationship(back_populates="job")
 
 
+class RubricStatus(str, enum.Enum):
+    generating = "generating"
+    draft = "draft"
+    approved = "approved"
+    failed = "failed"
+
+
+class RubricSource(str, enum.Enum):
+    llm = "llm"
+    fallback = "fallback"
+    manual = "manual"
+
+
 class Rubric(Base):
-    """Evaluation dimensions generated for one job; stored and reused for every candidate."""
+    """One version of the scoring rubric for a job.
+
+    Scoring uses the current rubric: the highest approved version. Approved versions never change;
+    editing one creates a new draft version.
+    """
 
     __tablename__ = "rubrics"
+    __table_args__ = (UniqueConstraint("job_id", "version"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
     version: Mapped[int] = mapped_column(Integer, default=1)
-    # [{"dimension": str, "description": str, "evidence_types": [str], "weight": float}]
-    dimensions: Mapped[list] = mapped_column(JSON)
-    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[RubricStatus] = mapped_column(
+        Enum(RubricStatus), default=RubricStatus.generating
+    )
+    source: Mapped[RubricSource | None] = mapped_column(Enum(RubricSource), nullable=True)
+    # list of agents.rubric.schema.Dimension, as dicts
+    dimensions: Mapped[list] = mapped_column(JSON, default=list)
+    notes: Mapped[list] = mapped_column(JSON, default=list)
+    warnings: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
     job: Mapped[Job] = relationship(back_populates="rubrics")
 
