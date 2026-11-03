@@ -52,6 +52,7 @@ App: http://localhost:5173
 
 ```powershell
 pytest backend
+cd frontend; npm test
 ```
 
 ## Development workflow
@@ -82,3 +83,14 @@ Tables are created with `create_all` and there are no migrations yet, so a schem
 ## Data handling
 
 Candidate CVs and evaluation data live in `data/` and model weights in `models/`. Both are excluded from git and must never be committed.
+
+## Routes
+
+Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
+Recruiters: `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId`.
+
+Demo flow: create a job, generate and approve its rubric, publish it, then apply from `/careers`.
+
+## TODO
+
+- Authentication. The recruiter screens have no login yet ("Demo mode: no login" is shown in their header) and the recruiter API endpoints are open. Add sign-in and role checks before any real use.
