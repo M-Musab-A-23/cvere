@@ -94,6 +94,7 @@ def test_close_and_edit_rules(client):
     assert client.put("/api/jobs/99999", json=edit).status_code == 404
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_job_list_reports_application_counts(client):
     job_id = new_open_job(client)
     apply(client, job_id, client.pdf)
@@ -236,6 +237,7 @@ def test_form_links_are_merged_and_deduplicated(client):
     assert {link["kind"] for link in links} == {"code_repository", "linkedin", "portfolio"}
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_cv_links_keep_source_cv(client):
     job_id = new_open_job(client)
     response = apply(client, job_id, client.pdf, portfolio_url="https://jane.dev")
