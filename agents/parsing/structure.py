@@ -1,4 +1,5 @@
-"""Turn raw CV text into a Profile with the local model, then overwrite the parts that must be deterministic."""
+"""Turn raw CV text into a Profile with the local model, then overwrite deterministic parts."""
+
 import json
 import logging
 import re
@@ -87,7 +88,10 @@ def reconcile_links(profile: Profile) -> None:
     for entry in (*profile.projects, *profile.publications, *profile.certifications):
         entry.link = _reconcile(entry.link, by_key)
 
-    for entries, kind in ((profile.certifications, "certificate"), (profile.publications, "publication")):
+    for entries, kind in (
+        (profile.certifications, "certificate"),
+        (profile.publications, "publication"),
+    ):
         candidates = [link for link in profile.links if link.kind == kind]
         if len(entries) == 1 and len(candidates) == 1 and not entries[0].link:
             entries[0].link = candidates[0].url
@@ -111,8 +115,10 @@ def structure_profile(text: str, annotation_uris: list[str] | None = None) -> Pr
     return structure_profile_with_error(text, annotation_uris)[0]
 
 
-def structure_profile_with_error(text: str, annotation_uris: list[str] | None = None) -> tuple[Profile, str | None]:
-    """Return the profile and, if the model step failed and the regex fallback was used, the error."""
+def structure_profile_with_error(
+    text: str, annotation_uris: list[str] | None = None
+) -> tuple[Profile, str | None]:
+    """Return the profile and, if the model step failed and regex fallback was used, the error."""
     snippet = text[:MAX_CHARS]
     base_prompt = f"CV text:\n\n{snippet}\n\nReturn the JSON profile."
     prompt = base_prompt
@@ -126,7 +132,10 @@ def structure_profile_with_error(text: str, annotation_uris: list[str] | None = 
             break
         except ValidationError as exc:
             logger.warning("Profile validation failed (attempt %d): %s", attempt + 1, exc)
-            prompt = f"{base_prompt}\n\nYour previous answer was invalid:\n{exc}\nFix the errors and return valid JSON."
+            prompt = (
+                f"{base_prompt}\n\nYour previous answer was invalid:\n{exc}\n"
+                "Fix the errors and return valid JSON."
+            )
         except Exception as exc:  # model server down, timeout, bad response
             logger.warning("Model call failed (attempt %d): %s", attempt + 1, exc)
             error = f"Model call failed: {type(exc).__name__}: {exc}"

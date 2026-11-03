@@ -1,4 +1,5 @@
 """Text and hyperlink extraction from a CV PDF."""
+
 import pdfplumber
 
 

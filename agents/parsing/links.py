@@ -1,4 +1,5 @@
 """Deterministic link extraction and classification. No model involved."""
+
 import re
 from urllib.parse import urlsplit
 
@@ -9,13 +10,22 @@ LINK_KINDS: dict[str, list[str]] = {
     "code_repository": ["github.com", "gitlab.com", "bitbucket.org"],
     "portfolio": ["behance.net", "dribbble.com"],
     "publication": [
-        "scholar.google.com", "orcid.org", "researchgate.net", "arxiv.org",
-        "doi.org", "ieeexplore.ieee.org", "dl.acm.org",
+        "scholar.google.com",
+        "orcid.org",
+        "researchgate.net",
+        "arxiv.org",
+        "doi.org",
+        "ieeexplore.ieee.org",
+        "dl.acm.org",
     ],
     "certificate": [
-        "credly.com", "coursera.org/verify", "coursera.org/account/accomplishments",
-        "udemy.com/certificate", "linkedin.com/learning/certificates",
-        "credential.net", "accredible.com",
+        "credly.com",
+        "coursera.org/verify",
+        "coursera.org/account/accomplishments",
+        "udemy.com/certificate",
+        "linkedin.com/learning/certificates",
+        "credential.net",
+        "accredible.com",
     ],
     "linkedin": ["linkedin.com/in"],
 }
@@ -41,7 +51,7 @@ def _known_hosts() -> set[str]:
 
 
 def _accept_bare(raw: str) -> bool:
-    """A scheme-less match is a link only on a known host or when it has a path (myname.dev/portfolio)."""
+    """A scheme-less match is a link only on a known host or with a path (myname.dev/portfolio)."""
     candidate = raw.rstrip(_TRAILING)
     host, _, path = candidate.partition("/")
     host = host.lower().removeprefix("www.")
@@ -92,7 +102,9 @@ def find_links(text: str, annotation_uris: list[str] | None = None) -> list[Link
     candidates: list[str] = list(annotation_uris or [])
     for match in _URL_RE.finditer(text):
         raw = match.group(0)
-        if text[match.end():match.end() + 1] == "@":  # local part of an email, e.g. jane.me@example.com
+        if (
+            text[match.end() : match.end() + 1] == "@"
+        ):  # local part of an email, e.g. jane.me@example.com
             continue
         if not re.match(r"https?://", raw, re.IGNORECASE) and not _accept_bare(raw):
             continue

@@ -1,4 +1,5 @@
 """CV parsing pipeline: PDF -> text -> structured profile."""
+
 from .extract import extract_text_and_links
 from .schema import Profile
 from .structure import structure_profile

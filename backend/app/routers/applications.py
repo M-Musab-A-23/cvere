@@ -1,4 +1,5 @@
 """Stage 2: application upload and CV parsing."""
+
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -42,18 +43,41 @@ def _to_out(application: Application) -> dict:
     }
 
 
-def _finish_parse(db: Session, application_id: int, profile: ProfileSchema, raw_text: str,
-                  status: str, error: str | None) -> None:
+def _finish_parse(
+    db: Session,
+    application_id: int,
+    profile: ProfileSchema,
+    raw_text: str,
+    status: str,
+    error: str | None,
+) -> None:
     row = db.scalars(select(Profile).where(Profile.application_id == application_id)).one()
-    row.data = {**profile.model_dump(), "raw_text": raw_text, "parse_status": status, "parse_error": error}
+    row.data = {
+        **profile.model_dump(),
+        "raw_text": raw_text,
+        "parse_status": status,
+        "parse_error": error,
+    }
     row.links = [link.model_dump() for link in profile.links]
     if status == "parsed":
-        db.add(AuditLog(actor="system", action="cv_parsed", entity_type="application", entity_id=application_id))
+        db.add(
+            AuditLog(
+                actor="system",
+                action="cv_parsed",
+                entity_type="application",
+                entity_id=application_id,
+            )
+        )
     else:
-        db.add(AuditLog(
-            actor="system", action="cv_parse_failed", entity_type="application", entity_id=application_id,
-            detail={"error": error, "parse_status": status},
-        ))
+        db.add(
+            AuditLog(
+                actor="system",
+                action="cv_parse_failed",
+                entity_type="application",
+                entity_id=application_id,
+                detail={"error": error, "parse_status": status},
+            )
+        )
     db.commit()
 
 
@@ -101,7 +125,7 @@ def create_application(
         raw_text, uris = extract_text_and_links(str(cv_path))
     except ValueError as exc:
         cv_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:  # unreadable PDF: keep the application
         logger.exception("CV text extraction failed")
         extract_error = f"{type(exc).__name__}: {exc}"
@@ -123,9 +147,21 @@ def create_application(
     db.add(application)
     db.flush()
 
-    pending = {**ProfileSchema().model_dump(), "raw_text": raw_text, "parse_status": "pending", "parse_error": None}
+    pending = {
+        **ProfileSchema().model_dump(),
+        "raw_text": raw_text,
+        "parse_status": "pending",
+        "parse_error": None,
+    }
     db.add(Profile(application_id=application.id, data=pending, links=[]))
-    db.add(AuditLog(actor="candidate", action="application_created", entity_type="application", entity_id=application.id))
+    db.add(
+        AuditLog(
+            actor="candidate",
+            action="application_created",
+            entity_type="application",
+            entity_id=application.id,
+        )
+    )
     db.flush()
 
     if extract_error:

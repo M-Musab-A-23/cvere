@@ -54,6 +54,26 @@ App: http://localhost:5173
 pytest backend
 ```
 
+## Development workflow
+
+- Branch from an up-to-date `main` and name branches `feature/<topic>`, `fix/<topic>` or `chore/<topic>`.
+- Lint and format check, from the repository root with the virtual environment active:
+
+  ```powershell
+  pip install -r backendequirements-dev.txt
+  ruff check .
+  ruff format --check .   # run `ruff format .` to fix
+  ```
+
+- Tests, with coverage:
+
+  ```powershell
+  pytest backend -q --cov=backend/app --cov=agents
+  ```
+
+- Frontend build: `cd frontend; npm ci; npm run build`.
+- Open a pull request against `main`. The `backend` and `frontend` CI checks must pass and 1 review is required before merging.
+
 ## Data handling
 
 Candidate CVs and evaluation data live in `data/` and model weights in `models/`. Both are excluded from git and must never be committed.

@@ -1,9 +1,12 @@
-"""Structured candidate profile. Every field is optional or defaults to empty so partial parses never fail."""
+"""Structured candidate profile. Every field is optional or defaults to empty."""
+
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-LinkKind = Literal["code_repository", "portfolio", "publication", "certificate", "linkedin", "other"]
+LinkKind = Literal[
+    "code_repository", "portfolio", "publication", "certificate", "linkedin", "other"
+]
 
 
 class Link(BaseModel):

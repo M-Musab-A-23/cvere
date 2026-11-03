@@ -1,4 +1,5 @@
 """Client for the self-hosted model served by Ollama."""
+
 import httpx
 
 from .config import settings
