@@ -390,3 +390,40 @@ def test_rubric_api_not_found_and_validation(client):
     jid = client.post("/api/jobs", json={"title": "T", "description": "D"}).json()["id"]
     rid = client.post(f"/api/jobs/{jid}/rubric/generate").json()["id"]
     assert client.post(f"/api/rubrics/{rid}/approve", json={}).status_code == 422
+
+
+def test_soft_skill_must_have_is_removed_after_validation(monkeypatch):
+    payload = rubric_payload("python", "communication", "team_collaboration", "databases")
+    for d in payload["dimensions"]:
+        d["must_have"] = True
+    monkeypatch.setattr(generate.llm, "generate_json", lambda *a, **k: json.dumps(payload))
+    draft = generate_rubric(*POSTING)
+    must = {d.key: d.must_have for d in draft.dimensions}
+    assert must == {
+        "python": True,
+        "communication": False,
+        "team_collaboration": False,
+        "databases": True,
+    }
+    assert "must_have removed from soft skill 'communication'" in draft.warnings
+    assert "must_have removed from soft skill 'team_collaboration'" in draft.warnings
+
+
+def test_prompt_limits_must_have():
+    from agents.rubric.prompt import SYSTEM_PROMPT
+
+    assert "most 3 must_have" in SYSTEM_PROMPT.lower()
+    assert "never must_have" in SYSTEM_PROMPT
+
+
+def test_failed_rubric_can_be_regenerated(client, monkeypatch):
+    from backend.app.routers import rubrics
+
+    jid = client.post("/api/jobs", json={"title": "T", "description": "Python"}).json()["id"]
+    monkeypatch.setattr(rubrics, "generate_rubric", lambda *a, **k: 1 / 0)
+    client.post(f"/api/jobs/{jid}/rubric/generate")
+    assert client.get(f"/api/jobs/{jid}/rubric").json()["status"] == "failed"
+    monkeypatch.undo()
+    again = client.post(f"/api/jobs/{jid}/rubric/generate")
+    assert again.status_code == 202 and again.json()["version"] == 2
+    assert client.get(f"/api/jobs/{jid}/rubric").json()["status"] == "draft"

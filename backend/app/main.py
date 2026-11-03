@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import Base, engine
+from .recovery import recover_interrupted_jobs
 from .routers import applications, jobs, rubrics
 
 
@@ -18,6 +19,7 @@ from .routers import applications, jobs, rubrics
 async def lifespan(app: FastAPI):
     # Creates tables on first run. To be replaced by migrations once the schema settles.
     Base.metadata.create_all(bind=engine)
+    recover_interrupted_jobs()
     yield
 
 

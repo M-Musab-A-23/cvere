@@ -71,8 +71,11 @@ def clean_entries(profile: Profile) -> None:
         setattr(profile, field, kept)
 
 
+MIN_PROJECT_NAME_CHARS = 4
+
+
 def _squash(value: str) -> str:
-    return re.sub(r"[-_]", "", value.lower())
+    return re.sub(r"[-_\s]", "", value.lower())
 
 
 def _reconcile(raw: str | None, by_key: dict[str, Link]) -> str | None:
@@ -100,8 +103,11 @@ def reconcile_links(profile: Profile) -> None:
         if project.link or _blank(project.name):
             continue
         name = _squash(project.name)
+        if len(name) < MIN_PROJECT_NAME_CHARS:
+            continue
         for link in profile.links:
-            if link.url and name in _squash(urlsplit(link.url).path):
+            segments = urlsplit(link.url).path.split("/") if link.url else []
+            if name in {_squash(segment) for segment in segments if segment}:
                 project.link = link.url
                 break
 

@@ -43,6 +43,7 @@ _URL_RE = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
+_TECH_NAME_RE = re.compile(r"\.(?:js|ts|io|net|py)(?![a-z0-9])", re.IGNORECASE)
 _TRAILING = ".,;:!?)]}>'\""
 
 
@@ -57,7 +58,10 @@ def _accept_bare(raw: str) -> bool:
     host = host.lower().removeprefix("www.")
     if any(host == known or host.endswith("." + known) for known in _known_hosts()):
         return True
-    return bool(path.strip("/"))
+    first_segment = path.strip("/").split("/")[0]
+    if first_segment and _TECH_NAME_RE.search(first_segment):
+        return False  # "React.js/Node.js" is a list of technologies, not a site
+    return bool(first_segment)
 
 
 def normalise_url(raw: str) -> str | None:

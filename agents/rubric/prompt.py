@@ -2,6 +2,7 @@
 
 import json
 
+from .lint import MAX_MUST_HAVE
 from .schema import MAX_DIMENSIONS, MIN_DIMENSIONS
 
 MAX_CHARS = 6000
@@ -34,7 +35,9 @@ Rules:
 asks for; do not add generic or unrelated dimensions.
 - "key" is a unique snake_case slug. "weight" is a positive number showing relative importance \
 (weights are normalised later).
-- "must_have" is true only for criteria the posting calls required or essential; keep these few.
+- "must_have" is true only for requirements the posting explicitly marks as required, \
+mandatory or "must". Soft skills (communication, teamwork, attitude) are never must_have. Use at \
+most {MAX_MUST_HAVE} must_have dimensions; when unsure, use false.
 - "evidence_sources" is a non-empty list drawn from: cv, links, code_repos, publications, \
 certifications, interview.
 - "anchors" has exactly five entries, levels 1 to 5. Each describes observable evidence a reviewer \
