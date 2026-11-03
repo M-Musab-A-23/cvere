@@ -5,7 +5,14 @@ import logging
 from sqlalchemy import select
 
 from .db import SessionLocal
-from .models import AuditLog, Profile, Rubric, RubricStatus
+from .models import (
+    Assessment,
+    AssessmentStatus,
+    AuditLog,
+    Profile,
+    Rubric,
+    RubricStatus,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +20,7 @@ INTERRUPTED = "Interrupted by server restart"
 
 
 def recover_interrupted_jobs() -> None:
-    """Mark pending parses and generating rubrics as failed.
+    """Mark pending parses, generating rubrics and unfinished assessments as failed.
 
     They can only exist if the server stopped mid-task, since each runs in a background task.
     """
@@ -50,4 +57,23 @@ def recover_interrupted_jobs() -> None:
                 )
             )
             logger.warning("Rubric %s generation interrupted", rubric.id)
+
+        stale = db.scalars(
+            select(Assessment).where(
+                Assessment.status.in_([AssessmentStatus.pending, AssessmentStatus.running])
+            )
+        ).all()
+        for assessment in stale:
+            assessment.status = AssessmentStatus.failed
+            assessment.error = INTERRUPTED
+            db.add(
+                AuditLog(
+                    actor="system",
+                    action="assessment_failed",
+                    entity_type="application",
+                    entity_id=assessment.application_id,
+                    detail={"error": INTERRUPTED},
+                )
+            )
+            logger.warning("Assessment %s interrupted", assessment.id)
         db.commit()
