@@ -53,6 +53,9 @@ describe("disagreeingItems", () => {
     expect(disagreeingItems(items, "reject").map((i) => i.rank)).toEqual([1]);
     expect(disagreeingItems(items, "undo")).toEqual([]);
   });
+  it("always asks for a reason when a rejection is undone", () => {
+    expect(disagreeingItems(items, "undo_reject").map((i) => i.rank)).toEqual([1, 2]);
+  });
 });
 
 describe("canCompare", () => {
@@ -68,6 +71,8 @@ describe("allowedFor", () => {
     expect(allowedFor([screened], "shortlist")).toBe(true);
     expect(allowedFor([screened, shortlisted], "shortlist")).toBe(false);
     expect(allowedFor([shortlisted], "undo")).toBe(true);
+    expect(allowedFor([item(5, { stage: "rejected" })], "undo_reject")).toBe(true);
+    expect(allowedFor([shortlisted], "undo_reject")).toBe(false);
     expect(allowedFor([shortlisted], "reject")).toBe(false);
     expect(allowedFor([], "shortlist")).toBe(false);
   });

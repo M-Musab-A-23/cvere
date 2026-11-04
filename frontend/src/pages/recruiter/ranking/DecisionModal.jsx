@@ -8,6 +8,7 @@ const VERBS = {
   shortlist: ["Shortlist", "Shortlisting"],
   reject: ["Reject", "Rejecting"],
   undo: ["Undo shortlist for", "Undoing the shortlist for"],
+  undo_reject: ["Undo rejection for", "Undoing the rejection for"],
 };
 
 // Asks who is deciding. A written reason is asked for only when the decision goes against the
@@ -55,10 +56,14 @@ export default function DecisionModal({ decision, items, busy, error, decidedBy,
         {needsReason && (
           <>
             <Alert variant="warning">
-              {decision === "shortlist"
-                ? "The system did not suggest "
-                : "The system suggested shortlisting "}
-              {disagreeing.map((i) => i.label).join(", ")}. This decision goes against that, so it needs a reason.
+              {decision === "undo_reject" ? (
+                "Reopening a rejected candidate needs a reason. The candidate will be shown as under review again."
+              ) : (
+                <>
+                  {decision === "shortlist" ? "The system did not suggest " : "The system suggested shortlisting "}
+                  {disagreeing.map((i) => i.label).join(", ")}. This decision goes against that, so it needs a reason.
+                </>
+              )}
             </Alert>
             <Field
               as="textarea"
