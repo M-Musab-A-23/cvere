@@ -93,6 +93,8 @@ const assessment = {
   started_at: "2026-01-01T00:00:00",
   overall_fit: 3.6,
   coverage: 0.8,
+  fit_adjusted: 62.4,
+  mode: "hybrid",
   flags: [{ type: "must_have_gap", detail: "Must-have 'Docker': insufficient evidence." }],
   notes: [],
   dimensions,
@@ -143,6 +145,19 @@ describe("ApplicationPage", () => {
     await user.click(screen.getByRole("tab", { name: "Evidence" }));
     expect(screen.getByRole("heading", { name: "Experience" })).toBeInTheDocument();
     expect(screen.getByText("Contradicted")).toBeInTheDocument();
+  });
+
+  it("shows the adjusted fit and the scoring mode used", async () => {
+    renderPage();
+    expect(await screen.findByTestId("fit-adjusted")).toHaveTextContent("62 / 100");
+    expect(screen.getByTestId("mode")).toHaveTextContent("Hybrid");
+  });
+
+  it("copes with an older assessment that has no adjusted fit or mode", async () => {
+    api.assessment.mockResolvedValue({ ...assessment, fit_adjusted: null, mode: null });
+    renderPage();
+    expect(await screen.findByTestId("fit-adjusted")).toHaveTextContent("–");
+    expect(screen.getByTestId("mode")).toHaveTextContent("–");
   });
 
   it("starts a re-assessment from the button", async () => {

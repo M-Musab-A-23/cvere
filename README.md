@@ -80,6 +80,12 @@ equirements-dev.txt
 
 Tables are created with `create_all` and there are no migrations yet, so a schema change does not alter existing tables. The rubric tables changed in M2 (rubric versions, status, source, warnings): delete the development database (`cvere.db` by default, see `DATABASE_URL` in `.env`) and restart the API.
 
+Nullable columns added by later milestones (for example `assessments.mode` and `assessments.fit_adjusted` in M4 calibration) are added to an existing table when the API starts; any other schema change still needs a fresh database.
+
+## Scoring modes
+
+`ASSESSMENT_MODE` in `.env` selects how the section agents turn evidence into levels: `holistic` (the model picks a level), `checklist` (the model answers yes/no questions about each level and code derives the level) or `hybrid` (checklist, checked against counts and durations taken from the claims). `CHECKLIST_BATCH_SIZE` sets how many dimensions share one model call. Each assessment records the mode it used. The comparison of the modes is in `evaluation/README.md`.
+
 ## Data handling
 
 Candidate CVs and evaluation data live in `data/` and model weights in `models/`. Both are excluded from git and must never be committed.

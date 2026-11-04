@@ -281,3 +281,51 @@ def test_showing_identity_is_audited_and_the_assessment_is_blind(client):
     assert revealed["name"] == "Jane Doe" and revealed["email"] == "jane@example.com"
     assert "identity_revealed" in actions(app_id)
     assert client.post("/api/applications/99999/identity").status_code == 404
+
+
+# ---------- modes and coverage-adjusted fit ----------
+def checklist_model(prompt, system=None, **kwargs):
+    if "Statements to check" not in prompt:
+        return fake_model()(prompt, system, **kwargs)
+    keys = re.search(r"dimension keys exactly \(([^)]*)\)", prompt).group(1).split(", ")
+    first = re.search(r'"id": "([^"]+)"', prompt).group(1)
+    levels = {str(n): {"met": n <= 3, "cited": [first] if n <= 3 else []} for n in (2, 3, 4, 5)}
+    return json.dumps({key: levels for key in keys})
+
+
+def test_assessment_stores_its_mode_and_fit_adjusted(live):
+    job_id, app_id = apply_new(live)
+    body = live.get(f"/api/applications/{app_id}/assessment").json()
+    assert body["mode"] == "holistic"
+    # every scored dimension is level 4; the unscored ones count as 0
+    assert body["fit_adjusted"] == pytest.approx(body["coverage"] * 80, abs=0.1)
+    row = live.get(f"/api/jobs/{job_id}/applications").json()[0]
+    assert row["fit_adjusted"] == body["fit_adjusted"]
+
+
+def test_the_configured_mode_is_used_and_recorded(live, monkeypatch):
+    monkeypatch.setattr(assessment_service.settings, "assessment_mode", "checklist")
+    monkeypatch.setattr("backend.app.llm.generate_json", checklist_model)
+    job_id, app_id = apply_new(live)
+    body = live.get(f"/api/applications/{app_id}/assessment").json()
+    assert body["status"] == "done" and body["mode"] == "checklist"
+    assert {d["level"] for d in body["dimensions"]} <= {None, 1, 3}
+    assert 3 in {d["level"] for d in body["dimensions"]}
+    assert body["fit_adjusted"] > 0
+    completed = [a for a in actions(app_id) if a == "assessment_completed"]
+    assert completed
+
+
+def test_hybrid_mode_runs_through_the_api(live, monkeypatch):
+    monkeypatch.setattr(assessment_service.settings, "assessment_mode", "hybrid")
+    monkeypatch.setattr("backend.app.llm.generate_json", checklist_model)
+    _, app_id = apply_new(live)
+    body = live.get(f"/api/applications/{app_id}/assessment").json()
+    assert body["status"] == "done" and body["mode"] == "hybrid"
+
+
+def test_unassessed_application_has_no_fit_adjusted(client):
+    job_id, app_id = apply_new(client)
+    row = client.get(f"/api/jobs/{job_id}/applications").json()[0]
+    assert row["fit_adjusted"] is None
+    assert client.get(f"/api/applications/{app_id}/assessment").json()["mode"] is None

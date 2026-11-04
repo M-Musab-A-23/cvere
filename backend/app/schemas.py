@@ -59,6 +59,7 @@ class ApplicationRow(BaseModel):
     assessment_status: str | None = None  # pending | running | done | failed; null if none yet
     overall_fit: float | None = None
     coverage: float | None = None
+    fit_adjusted: float | None = None
     flag_count: int = 0
 
 
@@ -154,10 +155,12 @@ class AssessmentOut(BaseModel):
     rubric_id: int | None = None
     rubric_version: int | None = None
     model: str | None = None
+    mode: str | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
     overall_fit: float | None = None
     coverage: float | None = None
+    fit_adjusted: float | None = None
     flags: list[dict] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
     dimensions: list[DimensionScoreOut] = Field(default_factory=list)

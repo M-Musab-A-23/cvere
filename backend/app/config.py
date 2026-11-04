@@ -1,5 +1,7 @@
 """Application settings, read from environment variables or a .env file."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,7 +25,7 @@ class Settings(BaseSettings):
     llm_cache_dir: str = "data/cache/llm"
 
     # How the section agents turn evidence into levels: "holistic", "checklist" or "hybrid".
-    assessment_mode: str = "hybrid"
+    assessment_mode: Literal["holistic", "checklist", "hybrid"] = "hybrid"
     # Dimensions per model call in checklist and hybrid mode; 0 puts a whole section in one call.
     # A 3B model answers two at a time reliably and falls into one repeated answer at eight.
     checklist_batch_size: int = 2

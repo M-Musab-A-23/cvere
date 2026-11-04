@@ -208,6 +208,8 @@ class Assessment(Base):
     rubric_id: Mapped[int] = mapped_column(ForeignKey("rubrics.id"))
     rubric_version: Mapped[int] = mapped_column(Integer)
     model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # How levels were derived: holistic | checklist | hybrid (see agents.assessment.assess)
+    mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -215,6 +217,8 @@ class Assessment(Base):
     # scored. M6 refines both; neither is hidden when coverage is low.
     overall_fit: Mapped[float | None] = mapped_column(Float, nullable=True)
     coverage: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # 0-100; unscored dimensions count as 0, so evidence is rewarded instead of ignored.
+    fit_adjusted: Mapped[float | None] = mapped_column(Float, nullable=True)
     # [{"type", "detail", ...}]: signals for the recruiter, never automatic rejections
     flags: Mapped[list] = mapped_column(JSON, default=list)
     notes: Mapped[list] = mapped_column(JSON, default=list)

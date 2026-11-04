@@ -197,6 +197,7 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
                 "assessment_status": assessment.status.value if assessment else None,
                 "overall_fit": assessment.overall_fit if assessment else None,
                 "coverage": assessment.coverage if assessment else None,
+                "fit_adjusted": assessment.fit_adjusted if assessment else None,
                 "flag_count": len(assessment.flags) if assessment else 0,
             }
         )
@@ -417,10 +418,12 @@ def _assessment_out(application: Application, db: Session) -> dict:
         "rubric_id": assessment.rubric_id,
         "rubric_version": assessment.rubric_version,
         "model": assessment.model,
+        "mode": assessment.mode,
         "started_at": assessment.started_at,
         "finished_at": assessment.finished_at,
         "overall_fit": assessment.overall_fit,
         "coverage": assessment.coverage,
+        "fit_adjusted": assessment.fit_adjusted,
         "flags": assessment.flags,
         "notes": assessment.notes,
         "dimensions": dimensions,
