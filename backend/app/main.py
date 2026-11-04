@@ -12,7 +12,7 @@ from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import Base, add_missing_columns, engine
 from .recovery import recover_interrupted_jobs
-from .routers import applications, jobs, public, ranking, rubrics
+from .routers import applications, compare, jobs, public, ranking, rubrics
 
 
 @asynccontextmanager
@@ -35,6 +35,7 @@ app.include_router(jobs.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)
 app.include_router(ranking.router)
+app.include_router(compare.router)
 app.include_router(ranking.applications_router)
 app.include_router(rubrics.router)
 app.include_router(rubrics.rubrics_router)
