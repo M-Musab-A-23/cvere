@@ -85,9 +85,28 @@ The schema is made and changed only by [Alembic](https://alembic.sqlalchemy.org)
 - **Existing development databases must be deleted once before the first `alembic upgrade head`** (`cvere.db` by default). They were made by `create_all` and column patching, and the baseline migration cannot adopt them. Applications and rubrics in a development database are lost; uploaded CVs in `data/uploads` stay on disk.
 - The tests build their own throwaway database by running the migrations (SQLite file `test_cvere.db`, or the database named by `TEST_DATABASE_URL`, whose name must contain "test" because it is emptied first). Running the migrations instead of `create_all` means every test run also tests the migrations, on SQLite and on PostgreSQL.
 
+## Background jobs
+
+Everything slow runs as a job in the `queue_jobs` table (kinds `parse`, `rubric`, `verify`, `assess`, `rank`; statuses `queued`, `running`, `done`, `failed`, `cancelled`). The endpoints that start work add a job and return 202, as before. Two worker threads start with the API and stop with it:
+
+- the **model worker** takes `parse`, `rubric` and `assess` jobs, one at a time, so the model server never gets two calls at once (there is no lock; there is only one caller);
+- the **other worker** takes `verify` and `rank` jobs, which never call the model, beside it.
+
+A worker takes the queued job with the highest priority, oldest first: `rubric` and `rank` (30), then `parse` (20), then `verify` and `assess` (10). So a candidate's CV is acknowledged before the slow checks of earlier candidates, and a recruiter waiting on a rubric is not stuck behind a batch of CVs.
+
+- The pipeline is a chain: parse, then verify, then assess, then rank. A finished job adds the next one in the same database transaction that marks it done.
+- A job has 2 attempts. A failure or a timeout puts it back in the queue; the second failure fails it for good and records the failure on the application or rubric. A verification that fails for good still leads to the assessment.
+- The timeout counts only the time a job is running (parse 10 minutes, rubric 10, assess 30, verify 15, rank 2), never the time it waited. Python cannot stop a running thread, so the check is made before each model call and each verification step.
+- At start-up, jobs left "running" by a stop go back to the queue if they have attempts left, otherwise they fail with "Interrupted by server restart".
+- Adding a job whose kind and target is already queued or running returns the existing job.
+- `GET /api/jobs/queue` (recruiter) gives counts by status and by kind, the running jobs with their elapsed seconds, and `model` (`busy`, `queued`, `running`). Application and rubric responses have `job_status` (`queued` or `running`) and `queue_position` (1 is next, within the worker that will take it); the recruiter header shows "Model busy: 3 jobs queued" and a pending CV shows "Queued, position 4".
+- `JOB_WORKERS=false` starts no workers (the tests do this and run the queue themselves).
+
 ## Scoring modes
 
 `ASSESSMENT_MODE` in `.env` selects how the section agents turn evidence into levels: `holistic` (the model picks a level), `checklist` (the model answers yes/no questions about each level and code derives the level) or `hybrid` (checklist, checked against counts and durations taken from the claims). `CHECKLIST_BATCH_SIZE` sets how many dimensions share one model call. Each assessment records the mode it used. The comparison of the modes is in `evaluation/README.md`.
+
+In `checklist` and `hybrid` mode a dimension whose cited claims are all entries of the skills list (no experience, project, certification or publication behind it) is capped at level 2 and gets the note "only listed as a skill": listing a skill is not evidence of depth. The cap is applied after the hybrid adjustment, so the features cannot lift it back.
 
 ## Ranking and shortlisting
 
