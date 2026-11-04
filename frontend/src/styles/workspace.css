@@ -257,3 +257,88 @@
   font-size: 0.85rem;
   padding: 0.25rem;
 }
+
+/* Candidate page */
+.candidate__facts {
+  margin: 0.5rem 0 0;
+}
+.cv-frame {
+  width: 100%;
+  height: 75vh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.note__meta {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.note__body {
+  white-space: pre-wrap;
+  margin: 0.5rem 0;
+}
+.note-form textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+}
+.note-form__count--low {
+  color: var(--danger);
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1rem;
+  border-left: 3px solid var(--border);
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+}
+.shortcut-help {
+  position: relative;
+}
+.shortcut-help__panel {
+  position: absolute;
+  right: 0;
+  top: 2.5rem;
+  z-index: 5;
+  width: 20rem;
+  box-shadow: 0 8px 24px rgba(20, 35, 59, 0.2);
+}
+.shortcut-help__panel dl {
+  margin: 0;
+}
+.shortcut-help__panel dl > div {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.2rem 0;
+}
+.shortcut-help__panel dt {
+  min-width: 2rem;
+}
+.shortcut-help__panel dd {
+  margin: 0;
+}
+kbd {
+  font-family: var(--mono);
+  border: 1px solid var(--field-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 0.4rem;
+  background: #fff;
+}

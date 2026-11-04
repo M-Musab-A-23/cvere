@@ -19,7 +19,7 @@ import {
   rankDisplay,
 } from "./helpers.js";
 
-const TIER_TONES = {
+export const TIER_TONES = {
   strong_match: "ok",
   possible_match: "info",
   insufficient_evidence: "warn",
@@ -34,7 +34,7 @@ const ACTIONS = [
   ["undo_reject", "Undo rejection"],
 ];
 
-function BandBar({ fit, band }) {
+export function BandBar({ fit, band }) {
   const [low, high] = band;
   return (
     <span
@@ -48,7 +48,7 @@ function BandBar({ fit, band }) {
   );
 }
 
-function Explanation({ item, rankAbove }) {
+export function Explanation({ item, rankAbove }) {
   const e = item.explanation;
   return (
     <div className="explain">
