@@ -3,9 +3,9 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .models import JobStatus, RubricSource, RubricStatus
+from .models import DEFAULT_SHORTLIST_TARGET, JobStatus, RubricSource, RubricStatus
 
 EmploymentType = Literal["full_time", "part_time", "internship", "contract"]
 
@@ -17,6 +17,7 @@ class JobCreate(BaseModel):
     location: str | None = Field(default=None, max_length=200)
     employment_type: EmploymentType = "full_time"
     closes_at: date | None = None
+    shortlist_target: int = Field(default=DEFAULT_SHORTLIST_TARGET, ge=1, le=50)
 
 
 class JobOut(BaseModel):
@@ -32,6 +33,12 @@ class JobOut(BaseModel):
     created_at: datetime
     published_at: datetime | None
     application_count: int
+    shortlist_target: int = DEFAULT_SHORTLIST_TARGET
+
+    @field_validator("shortlist_target", mode="before")
+    @classmethod
+    def _default_target(cls, value):
+        return DEFAULT_SHORTLIST_TARGET if value is None else value
 
 
 class ApplicationOut(BaseModel):
