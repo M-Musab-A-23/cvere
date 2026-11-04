@@ -9,6 +9,8 @@ import pytest
 Path("test_cvere.db").unlink(missing_ok=True)
 os.environ["DATABASE_URL"] = "sqlite:///./test_cvere.db"
 os.environ["LLM_BASE_URL"] = "http://127.0.0.1:1"
+# Most tests script the model with holistic-style answers; others select a mode themselves.
+os.environ["ASSESSMENT_MODE"] = "holistic"
 
 # Background tasks that call the model are stubbed by default so a request never waits on the
 # model server. Request `real_background_tasks` for the real parse, `real_assessment` for the real

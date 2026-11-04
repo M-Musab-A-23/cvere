@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
@@ -9,8 +9,22 @@ import { api } from "../../api.js";
 import { formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 
+// Highest evidence-adjusted fit first; applications without a score go last, newest first.
+export function sortByFit(rows) {
+  return [...rows].sort((a, b) => {
+    const x = a.fit_adjusted ?? -1;
+    const y = b.fit_adjusted ?? -1;
+    if (x !== y) return y - x;
+    return String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")) || b.id - a.id;
+  });
+}
+
 export default function ApplicationsList({ jobId }) {
-  const { data: rows, error, loading, reload } = useLoad(() => api.jobApplications(jobId), [jobId]);
+  const { data: loaded, error, loading, reload } = useLoad(
+    () => api.jobApplications(jobId),
+    [jobId]
+  );
+  const rows = useMemo(() => (loaded ? sortByFit(loaded) : loaded), [loaded]);
   const [actionError, setActionError] = useState(null);
   const [reparsing, setReparsing] = useState(null);
 
@@ -53,7 +67,12 @@ export default function ApplicationsList({ jobId }) {
                 <th scope="col">Submitted</th>
                 <th scope="col">CV parsing</th>
                 <th scope="col">Assessment</th>
-                <th scope="col">Fit</th>
+                <th scope="col" title="Weighted level of every rubric dimension on a 0 to 100 scale; dimensions without evidence count as 0. The list is sorted by this.">
+                  Fit (adjusted)
+                </th>
+                <th scope="col" title="Weighted mean level of the dimensions that had evidence, out of 5">
+                  Fit
+                </th>
                 <th scope="col">Coverage</th>
                 <th scope="col">Flags</th>
                 <th scope="col">
@@ -80,6 +99,9 @@ export default function ApplicationsList({ jobId }) {
                     ) : (
                       <span className="muted">–</span>
                     )}
+                  </td>
+                  <td>
+                    {row.fit_adjusted == null ? "–" : <strong>{Math.round(row.fit_adjusted)}</strong>}
                   </td>
                   <td>{row.overall_fit == null ? "–" : row.overall_fit.toFixed(1)}</td>
                   <td>{row.coverage == null ? "–" : `${Math.round(row.coverage * 100)}%`}</td>

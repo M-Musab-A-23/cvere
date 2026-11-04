@@ -61,6 +61,7 @@ def begin_assessment(db: Session, application: Application, rubric: Rubric, acto
     assessment.rubric_id = rubric.id
     assessment.rubric_version = rubric.version
     assessment.model = settings.llm_model
+    assessment.mode = settings.assessment_mode
     assessment.started_at = None
     assessment.finished_at = None
     assessment.error = None
@@ -131,6 +132,7 @@ def _store(db: Session, application: Application, assessment: Assessment, result
     agg = result.aggregate
     assessment.overall_fit = agg.overall_fit
     assessment.coverage = agg.coverage
+    assessment.fit_adjusted = agg.fit_adjusted
     assessment.flags = agg.flags
     assessment.notes = notes
 
@@ -156,6 +158,7 @@ def run_assessment(application_id: int) -> None:
                 account_name=application.candidate.name,
                 account_email=application.candidate.email,
                 phone=application.phone,
+                mode=assessment.mode or settings.assessment_mode,
             )
             _store(db, application, assessment, result)
             assessment.status = AssessmentStatus.done
@@ -170,6 +173,8 @@ def run_assessment(application_id: int) -> None:
                 rubric_version=assessment.rubric_version,
                 overall_fit=assessment.overall_fit,
                 coverage=assessment.coverage,
+                fit_adjusted=assessment.fit_adjusted,
+                mode=assessment.mode,
                 flags=len(assessment.flags),
             )
         except Exception as exc:

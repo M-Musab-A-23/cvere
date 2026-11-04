@@ -17,6 +17,11 @@ const SECTIONS = [
   ["credentials", "Certifications, publications and links"],
 ];
 const IN_PROGRESS = ["pending", "running"];
+const MODE_LABELS = {
+  holistic: "Holistic",
+  checklist: "Checklist",
+  hybrid: "Hybrid (checklist + evidence features)",
+};
 
 function useElapsed(startedAt, active) {
   const [seconds, setSeconds] = useState(0);
@@ -194,6 +199,12 @@ export default function ApplicationPage() {
         <>
           <section className="card summary" aria-label="Summary">
             <div>
+              <div className="muted">Fit (adjusted)</div>
+              <div className="summary__value" data-testid="fit-adjusted">
+                {result.fit_adjusted == null ? "–" : `${Math.round(result.fit_adjusted)} / 100`}
+              </div>
+            </div>
+            <div>
               <div className="muted">Overall fit</div>
               <div className="summary__value">{fit == null ? "–" : `${fit.toFixed(1)} / 5`}</div>
             </div>
@@ -205,9 +216,17 @@ export default function ApplicationPage() {
               <div className="muted">Rubric</div>
               <div className="summary__value">v{result.rubric_version}</div>
             </div>
+            <div>
+              <div className="muted">Scoring mode</div>
+              <div className="summary__value" data-testid="mode">
+                {MODE_LABELS[result.mode] ?? result.mode ?? "–"}
+              </div>
+            </div>
             <p className="muted summary__note">
-              Fit is the weighted mean of the scored dimensions. Low coverage means much of the
-              rubric had too little evidence to score; read the fit with that in mind.
+              Adjusted fit weighs every rubric dimension and counts one without evidence as 0, so it
+              rewards evidence. Overall fit is the weighted mean of the scored dimensions only: low
+              coverage means much of the rubric had too little evidence to score, so read it with
+              that in mind.
             </p>
           </section>
 
