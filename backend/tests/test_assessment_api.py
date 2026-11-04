@@ -117,7 +117,7 @@ def test_parse_done_starts_an_assessment_and_get_shows_scores(live):
     claim_ids = {e["claim_id"] for e in body["evidence"]}
     assert {"exp-0", "skill-python"} <= claim_ids
     skill = next(e for e in body["evidence"] if e["claim_id"] == "skill-python")
-    assert skill["verdict"] == "supported" and skill["verified_by"] == "cv_internal"
+    assert skill["verdict"] == "supported" and skill["verified_by"] == ["cv_internal"]
     assert skill["section"] == "skills" and skill["source"] == "cv" and skill["reason"]
 
     assert actions(app_id).count("assessment_started") == 1

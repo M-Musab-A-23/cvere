@@ -8,6 +8,10 @@ from .features import HYBRID_AGREEMENT_BONUS, Features, hybrid_level
 
 CONTRADICTED_CAP = 2
 UNVERIFIABLE_PENALTY = 0.2
+# A claim an outside source supported counts for at least this much, whatever the verifier's own
+# confidence was. The penalty below applies only to claims that are still unverifiable after
+# verification: a claim that verification supported or contradicted is never "unverifiable" here.
+EXTERNAL_SUPPORT_CONFIDENCE = 0.8
 CONFIDENCE_FLOOR = 0.1
 BACKED_ONLY_BY_CONTRADICTED = "backed only by contradicted claims"
 MUST_HAVE_GAP_MAX_LEVEL = 1
@@ -19,6 +23,7 @@ class Evidence:
 
     verdict: str
     confidence: float
+    external: bool = False  # supported by a check that read an outside source
 
 
 @dataclass
@@ -46,7 +51,12 @@ class Aggregate:
 
 
 def _confidence(cited: list[str], evidence: dict[str, Evidence], source: str) -> float:
-    values = [evidence[c].confidence for c in cited]
+    values = [
+        max(evidence[c].confidence, EXTERNAL_SUPPORT_CONFIDENCE)
+        if evidence[c].external and evidence[c].verdict == "supported"
+        else evidence[c].confidence
+        for c in cited
+    ]
     value = sum(values) / len(values)
     if all(evidence[c].verdict == "unverifiable" for c in cited):
         value -= UNVERIFIABLE_PENALTY

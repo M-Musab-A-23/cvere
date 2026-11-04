@@ -11,6 +11,7 @@ Every stage                -> AuditLog
 """
 
 import enum
+import json
 from datetime import date, datetime
 
 from sqlalchemy import (
@@ -24,6 +25,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
     func,
 )
@@ -32,6 +34,26 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
 
 DEFAULT_SHORTLIST_TARGET = 5
+
+
+class StringList(TypeDecorator):
+    """A list of strings stored as JSON text. A plain string written before the column held a list
+    (M4 stored "cv_internal") reads back as a one-item list."""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else json.dumps(list(value))
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return []
+        try:
+            loaded = json.loads(value)
+        except ValueError:
+            return [value]
+        return loaded if isinstance(loaded, list) else [str(loaded)]
 
 
 class JobStatus(str, enum.Enum):
@@ -183,6 +205,9 @@ class Application(Base):
     assessment: Mapped["Assessment | None"] = relationship(
         back_populates="application", uselist=False
     )
+    verification: Mapped["Verification | None"] = relationship(
+        back_populates="application", uselist=False
+    )
 
 
 class Profile(Base):
@@ -236,11 +261,42 @@ class Assessment(Base):
     application: Mapped[Application] = relationship(back_populates="assessment")
 
 
+class VerificationStatus(str, enum.Enum):
+    pending = "pending"
+    running = "running"
+    done = "done"
+    failed = "failed"
+    skipped = "skipped"  # verification is switched off
+
+
+class Verification(Base):
+    """The external checks of one application's claims (M5). A re-verification reuses the row.
+    The assessment merges `results` with the CV-only verdicts; the request log is in the audit
+    log."""
+
+    __tablename__ = "verifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    status: Mapped[VerificationStatus] = mapped_column(
+        Enum(VerificationStatus), default=VerificationStatus.pending
+    )
+    mode: Mapped[str | None] = mapped_column(String(20), nullable=True)  # off | offline | online
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # checks by verdict, plus "checks" and "externally_supported" (claims an outside source backed)
+    counts: Mapped[dict] = mapped_column(JSON, default=dict)
+    # claim id -> [VerificationResult as dict]
+    results: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    application: Mapped[Application] = relationship(back_populates="verification")
+
+
 class EvidenceRecord(Base):
     """One finding in the common form every agent and stage uses.
 
-    M4 writes one record per CV claim, with the verdict from internal corroboration. Later stages
-    (M5) update the verdict and set `verified_by` to say who checked it.
+    M4 writes one record per CV claim, with the verdict from internal corroboration. M5 merges the
+    results of the verifiers into it and lists every source in `verified_by` and `verifications`.
     """
 
     __tablename__ = "evidence_records"
@@ -260,7 +316,10 @@ class EvidenceRecord(Base):
     section: Mapped[str | None] = mapped_column(String(50), nullable=True)
     source: Mapped[str | None] = mapped_column(String(20), nullable=True)  # "cv" or "form"
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    verified_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Everyone who looked at the claim: "cv_internal", then each verifier that ran (M5).
+    verified_by: Mapped[list] = mapped_column(StringList, default=list, nullable=True)
+    # One dict per verifier result: verifier, verdict, confidence, reason, evidence, checked_at.
+    verifications: Mapped[list] = mapped_column(JSON, default=list, nullable=True)
     refs: Mapped[list] = mapped_column(JSON, default=list)  # ids of related link claims
     notes: Mapped[list] = mapped_column(JSON, default=list)
 

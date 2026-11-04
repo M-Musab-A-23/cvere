@@ -11,8 +11,9 @@ import re
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
+from agents.verification.dates import parse_moment
+
 from .claims import Claim
-from .corroborate import parse_moment
 from .fallback import key_terms
 
 # ---------------------------------------------------------------------------------------------

@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from agents.assessment.assess import assess_profile
+from agents.verification.base import VerificationResult
 
 from .config import settings
 from .db import SessionLocal
@@ -103,6 +104,7 @@ def _store(db: Session, application: Application, assessment: Assessment, result
                 source=claim.source,
                 reason=verdict.reason,
                 verified_by=verdict.verified_by,
+                verifications=verdict.verifications,
                 refs=claim.refs,
                 notes=verdict.notes,
             )
@@ -138,6 +140,17 @@ def _store(db: Session, application: Application, assessment: Assessment, result
     assessment.notes = notes
 
 
+def stored_verifications(application: Application) -> dict[str, list[VerificationResult]]:
+    """The verifier results saved for the application, as the assessment merges them."""
+    verification = application.verification
+    if verification is None:
+        return {}
+    return {
+        claim_id: [VerificationResult.from_dict(item) for item in items]
+        for claim_id, items in (verification.results or {}).items()
+    }
+
+
 def run_assessment(application_id: int) -> None:
     """Run the assessment with its own session; never raises."""
     with SessionLocal() as db:
@@ -160,6 +173,7 @@ def run_assessment(application_id: int) -> None:
                 account_email=application.candidate.email,
                 phone=application.phone,
                 mode=assessment.mode or settings.assessment_mode,
+                verifications=stored_verifications(application),
             )
             _store(db, application, assessment, result)
             assessment.status = AssessmentStatus.done

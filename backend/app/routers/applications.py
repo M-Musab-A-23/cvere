@@ -366,6 +366,13 @@ def get_application(application_id: int, db: Session = Depends(get_db)):
 
 
 # ---------- assessment ----------
+def externally_supported(row: EvidenceRecord) -> bool:
+    """True when a check that read an outside source supported the claim."""
+    return row.verdict.value == "supported" and any(
+        v.get("verdict") == "supported" and v.get("needs_network") for v in row.verifications or []
+    )
+
+
 def _evidence_out(row: EvidenceRecord) -> dict:
     return {
         "id": row.id,
@@ -376,7 +383,9 @@ def _evidence_out(row: EvidenceRecord) -> dict:
         "verdict": row.verdict.value,
         "confidence": row.confidence,
         "reason": row.reason,
-        "verified_by": row.verified_by,
+        "verified_by": row.verified_by or [],
+        "verifications": row.verifications or [],
+        "externally_supported": externally_supported(row),
         "notes": row.notes,
     }
 
