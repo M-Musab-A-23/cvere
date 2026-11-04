@@ -11,16 +11,16 @@ const VERBS = {
   undo_reject: ["Undo rejection for", "Undoing the rejection for"],
 };
 
-// Asks who is deciding. A written reason is asked for only when the decision goes against the
-// system's suggestion.
-export default function DecisionModal({ decision, items, busy, error, decidedBy, onDecidedBy, onCancel, onConfirm }) {
+// Confirms a decision. The server records who decided (the logged-in user). A written reason is
+// asked for only when the decision goes against the system's suggestion.
+export default function DecisionModal({ decision, items, busy, error, onCancel, onConfirm }) {
   const headingId = useId();
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
   const disagreeing = disagreeingItems(items, decision);
   const needsReason = disagreeing.length > 0;
   const problem = needsReason ? reasonProblem(reason) : null;
-  const ready = decidedBy.trim().length > 0 && !problem;
+  const ready = !problem;
 
   useEffect(() => {
     const onKey = (event) => event.key === "Escape" && !busy && onCancel();
@@ -31,7 +31,7 @@ export default function DecisionModal({ decision, items, busy, error, decidedBy,
   function submit(event) {
     event.preventDefault();
     setTouched(true);
-    if (ready) onConfirm(decidedBy.trim(), needsReason ? reason.trim() : undefined);
+    if (ready) onConfirm(needsReason ? reason.trim() : undefined);
   }
 
   const [verb] = VERBS[decision];
@@ -43,16 +43,6 @@ export default function DecisionModal({ decision, items, busy, error, decidedBy,
         </h2>
         <p className="muted">{items.map((i) => i.label).join(", ")}</p>
         {error && <Alert variant="error">{error}</Alert>}
-        <Field
-          label="Decided by"
-          required
-          value={decidedBy}
-          onChange={(e) => onDecidedBy(e.target.value)}
-          maxLength={200}
-          autoComplete="name"
-          autoFocus
-          error={touched && !decidedBy.trim() ? "Say who is making this decision." : undefined}
-        />
         {needsReason && (
           <>
             <Alert variant="warning">

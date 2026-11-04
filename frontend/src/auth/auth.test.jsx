@@ -1,0 +1,198 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App.jsx";
+import { api, csrfToken, setAuthHandlers } from "../api.js";
+import { AuthProvider } from "./AuthContext.jsx";
+
+const RECRUITER = {
+  id: 2,
+  email: "sara@example.com",
+  full_name: "Sara Khan",
+  role: "recruiter",
+  is_active: true,
+  must_change_password: false,
+};
+
+function reply(status, body) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    text: () => Promise.resolve(body === undefined ? "" : JSON.stringify(body)),
+  });
+}
+
+const res = (status, body) => ({ __status: status, body });
+
+// Routes the fake server knows: "METHOD /path" -> a function returning res(status, body), or a value.
+function fakeServer(routes) {
+  const calls = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url, init = {}) => {
+      const method = init.method ?? "GET";
+      calls.push({ url, method, headers: init.headers ?? {}, body: init.body });
+      const handler = routes[`${method} ${url}`];
+      if (handler === undefined) return reply(404, { detail: `no route ${method} ${url}` });
+      const result = typeof handler === "function" ? handler(init) : handler;
+      return result && result.__status ? reply(result.__status, result.body) : reply(200, result);
+    })
+  );
+  return calls;
+}
+
+function renderAt(path) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </MemoryRouter>
+  );
+}
+
+beforeEach(() => {
+  document.cookie = "cvere_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setAuthHandlers({});
+});
+
+describe("login and redirects", () => {
+  it("sends a visitor to /login and back to the page they wanted after signing in", async () => {
+    let loggedIn = false;
+    fakeServer({
+      "GET /api/auth/me": () => (loggedIn ? RECRUITER : res(401, { detail: "Not logged in" })),
+      "POST /api/auth/login": () => {
+        loggedIn = true;
+        return RECRUITER;
+      },
+      "GET /api/jobs": [],
+    });
+    const user = userEvent.setup();
+    renderAt("/recruiter/jobs");
+
+    expect(await screen.findByRole("heading", { name: "CVere" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Email/), "sara@example.com");
+    await user.type(screen.getByLabelText(/Password/), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("heading", { name: "Jobs" })).toBeInTheDocument();
+    expect(screen.getByText("Sara Khan")).toBeInTheDocument();
+  });
+
+  it("shows the server's message for a wrong password and stays on the form", async () => {
+    fakeServer({
+      "GET /api/auth/me": res(401, { detail: "Not logged in" }),
+      "POST /api/auth/login": res(401, { detail: "Incorrect email or password" }),
+    });
+    const user = userEvent.setup();
+    renderAt("/login");
+    await user.type(await screen.findByLabelText(/Email/), "sara@example.com");
+    await user.type(screen.getByLabelText(/Password/), "nope");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("shows the too-many-attempts message from a 429", async () => {
+    fakeServer({
+      "GET /api/auth/me": res(401, { detail: "Not logged in" }),
+      "POST /api/auth/login": res(429, { detail: "Too many failed attempts. Try again in a few minutes." }),
+    });
+    const user = userEvent.setup();
+    renderAt("/login");
+    await user.type(await screen.findByLabelText(/Email/), "sara@example.com");
+    await user.type(screen.getByLabelText(/Password/), "x");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many failed attempts");
+  });
+
+  it("keeps the careers pages public", async () => {
+    fakeServer({
+      "GET /api/auth/me": res(401, { detail: "Not logged in" }),
+      "GET /api/public/jobs": [],
+    });
+    renderAt("/careers");
+    expect(await screen.findByRole("heading", { name: /Open positions|Careers/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "CVere" })).not.toBeInTheDocument();
+  });
+
+  it("a user who must change the password is sent to that page first", async () => {
+    fakeServer({
+      "GET /api/auth/me": { ...RECRUITER, must_change_password: true },
+    });
+    renderAt("/recruiter/jobs");
+    expect(await screen.findByRole("heading", { name: "Change your password" })).toBeInTheDocument();
+  });
+
+  it("an interviewer is told the page is not theirs", async () => {
+    fakeServer({
+      "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
+    });
+    renderAt("/recruiter/jobs/new");
+    expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
+  });
+});
+
+describe("a 401 from any call", () => {
+  it("returns to /login and says the session ended", async () => {
+    fakeServer({
+      "GET /api/auth/me": RECRUITER,
+      "GET /api/jobs": res(401, { detail: "Not logged in" }),
+    });
+    renderAt("/recruiter/jobs");
+    expect(await screen.findByRole("heading", { name: "CVere" })).toBeInTheDocument();
+    expect(screen.getByText(/Your session ended/)).toBeInTheDocument();
+  });
+
+  it("is not triggered by a wrong password", async () => {
+    const handler = vi.fn();
+    setAuthHandlers({ onUnauthorized: handler });
+    fakeServer({ "POST /api/auth/login": res(401, { detail: "Incorrect email or password" }) });
+    await expect(api.login("a@b.c", "x")).rejects.toThrow("Incorrect email or password");
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("the API client and CSRF", () => {
+  it("sends the CSRF header on changes and not on reads", async () => {
+    document.cookie = "cvere_csrf=abc123";
+    expect(csrfToken()).toBe("abc123");
+    const calls = fakeServer({ "GET /api/jobs": [], "POST /api/jobs/3/publish": {} });
+    await api.jobs();
+    await api.publishJob(3);
+    expect(calls[0].headers["X-CSRF-Token"]).toBeUndefined();
+    expect(calls[1].headers["X-CSRF-Token"]).toBe("abc123");
+  });
+
+  it("sends cookies with every call", async () => {
+    fakeServer({ "GET /api/jobs": [] });
+    await api.jobs();
+    expect(fetch.mock.calls[0][1].credentials).toBe("same-origin");
+  });
+
+  it("no longer sends who is acting: the server knows", async () => {
+    const calls = fakeServer({
+      "POST /api/jobs/1/shortlist/bulk": { decided: [] },
+      "POST /api/rubrics/4/approve": {},
+      "POST /api/applications/5/reject": {},
+    });
+    await api.bulkDecision(1, [2], "shortlist", "a reason that is long enough");
+    await api.approveRubric(4);
+    await api.decide(5, "reject", "a reason that is long enough");
+    for (const call of calls) {
+      expect(call.body ?? "").not.toMatch(/decided_by|approved_by|edited_by|actor/);
+    }
+  });
+
+  it("tells the app when the password must be changed", async () => {
+    const handler = vi.fn();
+    setAuthHandlers({ onPasswordChange: handler });
+    fakeServer({ "GET /api/jobs": res(403, { detail: "password_change_required" }) });
+    await expect(api.jobs()).rejects.toThrow();
+    await waitFor(() => expect(handler).toHaveBeenCalled());
+  });
+});

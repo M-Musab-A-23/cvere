@@ -1,5 +1,9 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import ChangePassword from "./auth/ChangePassword.jsx";
+import Login from "./auth/Login.jsx";
+import { RequireAuth } from "./auth/AuthContext.jsx";
 import Layout from "./components/Layout.jsx";
+import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import ApplyForm from "./pages/candidate/ApplyForm.jsx";
 import CareersList from "./pages/candidate/CareersList.jsx";
 import JobDetail from "./pages/candidate/JobDetail.jsx";
@@ -10,9 +14,12 @@ import JobPage from "./pages/recruiter/JobPage.jsx";
 import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
 
+const STAFF = ["admin", "recruiter"];
+
 export default function App() {
   return (
     <Routes>
+      {/* The careers site is public and has its own layout. */}
       <Route element={<Layout />}>
         <Route path="/" element={<Navigate to="/careers" replace />} />
         <Route path="/careers" element={<CareersList />} />
@@ -20,12 +27,35 @@ export default function App() {
         <Route path="/careers/:jobId/apply" element={<ApplyForm />} />
         <Route path="/application/submitted" element={<Submitted />} />
         <Route path="/status/:token" element={<StatusPage />} />
+      </Route>
+
+      <Route path="/login" element={<Login />} />
+      <Route
+        path="/change-password"
+        element={
+          <RequireAuth>
+            <ChangePassword />
+          </RequireAuth>
+        }
+      />
+
+      {/* The workspace needs a login; some pages need a role too. */}
+      <Route
+        element={
+          <RequireAuth>
+            <WorkspaceLayout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/recruiter" element={<Navigate to="/recruiter/jobs" replace />} />
         <Route path="/recruiter/jobs" element={<JobsList />} />
-        <Route path="/recruiter/jobs/new" element={<NewJob />} />
+        <Route element={<RequireAuth roles={STAFF} />}>
+          <Route path="/recruiter/jobs/new" element={<NewJob />} />
+        </Route>
         <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
         <Route path="/recruiter/applications/:applicationId" element={<ApplicationPage />} />
-        <Route path="*" element={<Navigate to="/careers" replace />} />
       </Route>
+      <Route path="*" element={<Navigate to="/careers" replace />} />
     </Routes>
   );
 }

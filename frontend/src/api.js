@@ -23,8 +23,24 @@ function describe(detail, fallback) {
   return JSON.stringify(detail);
 }
 
-async function request(path, { method = "GET", json, body } = {}) {
-  const init = { method, headers: {} };
+// Who to tell when the server says the login has ended (401) or that the password must be changed
+// first. The auth provider sets these; a call that expects a 401 (the login form) passes
+// `quiet: true`.
+const handlers = { onUnauthorized: null, onPasswordChange: null };
+export function setAuthHandlers(next) {
+  handlers.onUnauthorized = next.onUnauthorized ?? null;
+  handlers.onPasswordChange = next.onPasswordChange ?? null;
+}
+
+// The CSRF token is in a cookie the page may read; it goes back in a header on every change.
+export function csrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)cvere_csrf=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+async function request(path, { method = "GET", json, body, quiet = false } = {}) {
+  const init = { method, headers: {}, credentials: "same-origin" };
+  if (method !== "GET") init.headers["X-CSRF-Token"] = csrfToken();
   if (json !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(json);
@@ -45,6 +61,10 @@ async function request(path, { method = "GET", json, body } = {}) {
     data = null;
   }
   if (!response.ok) {
+    if (response.status === 401 && !quiet) handlers.onUnauthorized?.();
+    if (response.status === 403 && data?.detail === "password_change_required") {
+      handlers.onPasswordChange?.();
+    }
     throw new ApiError(
       describe(data && data.detail, `Request failed (${response.status})`),
       response.status
@@ -53,7 +73,33 @@ async function request(path, { method = "GET", json, body } = {}) {
   return data;
 }
 
+function query(params) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") search.set(key, value);
+  });
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
 export const api = {
+  // accounts
+  login: (email, password) =>
+    request("/auth/login", { method: "POST", json: { email, password }, quiet: true }),
+  logout: () => request("/auth/logout", { method: "POST", quiet: true }),
+  me: () => request("/auth/me", { quiet: true }),
+  changePassword: (currentPassword, newPassword) =>
+    request("/auth/change-password", {
+      method: "POST",
+      json: { current_password: currentPassword, new_password: newPassword },
+    }),
+  users: () => request("/users"),
+  createUser: (user) => request("/users", { method: "POST", json: user }),
+  deactivateUser: (id) => request(`/users/${id}/deactivate`, { method: "POST" }),
+  reactivateUser: (id) => request(`/users/${id}/reactivate`, { method: "POST" }),
+  changeRole: (id, role) => request(`/users/${id}/role`, { method: "PUT", json: { role } }),
+  resetPassword: (id) => request(`/users/${id}/reset-password`, { method: "POST" }),
+
   // public
   publicJobs: () => request("/public/jobs"),
   publicJob: (id) => request(`/public/jobs/${id}`),
@@ -84,15 +130,16 @@ export const api = {
   ranking: (jobId, reveal = false) =>
     request(`/jobs/${jobId}/ranking${reveal ? "?reveal=true" : ""}`),
   refreshRanking: (jobId) => request(`/jobs/${jobId}/ranking/refresh`, { method: "POST" }),
-  bulkDecision: (jobId, applicationIds, decision, decidedBy, reason) =>
+  bulkDecision: (jobId, applicationIds, decision, reason) =>
     request(`/jobs/${jobId}/shortlist/bulk`, {
       method: "POST",
-      json: {
-        application_ids: applicationIds,
-        decision,
-        decided_by: decidedBy,
-        ...(reason ? { reason } : {}),
-      },
+      json: { application_ids: applicationIds, decision, ...(reason ? { reason } : {}) },
+    }),
+  // One application: decision is shortlist | reject | undo | undo_reject.
+  decide: (applicationId, decision, reason) =>
+    request(`/applications/${applicationId}/${decision.replace("_", "-")}`, {
+      method: "POST",
+      json: reason ? { reason } : {},
     }),
   compare: (jobId, ids, reveal = false) =>
     request(`/jobs/${jobId}/compare?ids=${ids.join(",")}${reveal ? "&reveal=true" : ""}`),
@@ -103,7 +150,23 @@ export const api = {
   generateRubric: (jobId) => request(`/jobs/${jobId}/rubric/generate`, { method: "POST" }),
   saveRubric: (rubricId, payload) =>
     request(`/rubrics/${rubricId}`, { method: "PUT", json: payload }),
-  approveRubric: (rubricId, approvedBy) =>
-    request(`/rubrics/${rubricId}/approve`, { method: "POST", json: { approved_by: approvedBy } }),
+  approveRubric: (rubricId) => request(`/rubrics/${rubricId}/approve`, { method: "POST" }),
   reviseRubric: (rubricId) => request(`/rubrics/${rubricId}/revise`, { method: "POST" }),
+
+  // workspace
+  dashboard: () => request("/dashboard"),
+  retryJob: (jobId) => request(`/jobs/queue/${jobId}/retry`, { method: "POST" }),
+  board: (jobId) => request(`/jobs/${jobId}/board`),
+  timeline: (applicationId) => request(`/applications/${applicationId}/timeline`),
+  cvUrl: (applicationId) => `/api/applications/${applicationId}/cv`,
+  notes: (applicationId) => request(`/applications/${applicationId}/notes`),
+  addNote: (applicationId, body) =>
+    request(`/applications/${applicationId}/notes`, { method: "POST", json: { body } }),
+  editNote: (applicationId, noteId, body) =>
+    request(`/applications/${applicationId}/notes/${noteId}`, { method: "PATCH", json: { body } }),
+  deleteNote: (applicationId, noteId) =>
+    request(`/applications/${applicationId}/notes/${noteId}`, { method: "DELETE" }),
+  activity: (filters) => request(`/activity${query(filters)}`),
+  activityFilters: () => request("/activity/filters"),
+  activityCsvUrl: (filters) => `/api/activity/export.csv${query(filters)}`,
 };
