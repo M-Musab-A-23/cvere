@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     # Self-hosted model served by Ollama. No external AI service is used.
     llm_base_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:3b"
+    # Cache model answers on disk, keyed by model, prompt and temperature. Off for the server;
+    # the evaluation harness turns it on.
+    llm_cache: bool = False
+    llm_cache_dir: str = "data/cache/llm"
+
+    # How the section agents turn evidence into levels: "holistic", "checklist" or "hybrid".
+    assessment_mode: str = "hybrid"
 
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
