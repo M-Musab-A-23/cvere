@@ -45,7 +45,7 @@ API docs: http://localhost:8000/docs
 python -m backend.app.cli create-user --email you@example.com --name "Your Name" --role admin
 ```
 
-The command asks for the password (at least 10 characters) on the terminal and never takes it as an argument. Roles are `admin`, `recruiter` and `interviewer`. After that an admin creates the other users in the app, under **Users**.
+The command asks for the password (at least 10 characters) on the terminal, or reads two lines from piped input in a script, and never takes it as an argument. Roles are `admin`, `recruiter` and `interviewer`. After that an admin creates the other users in the app, under **Users**.
 
 **3. Frontend**, in a second terminal:
 
