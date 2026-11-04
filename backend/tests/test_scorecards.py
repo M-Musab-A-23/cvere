@@ -224,7 +224,9 @@ def test_the_bias_guard_warns_and_records_but_does_not_block(client, interview):
     with SessionLocal() as db:
         entries = {
             e.action: e.detail
-            for e in db.query(AuditLog).filter_by(entity_id=interview["application"])
+            for e in db.query(AuditLog)
+            .filter_by(entity_id=interview["application"])
+            .order_by(AuditLog.id)
             if e.action.startswith("scorecard_")
         }
     assert "scorecard_lint_warning" in entries
@@ -260,7 +262,9 @@ def test_an_admin_unlocks_with_a_reason_and_it_is_audited(client, interview):
     with SessionLocal() as db:
         actions = [
             e.action
-            for e in db.query(AuditLog).filter_by(entity_id=interview["application"])
+            for e in db.query(AuditLog)
+            .filter_by(entity_id=interview["application"])
+            .order_by(AuditLog.id)
             if e.action.startswith("scorecard_")
         ]
     assert actions == [
