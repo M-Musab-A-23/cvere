@@ -15,6 +15,14 @@ EXTERNAL_SUPPORT_CONFIDENCE = 0.8
 CONFIDENCE_FLOOR = 0.1
 BACKED_ONLY_BY_CONTRADICTED = "backed only by contradicted claims"
 MUST_HAVE_GAP_MAX_LEVEL = 1
+# Listing a skill is not evidence of depth. In the modes that derive levels from evidence, a
+# dimension whose cited claims are all entries of the skills list (no experience, project,
+# certification or publication behind it) stays at level 2 at most. An evidence-type rule, not a
+# threshold fitted to any set of CVs.
+SKILL_LIST_SECTION = "skills"
+SKILL_ONLY_CAP = 2
+SKILL_ONLY_MODES = ("checklist", "hybrid")
+SKILL_ONLY_NOTE = "only listed as a skill"
 
 
 @dataclass
@@ -24,6 +32,7 @@ class Evidence:
     verdict: str
     confidence: float
     external: bool = False  # supported by a check that read an outside source
+    section: str | None = None  # the CV section the claim comes from
     flags: list[str] = field(default_factory=list)  # verifier flags such as "ownership_check"
 
 
@@ -147,17 +156,31 @@ def apply_features(outcome: DimensionOutcome, features: Features) -> None:
         outcome.notes.append(f"hybrid: evidence features say {features.level}; kept {before}")
 
 
+def cap_skill_list_only(outcome: DimensionOutcome, evidence: dict[str, Evidence]) -> None:
+    """Cap the level at SKILL_ONLY_CAP when every cited claim is a skills-list entry."""
+    if outcome.level is None or outcome.level <= SKILL_ONLY_CAP or not outcome.cited_claims:
+        return
+    if all(evidence[c].section == SKILL_LIST_SECTION for c in outcome.cited_claims):
+        outcome.notes.append(f"{SKILL_ONLY_NOTE}: level {outcome.level} capped at {SKILL_ONLY_CAP}")
+        outcome.level = SKILL_ONLY_CAP
+
+
 def aggregate(
     dimensions: list[dict],
     sections: list[SectionResult],
     evidence: dict[str, Evidence],
     features: dict[str, Features] | None = None,
+    mode: str = "holistic",
 ) -> Aggregate:
     outcomes = [aggregate_dimension(d, sections, evidence) for d in dimensions]
     if features is not None:
         for outcome in outcomes:
             if outcome.dimension_key in features:
                 apply_features(outcome, features[outcome.dimension_key])
+    if mode in SKILL_ONLY_MODES:
+        # After the hybrid adjustment, so a feature level cannot lift it back over the cap.
+        for outcome in outcomes:
+            cap_skill_list_only(outcome, evidence)
 
     flags = []
     for section in sections:
@@ -186,7 +209,6 @@ def aggregate(
                     "detail": "The CV contradicts itself on this entry.",
                 }
             )
-
         elif "ownership_check" in item.flags and item.verdict != "supported":
             flags.append(
                 {
