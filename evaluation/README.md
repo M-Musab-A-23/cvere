@@ -58,3 +58,20 @@ pairwise ordering accuracy >= 0.80 and Kendall tau >= 0.60 (both on `fit_adjuste
 accuracy >= 0.70 (mean over dimensions), level standard deviation >= 0.8, and the modest strong
 candidate in the top 4. Prompts are written from the rubric and the claims only; nothing from the
 labels is used in them.
+
+### Results with qwen2.5:3b (12 labelled CVs)
+
+| Run | Pairwise (fit_adjusted) | Tau (fit_adjusted) | Pairwise (fit) | Within-1 | Level SD | Modest rank | Seconds per CV | Model calls | Targets met |
+|---|---|---|---|---|---|---|---|---|---|
+| holistic | 0.86 | 0.77 | 0.59 | 0.62 | 0.79 | 2 | 471 | 58 | 3/5 |
+| checklist, 2 dimensions per call | 0.91 | 0.82 | 0.86 | 0.60 | 1.72 | 3 | 236 | 92 | 4/5 |
+| hybrid, 2 dimensions per call | 0.94 | 0.88 | 0.90 | 0.76 | 1.42 | 3 | 234 | 92 | 5/5 |
+| checklist, whole section per call | 0.88 | 0.78 | 0.68 | 0.61 | 1.80 | 1 | 257 | 44 | 4/5 |
+| hybrid, whole section per call | 0.92 | 0.86 | 0.83 | 0.79 | 1.53 | 1 | 257 | 44 | 5/5 |
+
+What the numbers say, and do not say:
+
+- Most of the ranking gain over the first M4 approach comes from `fit_adjusted` (holistic goes from 0.59 to 0.86 pairwise when null counts as 0). The checklist adds the spread of levels (standard deviation 0.79 to 1.7) and halves the time; the evidence features lift within-1 accuracy over the target.
+- Exact accuracy stays near 0.4 in every mode: levels are usually right to within one step, rarely exactly.
+- Two dimensions per call ranks better than a whole section per call, mainly on `fit`, at twice the calls. On single probes, a whole section of eight dimensions in one call sometimes collapsed to the same answer for every dimension.
+- Twelve CVs written by the people who wrote the rubric and the feature rules is a small, friendly test. Treat the figures as a check that the modes separate clearly different candidates.
