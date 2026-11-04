@@ -22,6 +22,7 @@ from .models import (
     SourceType,
     Verdict,
 )
+from .ranking_service import refresh_in_background
 
 logger = logging.getLogger(__name__)
 
@@ -188,3 +189,9 @@ def run_assessment(application_id: int) -> None:
             assessment.error = f"{type(exc).__name__}: {exc}"
             _audit(db, "assessment_failed", application_id, "system", error=assessment.error)
         db.commit()
+        finished = assessment.status == AssessmentStatus.done
+        job_id = application.job_id
+    # A finished assessment changes the job's ranking. It uses its own session and only logs a
+    # failure, so ranking can never fail an assessment.
+    if finished:
+        refresh_in_background(job_id, "assessment_completed", "system")

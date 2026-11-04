@@ -3,9 +3,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.assessment_service import run_assessment
 from backend.app.db import SessionLocal
 from backend.app.main import app
-from backend.app.models import AuditLog, RankingSnapshot
+from backend.app.models import Assessment, AssessmentStatus, AuditLog, Profile, RankingSnapshot
 
 from .helpers import new_open_job, seed_assessed
 
@@ -100,3 +101,60 @@ def test_shortlist_target_of_the_job_limits_possible_matches(client):
     client.post(f"/api/jobs/{job_id}/ranking/refresh")
     body = client.get(f"/api/jobs/{job_id}/ranking").json()
     assert len(body["suggested_ids"]) == 1 and body["shortlist_target"] == 1
+
+
+def test_ranking_is_refreshed_when_an_assessment_completes(client, monkeypatch):
+
+    job_id = new_open_job(client)
+    app_id = seed_assessed(job_id, "Ada Best", [5, 5, 5, 5])
+    with SessionLocal() as db:  # pending again, as a re-assessment would leave it
+        db.query(Assessment).filter_by(application_id=app_id).update(
+            {Assessment.status: AssessmentStatus.pending}
+        )
+        db.commit()
+    assert client.get(f"/api/jobs/{job_id}/ranking").status_code == 404
+
+    class Result:
+        claims, corroboration, sections = [], {}, []
+        aggregate = type(
+            "A",
+            (),
+            {
+                "outcomes": [],
+                "overall_fit": 4.0,
+                "coverage": 1.0,
+                "fit_adjusted": 80.0,
+                "flags": [],
+            },
+        )()
+
+    with SessionLocal() as db:
+        db.add(Profile(application_id=app_id, data={}, links=[]))
+        db.commit()
+    monkeypatch.setattr("backend.app.assessment_service.assess_profile", lambda *a, **k: Result)
+    run_assessment(app_id)
+
+    body = client.get(f"/api/jobs/{job_id}/ranking").json()
+    assert [c["application_id"] for c in body["candidates"]] == [app_id]
+    assert body["trigger"] == "assessment_completed"
+    (entry,) = audit("ranking_refreshed", job_id)
+    assert entry.actor == "system"
+
+
+def test_a_failed_assessment_does_not_refresh_the_ranking(client, monkeypatch):
+
+    job_id = new_open_job(client)
+    app_id = seed_assessed(job_id, "Ada Best", [5, 5, 5, 5])
+    with SessionLocal() as db:
+        db.add(Profile(application_id=app_id, data={}, links=[]))
+        db.query(Assessment).filter_by(application_id=app_id).update(
+            {Assessment.status: AssessmentStatus.pending}
+        )
+        db.commit()
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("model fell over")
+
+    monkeypatch.setattr("backend.app.assessment_service.assess_profile", boom)
+    run_assessment(app_id)
+    assert client.get(f"/api/jobs/{job_id}/ranking").status_code == 404
