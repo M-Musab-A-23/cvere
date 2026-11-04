@@ -75,3 +75,31 @@ What the numbers say, and do not say:
 - Exact accuracy stays near 0.4 in every mode: levels are usually right to within one step, rarely exactly.
 - Two dimensions per call ranks better than a whole section per call, mainly on `fit`, at twice the calls. On single probes, a whole section of eight dimensions in one call sometimes collapsed to the same answer for every dimension.
 - Twelve CVs written by the author of the rubric and the feature rules is a small, friendly test. Treat the figures as a check that the modes separate clearly different candidates.
+
+## M6: ranking and shortlisting
+
+```
+python -m evaluation.m6.run_shortlist_eval
+```
+
+Ranks the cached hybrid run (`data/eval/m4_hybrid_3b/`, two dimensions per call) with `agents/ranking/rank.py` and compares it with the intended order in `labels.json`. No model is called. "Intended top" means intended rank 5 or better. The report goes to `data/eval/m6_shortlist/metrics.md` (not committed).
+
+### Results (12 labelled CVs)
+
+| Measure | Result |
+|---|---|
+| Precision@3 / recall@3 | 100% / 60% |
+| Precision@5 / recall@5 | 100% / 100% |
+| Suggested shortlist (target 5) | 5 candidates, precision 100%, recall 100% |
+| Tiers | 1 strong, 7 possible, 0 insufficient evidence, 4 unlikely |
+| Intended-top candidates in insufficient evidence | 0 |
+| Stability | 9 stable, 3 moderate, 0 sensitive |
+| Tie groups | 2 |
+
+What the numbers say, and do not say:
+
+- The order is good, but the system itself does not claim it is that sharp. Ranks 2 to 8 form one tie group: their uncertainty bands overlap. Only the top candidate is a strong match. Precision@3 and @5 are measured on the order of `fit_adjusted`; the first three cut-offs land inside the tie group, so the 2nd, 3rd and 4th places are not meaningfully different by the ranking's own rule.
+- The bands are wide because the 3B model reports low confidence: 66 of the 76 scored dimensions (87%) have confidence below 0.5, and each of those counts as +/-1 level. A model or confidence calibration that separates sure from unsure answers would narrow the bands; the thresholds in `CONFIG` were not tuned on these twelve CVs.
+- The weak, contradiction and sparse CVs end up in the unlikely tier or, for one with a must-have gap (Fatima Al-Mansouri), possible but low; none of the weak group is suggested.
+- Stability is high because the rubric weights move the order little for this spread of candidates; it says nothing about the model's own error.
+- As in M4, the labelled set was written by the people who built the system (issue #18). These figures show the ranking logic behaves sensibly on clearly different candidates, not how it performs on real applicants.
