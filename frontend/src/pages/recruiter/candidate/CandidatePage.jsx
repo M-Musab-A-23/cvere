@@ -15,6 +15,7 @@ import { BandBar, Explanation, TIER_TONES } from "../ranking/RankingTab.jsx";
 import { TIERS } from "../ranking/helpers.js";
 import VerificationTab from "../VerificationTab.jsx";
 import CvTab from "./CvTab.jsx";
+import InterviewsTab from "./InterviewsTab.jsx";
 import NotesTab from "./NotesTab.jsx";
 import TimelineTab from "./TimelineTab.jsx";
 import { EvidenceList, FlagList, MODE_LABELS } from "./parts.jsx";
@@ -40,12 +41,14 @@ const STAFF_TABS = [
   ["assessment", "Assessment"],
   ["verification", "Verification"],
   ["cv", "CV"],
+  ["interviews", "Interviews"],
   ["notes", "Notes"],
   ["timeline", "Timeline"],
 ];
 const INTERVIEWER_TABS = [
   ["assessment", "Assessment"],
   ["verification", "Verification"],
+  ["interviews", "Interviews"],
   ["notes", "Notes"],
 ];
 export const SHORTCUTS = [
@@ -496,6 +499,11 @@ export default function CandidatePage() {
       {tab === "cv" && (
         <div role="tabpanel" aria-label="CV">
           <CvTab applicationId={applicationId} identity={identity} onShowIdentity={showIdentity} busy={busy === "identity"} />
+        </div>
+      )}
+      {tab === "interviews" && (
+        <div role="tabpanel" aria-label="Interviews">
+          <InterviewsTab applicationId={applicationId} staff={staff} />
         </div>
       )}
       {tab === "notes" && (
