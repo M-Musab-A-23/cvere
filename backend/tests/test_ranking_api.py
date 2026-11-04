@@ -18,7 +18,7 @@ def client():
 
 def audit(action, entity_id=None):
     with SessionLocal() as db:
-        rows = db.query(AuditLog).filter(AuditLog.action == action).all()
+        rows = db.query(AuditLog).filter(AuditLog.action == action).order_by(AuditLog.id).all()
         return [r for r in rows if entity_id is None or r.entity_id == entity_id]
 
 

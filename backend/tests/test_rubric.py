@@ -270,9 +270,9 @@ def client():
 def audit_actions(entity_id):
     with SessionLocal() as db:
         rows = db.scalars(
-            select(AuditLog).where(
-                AuditLog.entity_type == "rubric", AuditLog.entity_id == entity_id
-            )
+            select(AuditLog)
+            .where(AuditLog.entity_type == "rubric", AuditLog.entity_id == entity_id)
+            .order_by(AuditLog.id)
         ).all()
         return [(r.action, r.actor, r.detail) for r in rows]
 
