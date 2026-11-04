@@ -152,6 +152,28 @@ def test_github_and_linkedin_links_are_not_fetched_by_the_liveness_check():
 
 
 @respx.mock
+def test_doi_and_arxiv_links_are_not_fetched_by_the_liveness_check():
+    route = respx.get(url__regex=r"https://((dx\.)?doi\.org|(www\.)?arxiv\.org)/.*").respond(200)
+    links = [
+        {"url": "https://doi.org/10.1000/xyz", "kind": "portfolio"},
+        {"url": "https://dx.doi.org/10.1000/abc", "kind": "portfolio"},
+        {"url": "https://arxiv.org/abs/2101.00001", "kind": "portfolio"},
+        {"url": "https://www.arxiv.org/abs/2101.00002", "kind": "portfolio"},
+    ]
+    profile = {"projects": [{"name": "Paper code", "link": "https://doi.org/10.1000/xyz"}]}
+    results, log = run(profile, links)
+    assert route.call_count == 0 and log == []
+    assert all("link_liveness" not in {r.verifier for r in rs} for rs in results.values())
+
+
+@respx.mock
+def test_other_hosts_that_only_contain_doi_or_arxiv_are_still_checked():
+    respx.get("https://notdoi.org.example.com/x").respond(200, html=page("Shop API", ""))
+    profile = {"projects": [{"name": "Shop API", "link": "https://notdoi.org.example.com/x"}]}
+    assert one(run(profile)[0], "proj-0", "link_liveness").verdict == "supported"
+
+
+@respx.mock
 def test_private_addresses_in_a_cv_link_are_never_requested():
     route = respx.get("http://127.0.0.1/admin").respond(200)
     profile = {"projects": [{"name": "Admin", "link": "http://127.0.0.1/admin"}]}
