@@ -14,6 +14,7 @@ from .db import engine
 from .handlers import build_runners, recover
 from .migrate import check_schema_current
 from .routers import (
+    activity,
     applications,
     auth,
     candidate,
@@ -51,6 +52,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth.router)
+app.include_router(activity.router)
 app.include_router(users.router)
 app.include_router(notes.router)
 app.include_router(queue_router.router)  # before jobs: /api/jobs/queue is not a job id
