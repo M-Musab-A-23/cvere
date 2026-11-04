@@ -167,6 +167,10 @@ export default function ApplyForm() {
             automated system helps screen applications by reading your CV and the criteria listed
             on the role; people make every decision about your application.
           </p>
+          <p>
+            We may check the public links you provide (for example your GitHub profile or
+            certificate pages) to confirm what you list.
+          </p>
           <p>You can ask for a human review of your application at any time.</p>
         </div>
         <Checkbox

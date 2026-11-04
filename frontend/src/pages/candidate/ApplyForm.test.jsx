@@ -46,6 +46,16 @@ describe("ApplyForm", () => {
     api.publicJob.mockResolvedValue({ id: 7, title: "Backend Engineer" });
   });
 
+  it("tells the candidate that the public links they give may be checked", async () => {
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    expect(
+      screen.getByText(
+        "We may check the public links you provide (for example your GitHub profile or certificate pages) to confirm what you list."
+      )
+    ).toBeInTheDocument();
+  });
+
   it("flags every missing required field and does not call the API", async () => {
     const user = userEvent.setup();
     renderForm();
