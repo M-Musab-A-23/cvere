@@ -5,7 +5,7 @@
     #    DATABASE_URL=sqlite:///./data/queue_check.db UPLOAD_DIR=data/uploads_queue \
     #      VERIFICATION_MODE=offline uvicorn backend.app.main:app --port 8001
     # 2. run the check:
-    python -m evaluation.m7.queue_run --db data/queue_check.db --cvs 6
+    python -m evaluation.queue.queue_run --db data/queue_check.db --cvs 6
 
 It creates a job and approves a generated rubric, applies the CVs from data/eval/labelled at the
 same moment from separate threads, asks for a second rubric a little later (the priority rule says
