@@ -5,7 +5,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agents.ranking.rank import CONFIG, CandidateInput, DimInput, rank_candidates
+from agents.ranking.rank import CONFIG, CandidateInput, DimInput, rank_candidates, summarise
 
 from .db import SessionLocal
 from .models import (
@@ -41,17 +41,24 @@ def build_inputs(db: Session, job_id: int) -> tuple[list[CandidateInput], list[A
             .where(DimensionScore.application_id == assessment.application_id)
             .order_by(DimensionScore.id)
         ).all()
+        dimensions = [
+            DimInput(s.dimension, s.name, s.weight, s.level, s.confidence, s.must_have)
+            for s in scores
+        ]
+        fit_adjusted, coverage = assessment.fit_adjusted, assessment.coverage
+        if fit_adjusted is None or coverage is None:
+            # Assessments made before these columns existed: derive them from the stored levels.
+            derived_fit, derived_coverage = summarise(dimensions)
+            fit_adjusted = derived_fit if fit_adjusted is None else fit_adjusted
+            coverage = derived_coverage if coverage is None else coverage
         inputs.append(
             CandidateInput(
                 application_id=assessment.application_id,
-                fit_adjusted=assessment.fit_adjusted or 0.0,
-                coverage=assessment.coverage or 0.0,
+                fit_adjusted=fit_adjusted,
+                coverage=coverage,
                 fit=assessment.overall_fit,
                 flags=assessment.flags or [],
-                dimensions=[
-                    DimInput(s.dimension, s.name, s.weight, s.level, s.confidence, s.must_have)
-                    for s in scores
-                ],
+                dimensions=dimensions,
             )
         )
     return inputs, list(assessments)

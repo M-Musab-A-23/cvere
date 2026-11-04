@@ -261,3 +261,11 @@ def test_contradicted_flag_is_given_as_a_reason_to_check():
 
 def test_empty_input_gives_empty_ranking():
     assert rank_candidates([]) == []
+
+
+def test_summarise_matches_the_stored_fit_and_coverage():
+    from agents.ranking.rank import summarise
+
+    c = make(1, lv(4, None, 3, 5))
+    assert summarise(c.dimensions) == (c.fit_adjusted, c.coverage)
+    assert summarise([]) == (0.0, 0.0)
