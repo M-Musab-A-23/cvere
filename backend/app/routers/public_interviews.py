@@ -62,6 +62,19 @@ def interviews_out(db: Session, application: Application) -> list[dict]:
     return out
 
 
+def distinct_times(slots):
+    """Interviewers of one stage often publish the same time. The whole panel sits on the
+    interview, so the candidate is offered each time once; the next candidate gets the next
+    slot of that time once this one is booked."""
+    seen, out = set(), []
+    for slot in slots:
+        key = (slot.starts_at, slot.ends_at)
+        if key not in seen:
+            seen.add(key)
+            out.append(slot)
+    return out
+
+
 def _invitation(application: Application, invitation_id: int) -> InterviewInvitation:
     invitation = next((i for i in application.invitations if i.id == invitation_id), None)
     if invitation is None:
@@ -89,7 +102,7 @@ def candidate_slots(token: str, invitation_id: int, db: Session = Depends(get_db
         "stage": invitation.stage.name,
         "duration_minutes": invitation.stage.duration_minutes,
         "horizon_days": HORIZON_DAYS,
-        "slots": [slot_out(s) for s in open_slots(db, invitation.stage_id)],
+        "slots": [slot_out(s) for s in distinct_times(open_slots(db, invitation.stage_id))],
     }
 
 

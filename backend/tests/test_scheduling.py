@@ -194,6 +194,18 @@ def test_the_candidate_sees_open_slots_from_12_hours_to_14_days_ahead(client, wo
     assert "Ira" not in str(listing) and "Ira" not in str(status)
 
 
+def test_the_same_time_published_by_two_interviewers_is_offered_once(client, world):
+    publish(client, world, "2026-11-12T15:00", "2026-11-12T16:00", who="ira")
+    publish(client, world, "2026-11-12T15:00", "2026-11-12T16:00", who="omar")
+    _, inv_a, tok_a = world["a"]
+    _, inv_b, tok_b = world["b"]
+    first = public(f"{tok_a}/slots?invitation_id={inv_a}").json()["slots"]
+    assert len(first) == 1
+    public(f"{tok_a}/bookings", "POST", json={"invitation_id": inv_a, "slot_id": first[0]["id"]})
+    second = public(f"{tok_b}/slots?invitation_id={inv_b}").json()["slots"]
+    assert len(second) == 1 and second[0]["id"] != first[0]["id"]
+
+
 def test_booking_moves_the_stage_and_hides_the_slot_from_others(client, world):
     (slot,) = slot_ids(client, world, "2026-11-12T15:00")
     app_a, inv_a, tok_a = world["a"]
