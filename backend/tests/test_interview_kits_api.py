@@ -193,7 +193,9 @@ def test_an_interviewer_on_the_stage_edits_the_kit_into_a_new_version(client, se
     with SessionLocal() as db:
         actions = [
             e.action
-            for e in db.query(AuditLog).filter_by(entity_id=setup["application"])
+            for e in db.query(AuditLog)
+            .filter_by(entity_id=setup["application"])
+            .order_by(AuditLog.id)
             if e.action.startswith("interview_")
         ]
     assert actions[:2] == ["interview_invited", "interview_kit_requested"]

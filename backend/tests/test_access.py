@@ -135,7 +135,9 @@ def test_a_recruiter_assigns_and_removes_an_interviewer_and_both_are_audited(cli
     with SessionLocal() as db:
         actions = [
             (e.action, e.detail["user_id"])
-            for e in db.query(AuditLog).filter_by(entity_type="job", entity_id=job)
+            for e in db.query(AuditLog)
+            .filter_by(entity_type="job", entity_id=job)
+            .order_by(AuditLog.id)
             if e.action.startswith("interviewer_")
         ]
     assert actions == [
