@@ -32,3 +32,78 @@ def new_open_job(client, **fields) -> int:
     job_id = client.post("/api/jobs", json=payload).json()["id"]
     open_job(client, job_id)
     return job_id
+
+
+# key, weight, must_have: the rubric the seeded assessments below are scored against
+SEED_DIMENSIONS = [
+    ("python", 0.4, True),
+    ("sql", 0.3, False),
+    ("git", 0.2, False),
+    ("talk", 0.1, False),
+]
+
+
+def seed_assessed(
+    job_id: int,
+    name: str,
+    levels: list[int | None],
+    confidence: float = 0.8,
+    flags: list[dict] | None = None,
+    stage: str = "screened",
+) -> int:
+    """Insert an application with a finished assessment, bypassing the model. Returns its id."""
+    from backend.app.models import (
+        Application,
+        ApplicationStage,
+        Assessment,
+        AssessmentStatus,
+        Candidate,
+        DimensionScore,
+    )
+
+    total = sum(w for _, w, _ in SEED_DIMENSIONS)
+    scored = sum(w for (_, w, _), lv in zip(SEED_DIMENSIONS, levels, strict=True) if lv)
+    points = sum(w * (lv or 0) for (_, w, _), lv in zip(SEED_DIMENSIONS, levels, strict=True))
+    with SessionLocal() as db:
+        rubric = db.query(Rubric).filter(Rubric.job_id == job_id).first()
+        candidate = Candidate(name=name, email=f"{name.lower().replace(' ', '.')}@example.com")
+        db.add(candidate)
+        db.flush()
+        application = Application(
+            job_id=job_id,
+            candidate_id=candidate.id,
+            cv_path="x.pdf",
+            consent_given=True,
+            stage=ApplicationStage(stage),
+        )
+        db.add(application)
+        db.flush()
+        db.add(
+            Assessment(
+                application_id=application.id,
+                status=AssessmentStatus.done,
+                rubric_id=rubric.id,
+                rubric_version=rubric.version,
+                mode="hybrid",
+                fit_adjusted=round(points / total / 5 * 100, 1),
+                overall_fit=None,
+                coverage=round(scored / total, 3),
+                flags=flags or [],
+            )
+        )
+        for (key, weight, must), level in zip(SEED_DIMENSIONS, levels, strict=True):
+            db.add(
+                DimensionScore(
+                    application_id=application.id,
+                    rubric_id=rubric.id,
+                    dimension=key,
+                    name=key.title(),
+                    weight=weight,
+                    must_have=must,
+                    level=level,
+                    confidence=None if level is None else confidence,
+                    citations=[] if level is None else [f"exp-{key}"],
+                )
+            )
+        db.commit()
+        return application.id
