@@ -45,7 +45,7 @@ function Detail({ dimension }) {
         <ul className="evidence-list" aria-label="Cited evidence">
           {dimension.evidence.map((item) => (
             <li key={item.claim_id}>
-              <VerdictBadge verdict={item.verdict} /> <span>{item.text}</span>
+              <VerdictBadge verdict={item.verdict} external={item.externally_supported} /> <span>{item.text}</span>
               {item.reason && <div className="muted">{item.reason}</div>}
             </li>
           ))}

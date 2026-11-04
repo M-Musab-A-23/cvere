@@ -9,6 +9,7 @@ const TONES = {
   generating: "info",
   partial: "warn",
   failed: "danger",
+  skipped: "",
   closed: "",
 };
 

@@ -76,6 +76,8 @@ export const api = {
   application: (id) => request(`/applications/${id}`),
   assessment: (id) => request(`/applications/${id}/assessment`),
   assess: (id) => request(`/applications/${id}/assess`, { method: "POST" }),
+  verification: (id) => request(`/applications/${id}/verification`),
+  verify: (id) => request(`/applications/${id}/verify`, { method: "POST" }),
   revealIdentity: (id) => request(`/applications/${id}/identity`, { method: "POST" }),
 
   ranking: (jobId, reveal = false) =>

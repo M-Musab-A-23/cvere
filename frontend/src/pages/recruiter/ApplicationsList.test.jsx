@@ -39,6 +39,35 @@ describe("sortByFit", () => {
   });
 });
 
+describe("ApplicationsList verification column", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("shows the verification status and the number of externally supported claims", async () => {
+    vi.spyOn(api, "jobApplications").mockResolvedValue([
+      row(1, "Alice", { fit_adjusted: 50, verification_status: "done", externally_supported: 4 }),
+      row(2, "Bob", { fit_adjusted: 40, verification_status: "skipped", externally_supported: 0 }),
+      row(3, "Cara", { fit_adjusted: 30, verification_status: "failed" }),
+      row(4, "Dev", { fit_adjusted: 20, verification_status: "running" }),
+      row(5, "Eli", { fit_adjusted: 10 }),
+    ]);
+    render(
+      <MemoryRouter>
+        <ApplicationsList jobId={1} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("columnheader", { name: "Verification" })).toBeInTheDocument();
+    // the Verification column comes right after CV parsing
+    const cell = (index) => within(screen.getAllByRole("row")[index + 1]).getAllByRole("cell")[3];
+    expect(within(cell(0)).getByText("done")).toBeInTheDocument();
+    expect(within(cell(0)).getByText("4 confirmed")).toBeInTheDocument();
+    expect(within(cell(1)).getByText("skipped")).toBeInTheDocument();
+    expect(within(cell(1)).queryByText(/confirmed/)).not.toBeInTheDocument();
+    expect(within(cell(2)).getByText("failed")).toBeInTheDocument();
+    expect(within(cell(3)).getByText("running")).toBeInTheDocument();
+    expect(cell(4)).toHaveTextContent("–");
+  });
+});
+
 describe("ApplicationsList", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
