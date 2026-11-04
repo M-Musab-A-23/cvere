@@ -25,7 +25,17 @@ MODES = ("off", "offline", "online")
 def default_verifiers() -> list[Verifier]:
     """In the order they run. Later verifiers may use what earlier ones put in `context.state`:
     the GitHub profile check runs before the repository and skill checks."""
-    return [DateConsistencyVerifier(), LinkedInVerifier()]
+    from .github_profile import GitHubProfileVerifier
+    from .github_repo import GitHubRepoVerifier
+    from .skill_from_code import SkillFromCodeVerifier
+
+    return [
+        DateConsistencyVerifier(),
+        LinkedInVerifier(),
+        GitHubProfileVerifier(),
+        GitHubRepoVerifier(),
+        SkillFromCodeVerifier(),
+    ]
 
 
 def make_context(
