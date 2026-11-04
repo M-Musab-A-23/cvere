@@ -142,6 +142,12 @@ When an assessment finishes, the job's candidates are ranked again and the resul
 - Stages: `applied`, `screened` (assessment done), then the recruiter moves a candidate to `shortlisted` or `rejected`. A shortlisted candidate can go back to `screened` (undo), and a rejected one too (undo rejection, which always needs a written reason of at least 10 characters; the candidate is shown as "Under review" again). Other moves return 409. Shortlisting someone who was not suggested, or rejecting someone who was, needs a written reason of at least 10 characters. Every decision is stored with the snapshot it was made on and written to the audit log.
 - Names are hidden in the Ranking tab unless the recruiter chooses to show them; that is recorded.
 
+## Interviews
+
+M7 takes shortlisted candidates through interviews. Interview evidence is shown next to the CV-based assessment and never merged into it; the assessment and the ranking do not change (M8 combines them).
+
+**Interviewers and the plan** (job page, Interviews tab). A recruiter or admin assigns interviewers to the job, then defines the interview plan: stages in order (for example "Technical", "Team fit"), each with a duration of 15 to 180 minutes, the rubric dimensions it covers (at least one; the dimensions whose evidence sources include "interview" are chosen to start with) and the interviewers who sit on it (at least one, all assigned to the job). An interviewer who sits on a stage cannot be taken off the job until they are taken off the stage.
+
 ## Credential verification
 
 After a CV is parsed, the claims in it (projects, skills, certifications, publications, links, dates) are checked against public sources, and the results are merged into the evidence before the assessment runs. The order is: parse, claims, verification, assessment, re-ranking.

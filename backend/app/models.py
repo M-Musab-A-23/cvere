@@ -208,6 +208,46 @@ class JobInterviewer(Base):
     user: Mapped[User] = relationship()
 
 
+class InterviewStage(Base):
+    """One interview in a job's plan (M7), such as "Technical" or "Team fit". It covers some of
+    the rubric's dimensions and has the interviewers who sit on it (all of them score every
+    interview of the stage)."""
+
+    __tablename__ = "interview_stages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer, default=1)
+    duration_minutes: Mapped[int] = mapped_column(Integer)
+    # rubric dimension keys this stage assesses, at least one
+    dimension_keys: Mapped[list] = mapped_column(StringList, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    job: Mapped[Job] = relationship()
+    interviewer_links: Mapped[list["InterviewStageInterviewer"]] = relationship(
+        back_populates="stage", cascade="all, delete-orphan"
+    )
+
+    @property
+    def interviewer_ids(self) -> set[int]:
+        return {link.user_id for link in self.interviewer_links}
+
+
+class InterviewStageInterviewer(Base):
+    __tablename__ = "interview_stage_interviewers"
+    __table_args__ = (
+        UniqueConstraint(
+            "stage_id", "user_id", name="uq_interview_stage_interviewers_stage_id_user_id"
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("interview_stages.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+    stage: Mapped[InterviewStage] = relationship(back_populates="interviewer_links")
+    user: Mapped[User] = relationship()
+
+
 class RubricStatus(str, enum.Enum):
     generating = "generating"
     draft = "draft"
