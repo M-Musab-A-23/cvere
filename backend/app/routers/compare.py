@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import auth
 from ..db import get_db
 from ..models import Application, AssessmentStatus, AuditLog, DimensionScore, Job
 from ..ranking_service import latest_snapshot, reference
@@ -62,7 +63,7 @@ def _dimension_rows(wanted: list[int], scores: dict[int, dict[str, DimensionScor
     return rows
 
 
-@router.get("/{job_id}/compare")
+@router.get("/{job_id}/compare", dependencies=[Depends(auth.staff)])
 def compare_candidates(job_id: int, ids: str, reveal: bool = False, db: Session = Depends(get_db)):
     """Dimension-by-dimension levels, confidence and cited evidence for 2 to 4 candidates."""
     if db.get(Job, job_id) is None:

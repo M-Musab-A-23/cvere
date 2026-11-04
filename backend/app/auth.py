@@ -207,3 +207,9 @@ def require_role(*roles: str, allow_password_change: bool = False):
 def current_session_token_hash(request: Request) -> str | None:
     token = getattr(request.state, "session_token", None)
     return hash_token(token) if token else None
+
+
+# The three checks the routers use. Equal arguments give the same function (see require_role).
+anyone = require_role()  # any logged-in user
+staff = require_role(*STAFF)  # admin or recruiter
+admin_only = require_role("admin")

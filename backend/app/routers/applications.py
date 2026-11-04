@@ -17,7 +17,8 @@ from agents.parsing.links import normalise_url
 from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
 
-from .. import queue_service
+from .. import auth, queue_service
+from ..access import can_see, visible_application
 from ..assessment_service import IN_PROGRESS, begin_assessment
 from ..config import settings
 from ..db import get_db
@@ -30,6 +31,7 @@ from ..models import (
     Job,
     Profile,
     QueueKind,
+    User,
 )
 from ..parse_service import PARSED_STATUSES, finish_parse
 from ..schemas import (
@@ -115,8 +117,14 @@ def _to_out(application: Application, job: dict | None = None) -> dict:
     }
 
 
-@router.get("/{job_id}/applications", response_model=list[ApplicationRow])
-def list_applications(job_id: int, db: Session = Depends(get_db)):
+@router.get(
+    "/{job_id}/applications",
+    response_model=list[ApplicationRow],
+    dependencies=[Depends(auth.anyone)],
+)
+def list_applications(
+    job_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)
+):
     if db.get(Job, job_id) is None:
         raise HTTPException(status_code=404, detail="Job not found")
     applications = db.scalars(
@@ -124,6 +132,7 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
         .where(Application.job_id == job_id)
         .order_by(Application.created_at.desc(), Application.id.desc())
     ).all()
+    applications = [a for a in applications if can_see(user, a)]
     jobs = queue_service.current_jobs(db, APPLICATION_JOBS, [a.id for a in applications])
     rows = []
     for application in applications:
@@ -275,7 +284,10 @@ def create_application(
 
 
 @applications_router.post(
-    "/{application_id}/reparse", status_code=202, response_model=ApplicationOut
+    "/{application_id}/reparse",
+    status_code=202,
+    response_model=ApplicationOut,
+    dependencies=[Depends(auth.staff)],
 )
 def reparse_application(application_id: int, db: Session = Depends(get_db)):
     application = db.get(Application, application_id)
@@ -308,11 +320,13 @@ def reparse_application(application_id: int, db: Session = Depends(get_db)):
     return _to_out(application, _current_job(db, application_id))
 
 
-@applications_router.get("/{application_id}", response_model=ApplicationOut)
-def get_application(application_id: int, db: Session = Depends(get_db)):
-    application = db.get(Application, application_id)
-    if application is None:
-        raise HTTPException(status_code=404, detail="Application not found")
+@applications_router.get(
+    "/{application_id}", response_model=ApplicationOut, dependencies=[Depends(auth.anyone)]
+)
+def get_application(
+    application_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)
+):
+    application = visible_application(db, user, application_id)
     return _to_out(application, _current_job(db, application_id))
 
 
@@ -392,7 +406,10 @@ def _assessment_out(application: Application, db: Session) -> dict:
 
 
 @applications_router.post(
-    "/{application_id}/assess", status_code=202, response_model=AssessmentStarted
+    "/{application_id}/assess",
+    status_code=202,
+    response_model=AssessmentStarted,
+    dependencies=[Depends(auth.staff)],
 )
 def assess_application(application_id: int, db: Session = Depends(get_db)):
     application = db.get(Application, application_id)
@@ -416,15 +433,21 @@ def assess_application(application_id: int, db: Session = Depends(get_db)):
     return {"status": application.assessment.status.value, "rubric_version": rubric.version}
 
 
-@applications_router.get("/{application_id}/assessment", response_model=AssessmentOut)
-def get_assessment(application_id: int, db: Session = Depends(get_db)):
-    application = db.get(Application, application_id)
-    if application is None:
-        raise HTTPException(status_code=404, detail="Application not found")
+@applications_router.get(
+    "/{application_id}/assessment",
+    response_model=AssessmentOut,
+    dependencies=[Depends(auth.anyone)],
+)
+def get_assessment(
+    application_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)
+):
+    application = visible_application(db, user, application_id)
     return _assessment_out(application, db)
 
 
-@applications_router.post("/{application_id}/identity", response_model=IdentityOut)
+@applications_router.post(
+    "/{application_id}/identity", response_model=IdentityOut, dependencies=[Depends(auth.staff)]
+)
 def reveal_identity(application_id: int, db: Session = Depends(get_db)):
     """Recruiters see candidates blinded by default; showing the identity is recorded."""
     application = db.get(Application, application_id)
@@ -445,7 +468,10 @@ def reveal_identity(application_id: int, db: Session = Depends(get_db)):
 
 # ---------- verification ----------
 @applications_router.post(
-    "/{application_id}/verify", status_code=202, response_model=VerificationStarted
+    "/{application_id}/verify",
+    status_code=202,
+    response_model=VerificationStarted,
+    dependencies=[Depends(auth.staff)],
 )
 def verify_application(application_id: int, db: Session = Depends(get_db)):
     """Check the claims against public sources again, then re-assess (which re-ranks)."""
@@ -468,11 +494,15 @@ def verify_application(application_id: int, db: Session = Depends(get_db)):
     return {"status": application.verification.status.value, "mode": application.verification.mode}
 
 
-@applications_router.get("/{application_id}/verification", response_model=VerificationOut)
-def get_verification(application_id: int, db: Session = Depends(get_db)):
-    application = db.get(Application, application_id)
-    if application is None:
-        raise HTTPException(status_code=404, detail="Application not found")
+@applications_router.get(
+    "/{application_id}/verification",
+    response_model=VerificationOut,
+    dependencies=[Depends(auth.anyone)],
+)
+def get_verification(
+    application_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)
+):
+    application = visible_application(db, user, application_id)
     verification = application.verification
     if verification is None:
         return {"status": "none"}

@@ -228,3 +228,63 @@ def test_a_user_changes_their_own_password(client):
     assert other.get("/api/auth/me").status_code == 401
     assert login(TestClient(app), user).status_code == 401
     assert login(TestClient(app), user, new).status_code == 200
+
+
+# ---------- CSRF and the forced password change ----------
+def test_a_logged_in_post_needs_the_csrf_header(client):
+    user = make_user("admin")
+    login(client, user)
+    path = "/api/jobs"
+    body = {"title": "T", "description": "D"}
+    assert client.post(path, json=body).status_code == 403
+    assert client.post(path, json=body, headers={auth.CSRF_HEADER: "wrong"}).status_code == 403
+    assert client.post(path, json=body, headers=csrf_headers(client)).status_code == 201
+
+
+def test_the_csrf_cookie_alone_or_the_header_alone_is_not_enough(client):
+    user = make_user("admin")
+    login(client, user)
+    token = client.cookies.get(auth.CSRF_COOKIE)
+    client.cookies.delete(auth.CSRF_COOKIE)
+    assert (
+        client.post(
+            "/api/jobs", json={"title": "T", "description": "D"}, headers={auth.CSRF_HEADER: token}
+        ).status_code
+        == 403
+    )
+
+
+def test_a_csrf_token_of_another_session_is_refused(client):
+    first, second = make_user("admin"), make_user("admin")
+    with TestClient(app) as other:
+        login(other, second)
+        stolen = other.cookies.get(auth.CSRF_COOKIE)
+    login(client, first)
+    client.cookies.set(auth.CSRF_COOKIE, stolen)
+    response = client.post(
+        "/api/jobs", json={"title": "T", "description": "D"}, headers={auth.CSRF_HEADER: stolen}
+    )
+    assert response.status_code == 403
+
+
+def test_get_requests_need_no_csrf_header(client):
+    login(client, make_user("recruiter"))
+    assert client.get("/api/jobs").status_code == 200
+
+
+# ---------- changing your own password ----------
+
+
+def test_a_user_who_must_change_the_password_can_do_nothing_else(client):
+    user = make_user("recruiter", must_change_password=True)
+    assert login(client, user).json()["must_change_password"] is True
+    blocked = client.get("/api/jobs")
+    assert blocked.status_code == 403 and blocked.json()["detail"] == "password_change_required"
+    assert client.get("/api/auth/me").status_code == 200
+    changed = client.post(
+        "/api/auth/change-password",
+        json={"current_password": user["password"], "new_password": "my own new password"},
+        headers=csrf_headers(client),
+    )
+    assert changed.status_code == 204
+    assert client.get("/api/jobs").status_code == 200

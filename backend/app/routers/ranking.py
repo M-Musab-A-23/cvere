@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import queue_service
+from .. import auth, queue_service
 from ..db import get_db
 from ..models import Application, AuditLog, Job, QueueKind
 from ..ranking_service import latest_snapshot, reference
@@ -29,7 +29,7 @@ def _get_job(db: Session, job_id: int) -> Job:
     return job
 
 
-@router.get("/{job_id}/ranking")
+@router.get("/{job_id}/ranking", dependencies=[Depends(auth.staff)])
 def get_ranking(job_id: int, reveal: bool = False, db: Session = Depends(get_db)):
     """The current ranking. Names are hidden unless `reveal=true`, which is recorded."""
     _get_job(db, job_id)
@@ -77,7 +77,12 @@ def get_ranking(job_id: int, reveal: bool = False, db: Session = Depends(get_db)
     }
 
 
-@router.post("/{job_id}/ranking/refresh", status_code=202, response_model=RankingRefreshStarted)
+@router.post(
+    "/{job_id}/ranking/refresh",
+    status_code=202,
+    response_model=RankingRefreshStarted,
+    dependencies=[Depends(auth.staff)],
+)
 def refresh_ranking_endpoint(job_id: int, db: Session = Depends(get_db)):
     _get_job(db, job_id)
     queue_service.enqueue(
@@ -115,28 +120,38 @@ def _decide_one(application_id: int, decision: str, body: DecisionBody, db: Sess
     return _decided(rows, db)["decided"][0]
 
 
-@applications_router.post("/{application_id}/shortlist", response_model=DecisionOut)
+@applications_router.post(
+    "/{application_id}/shortlist", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
+)
 def shortlist_application(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
     return _decide_one(application_id, "shortlist", body, db)
 
 
-@applications_router.post("/{application_id}/reject", response_model=DecisionOut)
+@applications_router.post(
+    "/{application_id}/reject", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
+)
 def reject_application(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
     return _decide_one(application_id, "reject", body, db)
 
 
-@applications_router.post("/{application_id}/undo", response_model=DecisionOut)
+@applications_router.post(
+    "/{application_id}/undo", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
+)
 def undo_decision(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
     return _decide_one(application_id, "undo", body, db)
 
 
-@applications_router.post("/{application_id}/undo-reject", response_model=DecisionOut)
+@applications_router.post(
+    "/{application_id}/undo-reject", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
+)
 def undo_rejection(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
     """Reopen a rejected candidate: back to screened, shown to the candidate as under review."""
     return _decide_one(application_id, "undo_reject", body, db)
 
 
-@router.post("/{job_id}/shortlist/bulk", response_model=BulkDecisionOut)
+@router.post(
+    "/{job_id}/shortlist/bulk", response_model=BulkDecisionOut, dependencies=[Depends(auth.staff)]
+)
 def bulk_decision(job_id: int, body: BulkDecisionBody, db: Session = Depends(get_db)):
     """All or nothing: if any application cannot take the decision, none of them change."""
     _get_job(db, job_id)
