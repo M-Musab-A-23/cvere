@@ -319,10 +319,11 @@ def test_rubric_api_flow(client):
     assert bad.status_code == 422
 
     # approve
+    # a name sent in the body is ignored: the logged-in user is recorded
     approved = client.post(f"/api/rubrics/{rid}/approve", json={"approved_by": "hr@example.com"})
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
-    assert approved.json()["approved_by"] == "hr@example.com"
+    assert approved.json()["approved_by"] == "Test Admin"
     assert approved.json()["approved_at"] is not None
     assert approved.json()["is_current"] is True
     assert client.post(f"/api/rubrics/{rid}/approve", json={"approved_by": "x"}).status_code == 409
@@ -356,7 +357,7 @@ def test_rubric_api_flow(client):
         "rubric_approved",
     ]
     assert all(d["rubric_id"] == rid and d["version"] == 1 for _, _, d in first)
-    assert ("rubric_approved", "hr@example.com") in [(a, who) for a, who, _ in first]
+    assert ("rubric_approved", "Test Admin") in [(a, who) for a, who, _ in first]
     second = audit_actions(body["id"])
     assert [a for a, _, _ in second] == ["rubric_revised"]
     assert second[0][2]["version"] == 2
@@ -385,9 +386,6 @@ def test_rubric_api_not_found_and_validation(client):
     assert client.put("/api/rubrics/99999", json={"dimensions": []}).status_code == 404
     assert client.post("/api/rubrics/99999/approve", json={"approved_by": "x"}).status_code == 404
     assert client.post("/api/rubrics/99999/revise").status_code == 404
-    jid = client.post("/api/jobs", json={"title": "T", "description": "D"}).json()["id"]
-    rid = client.post(f"/api/jobs/{jid}/rubric/generate").json()["id"]
-    assert client.post(f"/api/rubrics/{rid}/approve", json={}).status_code == 422
 
 
 def test_soft_skill_must_have_is_removed_after_validation(monkeypatch):

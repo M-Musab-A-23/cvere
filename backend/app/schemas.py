@@ -102,19 +102,20 @@ class SubmittedApplicationOut(ApplicationOut):
 
 
 class RubricActor(BaseModel):
-    """Optional body for rubric actions; the actor defaults to the recruiter."""
+    """Optional body for rubric actions. `actor` is accepted for older clients and ignored: the
+    server records the logged-in user."""
 
-    actor: str = Field(default="recruiter", min_length=1, max_length=200)
+    actor: str | None = Field(default=None, max_length=200)
 
 
 class RubricApprove(BaseModel):
-    approved_by: str = Field(min_length=1, max_length=200)
+    approved_by: str | None = Field(default=None, max_length=200)  # ignored; see RubricActor
 
 
 class RubricEdit(BaseModel):
     dimensions: list[dict]
     notes: list[str] = Field(default_factory=list)
-    edited_by: str = Field(default="recruiter", min_length=1, max_length=200)
+    edited_by: str | None = Field(default=None, max_length=200)  # ignored; see RubricActor
 
 
 class RubricStarted(BaseModel):
@@ -154,16 +155,8 @@ class AssessmentStarted(BaseModel):
 
 
 class DecisionBody(BaseModel):
-    decided_by: str = Field(max_length=200)
+    decided_by: str | None = Field(default=None, max_length=200)  # ignored; the user is recorded
     reason: str | None = Field(default=None, max_length=2000)
-
-    @field_validator("decided_by")
-    @classmethod
-    def _named(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Say who is making this decision")
-        return value
 
 
 class BulkDecisionBody(DecisionBody):

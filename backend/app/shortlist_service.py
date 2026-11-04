@@ -14,7 +14,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Application, ApplicationStage, AuditLog, ShortlistDecision
+from .audit import Actor, as_actor, record
+from .models import Application, ApplicationStage, ShortlistDecision, User
 from .ranking_service import latest_snapshot
 
 MIN_REASON = 10
@@ -70,7 +71,7 @@ def apply_decision(
     db: Session,
     application: Application,
     decision: str,
-    decided_by: str,
+    actor: Actor,
     reason: str | None,
     snapshot_id: int | None,
     suggested: bool,
@@ -84,26 +85,25 @@ def apply_decision(
         application_id=application.id,
         job_id=application.job_id,
         decision=decision,
-        decided_by=decided_by,
+        decided_by=actor.name,
         reason=reason,
         snapshot_id=snapshot_id,
         suggested=suggested,
     )
     db.add(row)
-    db.add(
-        AuditLog(
-            actor=decided_by,
-            action=action,
-            entity_type="application",
-            entity_id=application.id,
-            detail={
-                "snapshot_id": snapshot_id,
-                "suggested": suggested,
-                "reason": reason,
-                "from_stage": before.value,
-                "to_stage": after.value,
-            },
-        )
+    record(
+        db,
+        actor,
+        action,
+        "application",
+        application.id,
+        {
+            "snapshot_id": snapshot_id,
+            "suggested": suggested,
+            "reason": reason,
+            "from_stage": before.value,
+            "to_stage": after.value,
+        },
     )
     return row
 
@@ -113,7 +113,7 @@ def decide_many(
     job_id: int,
     application_ids: list[int],
     decision: str,
-    decided_by: str,
+    actor: Actor | User,
     reason: str | None,
 ) -> list[ShortlistDecision]:
     """Decide on several applications of one job, all or none. Raises HTTPException."""
@@ -144,7 +144,7 @@ def decide_many(
             db,
             applications[i],
             decision,
-            decided_by,
+            as_actor(actor),
             reason,
             snapshot.id if snapshot else None,
             i in suggested_ids,

@@ -1,12 +1,13 @@
 """Stage 4: ranking and shortlisting. The system suggests; the recruiter decides."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import auth, queue_service
+from ..audit import Actor, record
 from ..db import get_db
-from ..models import Application, AuditLog, Job, QueueKind
+from ..models import Application, Job, QueueKind, User
 from ..ranking_service import latest_snapshot, reference
 from ..schemas import (
     BulkDecisionBody,
@@ -29,8 +30,13 @@ def _get_job(db: Session, job_id: int) -> Job:
     return job
 
 
-@router.get("/{job_id}/ranking", dependencies=[Depends(auth.staff)])
-def get_ranking(job_id: int, reveal: bool = False, db: Session = Depends(get_db)):
+@router.get("/{job_id}/ranking")
+def get_ranking(
+    job_id: int,
+    reveal: bool = False,
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
     """The current ranking. Names are hidden unless `reveal=true`, which is recorded."""
     _get_job(db, job_id)
     snapshot = latest_snapshot(db, job_id)
@@ -52,14 +58,13 @@ def get_ranking(job_id: int, reveal: bool = False, db: Session = Depends(get_db)
             }
         )
         if reveal and application:
-            db.add(
-                AuditLog(
-                    actor="recruiter",
-                    action="identity_revealed",
-                    entity_type="application",
-                    entity_id=application.id,
-                    detail={"via": "ranking", "snapshot_id": snapshot.id},
-                )
+            record(
+                db,
+                user,
+                "identity_revealed",
+                "application",
+                application.id,
+                {"via": "ranking", "snapshot_id": snapshot.id},
             )
     if reveal:
         db.commit()
@@ -81,12 +86,13 @@ def get_ranking(job_id: int, reveal: bool = False, db: Session = Depends(get_db)
     "/{job_id}/ranking/refresh",
     status_code=202,
     response_model=RankingRefreshStarted,
-    dependencies=[Depends(auth.staff)],
 )
-def refresh_ranking_endpoint(job_id: int, db: Session = Depends(get_db)):
+def refresh_ranking_endpoint(
+    job_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
     _get_job(db, job_id)
     queue_service.enqueue(
-        db, QueueKind.rank, job_id, {"trigger": "on_demand", "actor": "recruiter"}
+        db, QueueKind.rank, job_id, {"trigger": "on_demand", "actor": Actor.of(user).to_payload()}
     )
     db.commit()
     wake_workers()
@@ -109,54 +115,65 @@ def _decided(rows, db: Session) -> dict:
     return {"decided": out}
 
 
-def _decide_one(application_id: int, decision: str, body: DecisionBody, db: Session) -> dict:
+def _decide_one(application_id: int, decision: str, user: User, body: DecisionBody, db: Session):
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
-    rows = decide_many(
-        db, application.job_id, [application_id], decision, body.decided_by, body.reason
-    )
+    rows = decide_many(db, application.job_id, [application_id], decision, user, body.reason)
     db.commit()
     return _decided(rows, db)["decided"][0]
 
 
-@applications_router.post(
-    "/{application_id}/shortlist", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
-)
-def shortlist_application(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
-    return _decide_one(application_id, "shortlist", body, db)
+@applications_router.post("/{application_id}/shortlist", response_model=DecisionOut)
+def shortlist_application(
+    application_id: int,
+    body: DecisionBody = Body(default_factory=DecisionBody),
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
+    return _decide_one(application_id, "shortlist", user, body, db)
 
 
-@applications_router.post(
-    "/{application_id}/reject", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
-)
-def reject_application(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
-    return _decide_one(application_id, "reject", body, db)
+@applications_router.post("/{application_id}/reject", response_model=DecisionOut)
+def reject_application(
+    application_id: int,
+    body: DecisionBody = Body(default_factory=DecisionBody),
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
+    return _decide_one(application_id, "reject", user, body, db)
 
 
-@applications_router.post(
-    "/{application_id}/undo", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
-)
-def undo_decision(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
-    return _decide_one(application_id, "undo", body, db)
+@applications_router.post("/{application_id}/undo", response_model=DecisionOut)
+def undo_decision(
+    application_id: int,
+    body: DecisionBody = Body(default_factory=DecisionBody),
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
+    return _decide_one(application_id, "undo", user, body, db)
 
 
-@applications_router.post(
-    "/{application_id}/undo-reject", response_model=DecisionOut, dependencies=[Depends(auth.staff)]
-)
-def undo_rejection(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
+@applications_router.post("/{application_id}/undo-reject", response_model=DecisionOut)
+def undo_rejection(
+    application_id: int,
+    body: DecisionBody = Body(default_factory=DecisionBody),
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
     """Reopen a rejected candidate: back to screened, shown to the candidate as under review."""
-    return _decide_one(application_id, "undo_reject", body, db)
+    return _decide_one(application_id, "undo_reject", user, body, db)
 
 
-@router.post(
-    "/{job_id}/shortlist/bulk", response_model=BulkDecisionOut, dependencies=[Depends(auth.staff)]
-)
-def bulk_decision(job_id: int, body: BulkDecisionBody, db: Session = Depends(get_db)):
+@router.post("/{job_id}/shortlist/bulk", response_model=BulkDecisionOut)
+def bulk_decision(
+    job_id: int,
+    body: BulkDecisionBody,
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
     """All or nothing: if any application cannot take the decision, none of them change."""
     _get_job(db, job_id)
-    rows = decide_many(
-        db, job_id, body.application_ids, body.decision, body.decided_by, body.reason
-    )
+    rows = decide_many(db, job_id, body.application_ids, body.decision, user, body.reason)
     db.commit()
     return _decided(rows, db)

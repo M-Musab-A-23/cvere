@@ -20,6 +20,7 @@ from agents.parsing.schema import Profile as ProfileSchema
 from .. import auth, queue_service
 from ..access import can_see, visible_application
 from ..assessment_service import IN_PROGRESS, begin_assessment
+from ..audit import record
 from ..config import settings
 from ..db import get_db
 from ..models import (
@@ -287,9 +288,10 @@ def create_application(
     "/{application_id}/reparse",
     status_code=202,
     response_model=ApplicationOut,
-    dependencies=[Depends(auth.staff)],
 )
-def reparse_application(application_id: int, db: Session = Depends(get_db)):
+def reparse_application(
+    application_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -304,14 +306,8 @@ def reparse_application(application_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="The stored CV file is missing")
 
     profile.data = {**profile.data, "parse_status": "pending", "parse_error": None}
-    db.add(
-        AuditLog(
-            actor="system",
-            action="cv_reparse_requested",
-            entity_type="application",
-            entity_id=application_id,
-            detail={"previous_status": status},
-        )
+    record(
+        db, user, "cv_reparse_requested", "application", application_id, {"previous_status": status}
     )
     queue_service.enqueue(db, QueueKind.parse, application_id)
     db.commit()
@@ -409,9 +405,10 @@ def _assessment_out(application: Application, db: Session) -> dict:
     "/{application_id}/assess",
     status_code=202,
     response_model=AssessmentStarted,
-    dependencies=[Depends(auth.staff)],
 )
-def assess_application(application_id: int, db: Session = Depends(get_db)):
+def assess_application(
+    application_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -425,7 +422,7 @@ def assess_application(application_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="The job has no approved rubric")
     if application.assessment and application.assessment.status in IN_PROGRESS:
         raise HTTPException(status_code=409, detail="An assessment is already in progress")
-    begin_assessment(db, application, rubric, "recruiter")
+    begin_assessment(db, application, rubric, user)
     queue_service.enqueue(db, QueueKind.assess, application_id)
     db.commit()
     wake_workers()
@@ -445,22 +442,15 @@ def get_assessment(
     return _assessment_out(application, db)
 
 
-@applications_router.post(
-    "/{application_id}/identity", response_model=IdentityOut, dependencies=[Depends(auth.staff)]
-)
-def reveal_identity(application_id: int, db: Session = Depends(get_db)):
+@applications_router.post("/{application_id}/identity", response_model=IdentityOut)
+def reveal_identity(
+    application_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
     """Recruiters see candidates blinded by default; showing the identity is recorded."""
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
-    db.add(
-        AuditLog(
-            actor="recruiter",
-            action="identity_revealed",
-            entity_type="application",
-            entity_id=application_id,
-        )
-    )
+    record(db, user, "identity_revealed", "application", application_id)
     db.commit()
     candidate = application.candidate
     return {"name": candidate.name, "email": candidate.email, "phone": application.phone}
@@ -471,9 +461,10 @@ def reveal_identity(application_id: int, db: Session = Depends(get_db)):
     "/{application_id}/verify",
     status_code=202,
     response_model=VerificationStarted,
-    dependencies=[Depends(auth.staff)],
 )
-def verify_application(application_id: int, db: Session = Depends(get_db)):
+def verify_application(
+    application_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
     """Check the claims against public sources again, then re-assess (which re-ranks)."""
     application = db.get(Application, application_id)
     if application is None:
@@ -487,7 +478,7 @@ def verify_application(application_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="A verification is already in progress")
     if application.assessment and application.assessment.status in IN_PROGRESS:
         raise HTTPException(status_code=409, detail="An assessment is in progress; try again soon")
-    begin_verification(db, application, "recruiter")
+    begin_verification(db, application, user)
     queue_service.enqueue(db, QueueKind.verify, application_id)
     db.commit()
     wake_workers()

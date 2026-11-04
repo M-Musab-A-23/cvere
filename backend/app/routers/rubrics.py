@@ -12,8 +12,9 @@ from agents.rubric.generate import apply_lint
 from agents.rubric.schema import RubricDraft
 
 from .. import auth, queue_service
+from ..audit import record
 from ..db import get_db
-from ..models import AuditLog, Job, QueueKind, Rubric, RubricSource, RubricStatus
+from ..models import Job, QueueKind, Rubric, RubricSource, RubricStatus, User
 from ..schemas import (
     RubricActor,
     RubricApprove,
@@ -81,15 +82,14 @@ def _next_version(db: Session, job_id: int) -> int:
     return (latest or 0) + 1
 
 
-def _audit(db: Session, action: str, rubric: Rubric, actor: str, **detail) -> None:
-    db.add(
-        AuditLog(
-            actor=actor,
-            action=action,
-            entity_type="rubric",
-            entity_id=rubric.id,
-            detail={"rubric_id": rubric.id, "version": rubric.version, **detail},
-        )
+def _audit(db: Session, action: str, rubric: Rubric, user: User, **detail) -> None:
+    record(
+        db,
+        user,
+        action,
+        "rubric",
+        rubric.id,
+        {"rubric_id": rubric.id, "version": rubric.version, **detail},
     )
 
 
@@ -122,6 +122,7 @@ def _require_draft(rubric: Rubric, action: str) -> None:
 def start_generation(
     job_id: int,
     body: RubricActor = Body(default_factory=RubricActor),
+    user: User = Depends(auth.staff),
     db: Session = Depends(get_db),
 ):
     job = db.get(Job, job_id)
@@ -132,7 +133,7 @@ def start_generation(
     )
     db.add(rubric)
     db.flush()
-    _audit(db, "rubric_generation_started", rubric, body.actor)
+    _audit(db, "rubric_generation_started", rubric, user)
     queue_service.enqueue(db, QueueKind.rubric, rubric.id)
     db.commit()
     wake_workers()
@@ -177,7 +178,12 @@ def list_rubrics(job_id: int, db: Session = Depends(get_db)):
 
 
 @rubrics_router.put("/{rubric_id}", response_model=RubricOut, dependencies=[Depends(auth.staff)])
-def edit_rubric(rubric_id: int, payload: RubricEdit, db: Session = Depends(get_db)):
+def edit_rubric(
+    rubric_id: int,
+    payload: RubricEdit,
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
     rubric = _get_rubric(db, rubric_id)
     _require_draft(rubric, "edit")
     try:
@@ -196,7 +202,7 @@ def edit_rubric(rubric_id: int, payload: RubricEdit, db: Session = Depends(get_d
     rubric.dimensions = dimensions
     rubric.notes = payload.notes
     rubric.warnings = apply_lint(draft).warnings
-    _audit(db, "rubric_edited", rubric, payload.edited_by, source=rubric.source.value)
+    _audit(db, "rubric_edited", rubric, user, source=rubric.source.value)
     db.commit()
     return _to_out(db, rubric)
 
@@ -204,13 +210,18 @@ def edit_rubric(rubric_id: int, payload: RubricEdit, db: Session = Depends(get_d
 @rubrics_router.post(
     "/{rubric_id}/approve", response_model=RubricOut, dependencies=[Depends(auth.staff)]
 )
-def approve_rubric(rubric_id: int, payload: RubricApprove, db: Session = Depends(get_db)):
+def approve_rubric(
+    rubric_id: int,
+    payload: RubricApprove = Body(default_factory=RubricApprove),
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
     rubric = _get_rubric(db, rubric_id)
     _require_draft(rubric, "approve")
     rubric.status = RubricStatus.approved
     rubric.approved_at = datetime.now(UTC).replace(tzinfo=None)
-    rubric.approved_by = payload.approved_by
-    _audit(db, "rubric_approved", rubric, payload.approved_by)
+    rubric.approved_by = user.full_name
+    _audit(db, "rubric_approved", rubric, user)
     db.commit()
     return _to_out(db, rubric)
 
@@ -224,6 +235,7 @@ def approve_rubric(rubric_id: int, payload: RubricApprove, db: Session = Depends
 def revise_rubric(
     rubric_id: int,
     body: RubricActor = Body(default_factory=RubricActor),
+    user: User = Depends(auth.staff),
     db: Session = Depends(get_db),
 ):
     original = _get_rubric(db, rubric_id)
@@ -240,6 +252,6 @@ def revise_rubric(
     )
     db.add(revision)
     db.flush()
-    _audit(db, "rubric_revised", revision, body.actor, revised_from=original.version)
+    _audit(db, "rubric_revised", revision, user, revised_from=original.version)
     db.commit()
     return _to_out(db, revision)
