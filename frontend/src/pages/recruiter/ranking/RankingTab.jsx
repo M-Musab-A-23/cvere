@@ -168,6 +168,9 @@ export default function RankingTab({ jobId }) {
           <label className="check-inline">
             <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} /> Show candidate names
           </label>
+          <Button to={`/recruiter/jobs/${jobId}/board`} variant="secondary" small>
+            Pipeline board
+          </Button>
           <Button variant="secondary" small onClick={refresh}>
             Refresh ranking
           </Button>

@@ -5,6 +5,7 @@ import Button from "../../components/Button.jsx";
 import { Loading } from "../../components/Spinner.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import { api } from "../../api.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
 import { EMPLOYMENT_TYPES, formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 import ApplicationsList from "./ApplicationsList.jsx";
@@ -19,6 +20,7 @@ const TABS = [
 ];
 
 export default function JobPage() {
+  const auth = useAuth();
   const { jobId } = useParams();
   const { data: job, error, loading, reload } = useLoad(() => api.job(jobId), [jobId]);
   const [editing, setEditing] = useState(false);
@@ -55,6 +57,11 @@ export default function JobPage() {
         <h1>{job.title}</h1>
         <div className="btn-row">
           <StatusBadge status={job.status} />
+          {auth.user && ["admin", "recruiter"].includes(auth.user.role) && (
+            <Button to={`/recruiter/jobs/${job.id}/board`} variant="secondary">
+              Pipeline board
+            </Button>
+          )}
           {job.status === "draft" && (
             <Button
               onClick={() => run("publish", () => api.publishJob(job.id))}
