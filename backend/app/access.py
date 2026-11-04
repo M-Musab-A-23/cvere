@@ -16,7 +16,7 @@ STAFF_ROLES = ("admin", "recruiter")
 # Stages that are interview stages for every candidate in them. A shortlisted candidate is in
 # the interviews once invited to a stage.
 INTERVIEWER_STAGES = (
-    ApplicationStage.scheduled,
+    ApplicationStage.interview_scheduled,
     ApplicationStage.interviewed,
     ApplicationStage.decided,
 )

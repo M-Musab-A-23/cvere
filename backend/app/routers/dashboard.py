@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/dashboard", tags=["dashboard"], dependencies=[De
 # Flags that mean "look at this candidate before deciding".
 ATTENTION_FLAGS = ("must_have_gap", "ownership_check", "contradicted_claim")
 LATER_STAGES = (
-    ApplicationStage.scheduled,
+    ApplicationStage.interview_scheduled,
     ApplicationStage.interviewed,
     ApplicationStage.decided,
 )

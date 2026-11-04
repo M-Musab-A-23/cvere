@@ -25,7 +25,7 @@ const COLUMNS = [
   { key: "screened", label: "Screened", stages: ["screened"], disabled: false },
   { key: "shortlisted", label: "Shortlisted", stages: ["shortlisted"], disabled: false },
   { key: "rejected", label: "Rejected", stages: ["rejected"], disabled: false },
-  { key: "interview", label: "Interview", stages: ["scheduled", "interviewed"], disabled: true, note: "Coming in M7" },
+  { key: "interview", label: "Interview", stages: ["interview_scheduled", "interviewed"], disabled: true, note: "Coming in M7" },
   { key: "decision", label: "Decision", stages: ["decided"], disabled: true, note: "Coming in M8" },
 ];
 const MOVES = [

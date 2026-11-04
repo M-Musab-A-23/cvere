@@ -256,7 +256,8 @@ def test_status_token_returns_only_candidate_safe_fields(client):
     response = client.get(f"/api/public/applications/status/{token}")
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"job_title", "submitted_at", "stage_label"}
+    assert set(body) == {"job_title", "submitted_at", "stage_label", "interviews"}
+    assert body["interviews"] == []
     assert body["job_title"] == "Status job" and body["stage_label"] == "Received"
     assert client.get("/api/public/applications/status/nope").status_code == 404
 
@@ -267,7 +268,7 @@ def test_status_token_returns_only_candidate_safe_fields(client):
         ("applied", "Received"),
         ("screened", "Under review"),
         ("shortlisted", "Under review"),
-        ("scheduled", "Interview"),
+        ("interview_scheduled", "Interview"),
         ("interviewed", "Interview"),
         ("decided", "Decision made"),
         ("rejected", "Decision made"),

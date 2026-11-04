@@ -38,7 +38,7 @@ TO_CHECK = ("unverifiable", "partly_supported")
 # Stages from which a candidate can be invited (shortlisted, or already in interviews).
 INVITABLE = (
     ApplicationStage.shortlisted,
-    ApplicationStage.scheduled,
+    ApplicationStage.interview_scheduled,
     ApplicationStage.interviewed,
 )
 MAX_QUESTION_CHARS = 600

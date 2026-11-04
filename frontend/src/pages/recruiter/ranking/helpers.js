@@ -10,6 +10,8 @@ export const TIERS = {
 export const STAGES = {
   screened: "Screened",
   shortlisted: "Shortlisted",
+  interview_scheduled: "Interview scheduled",
+  interviewed: "Interviewed",
   rejected: "Rejected",
 };
 

@@ -20,6 +20,10 @@ PUBLIC = {
     ("GET", "/api/health"),
     ("POST", "/api/auth/login"),
     ("POST", "/api/jobs/{job_id}/applications"),  # a candidate applies
+    # the candidate books, moves or cancels an interview through their status link
+    ("POST", "/api/public/applications/status/{token}/bookings"),
+    ("POST", "/api/public/applications/status/{token}/bookings/{booking_id}/reschedule"),
+    ("POST", "/api/public/applications/status/{token}/bookings/{booking_id}/cancel"),
 }
 PUBLIC_PREFIXES = ("/api/public/",)  # GET only
 # FastAPI's own documentation pages.
@@ -64,6 +68,12 @@ MATRIX = {
     ("GET", "/api/interview-kits/{kit_id}"): ALL,
     ("PUT", "/api/interview-kits/{kit_id}"): ALL,
     ("POST", "/api/applications/{application_id}/interview-kits/{stage_id}/regenerate"): STAFF,
+    ("POST", "/api/interview-slots"): ALL,
+    ("GET", "/api/interview-slots"): ALL,
+    ("DELETE", "/api/interview-slots/{slot_id}"): ALL,
+    ("POST", "/api/interview-bookings/{booking_id}/cancel"): STAFF,
+    ("POST", "/api/interview-bookings/{booking_id}/reschedule"): STAFF,
+    ("GET", "/api/interview-bookings/{booking_id}/ics"): ALL,
     ("POST", "/api/jobs/queue/{job_id}/retry"): ADMIN,
     ("GET", "/api/jobs"): ALL,
     ("POST", "/api/jobs"): STAFF,

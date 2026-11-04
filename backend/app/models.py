@@ -81,8 +81,8 @@ class ApplicationStage(str, enum.Enum):
     applied = "applied"
     screened = "screened"
     shortlisted = "shortlisted"
-    scheduled = "scheduled"
-    interviewed = "interviewed"
+    interview_scheduled = "interview_scheduled"  # at least one interview booked (M7)
+    interviewed = "interviewed"  # every scorecard of every invited stage submitted (M7)
     decided = "decided"
     rejected = "rejected"  # set by the recruiter at shortlisting (M6)
 
@@ -578,13 +578,66 @@ class InterviewKit(Base):
 
 
 class InterviewSlot(Base):
+    """Time an interviewer offers for one stage, in UTC. A slot holds one interview."""
+
     __tablename__ = "interview_slots"
+    __table_args__ = (Index("ix_interview_slots_stage_id_starts_at", "stage_id", "starts_at"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
-    interviewer: Mapped[str] = mapped_column(String(200))
-    starts_at: Mapped[datetime] = mapped_column(DateTime)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("interview_stages.id"))
+    interviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    starts_at: Mapped[datetime] = mapped_column(DateTime)  # naive UTC
+    ends_at: Mapped[datetime] = mapped_column(DateTime)  # naive UTC
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    stage: Mapped[InterviewStage] = relationship()
+    interviewer: Mapped[User] = relationship()
+
+
+class BookingStatus(str, enum.Enum):
+    booked = "booked"
+    rescheduled = "rescheduled"  # replaced by a later booking
+    cancelled = "cancelled"
+
+
+class InterviewBooking(Base):
+    """A candidate's interview in one slot. Rows are never deleted: a reschedule or a
+    cancellation ends the row and a reschedule adds a new one.
+
+    One booking per slot is guaranteed by the database: `active_slot_id` is the slot while the
+    booking is live and null once it ends, and it is unique (nulls never clash). `active_key`
+    does the same for one live booking per candidate and stage."""
+
+    __tablename__ = "interview_bookings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("interview_stages.id"), index=True)
+    invitation_id: Mapped[int] = mapped_column(ForeignKey("interview_invitations.id"))
+    slot_id: Mapped[int] = mapped_column(ForeignKey("interview_slots.id"), index=True)
+    active_slot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("interview_slots.id"), unique=True, nullable=True
+    )
+    active_key: Mapped[str | None] = mapped_column(String(40), unique=True, nullable=True)
+    status: Mapped[BookingStatus] = mapped_column(
+        enum_column(BookingStatus), default=BookingStatus.booked
+    )
+    # The interviewers on the stage when it was booked: each of them submits a scorecard.
+    panel_ids: Mapped[list] = mapped_column(JSON, default=list)
+    starts_at: Mapped[datetime] = mapped_column(DateTime)  # copied from the slot, naive UTC
     ends_at: Mapped[datetime] = mapped_column(DateTime)
-    application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"), nullable=True)
+    booked_by: Mapped[str] = mapped_column(String(200))  # "candidate" or a recruiter's name
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    ended_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    end_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    replaced_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    application: Mapped[Application] = relationship()
+    stage: Mapped[InterviewStage] = relationship()
+    slot: Mapped[InterviewSlot] = relationship(foreign_keys=[slot_id])
+
+    @property
+    def is_live(self) -> bool:
+        return self.status == BookingStatus.booked
 
 
 class Scorecard(Base):
