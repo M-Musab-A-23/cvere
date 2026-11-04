@@ -73,6 +73,11 @@ export const api = {
   reparse: (applicationId) =>
     request(`/applications/${applicationId}/reparse`, { method: "POST" }),
 
+  application: (id) => request(`/applications/${id}`),
+  assessment: (id) => request(`/applications/${id}/assessment`),
+  assess: (id) => request(`/applications/${id}/assess`, { method: "POST" }),
+  revealIdentity: (id) => request(`/applications/${id}/identity`, { method: "POST" }),
+
   rubrics: (jobId) => request(`/jobs/${jobId}/rubrics`),
   rubric: (jobId, version) =>
     request(`/jobs/${jobId}/rubric${version ? `?version=${version}` : ""}`),

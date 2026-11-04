@@ -1,8 +1,13 @@
 """Client for the self-hosted model served by Ollama."""
 
+import threading
+
 import httpx
 
 from .config import settings
+
+# One model call at a time: several background tasks must never hit Ollama together.
+LLM_LOCK = threading.Lock()
 
 
 def is_available() -> bool:
@@ -27,6 +32,9 @@ def generate_json(
     }
     if system:
         payload["system"] = system
-    response = httpx.post(f"{settings.llm_base_url}/api/generate", json=payload, timeout=timeout)
+    with LLM_LOCK:
+        response = httpx.post(
+            f"{settings.llm_base_url}/api/generate", json=payload, timeout=timeout
+        )
     response.raise_for_status()
     return response.json()["response"]

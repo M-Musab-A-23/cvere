@@ -5,6 +5,7 @@ import CareersList from "./pages/candidate/CareersList.jsx";
 import JobDetail from "./pages/candidate/JobDetail.jsx";
 import StatusPage from "./pages/candidate/StatusPage.jsx";
 import Submitted from "./pages/candidate/Submitted.jsx";
+import ApplicationPage from "./pages/recruiter/ApplicationPage.jsx";
 import JobPage from "./pages/recruiter/JobPage.jsx";
 import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/recruiter/jobs" element={<JobsList />} />
         <Route path="/recruiter/jobs/new" element={<NewJob />} />
         <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
+        <Route path="/recruiter/applications/:applicationId" element={<ApplicationPage />} />
         <Route path="*" element={<Navigate to="/careers" replace />} />
       </Route>
     </Routes>
