@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
 import { Loading } from "../../components/Spinner.jsx";
@@ -9,7 +9,14 @@ import { EMPLOYMENT_TYPES, formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 import ApplicationsList from "./ApplicationsList.jsx";
 import JobForm from "./JobForm.jsx";
+import RankingTab from "./ranking/RankingTab.jsx";
 import RubricPanel from "./RubricPanel.jsx";
+
+const TABS = [
+  ["overview", "Job and rubric"],
+  ["applications", "Applications"],
+  ["ranking", "Ranking"],
+];
 
 export default function JobPage() {
   const { jobId } = useParams();
@@ -18,6 +25,8 @@ export default function JobPage() {
   const [actionError, setActionError] = useState(null);
   const [busy, setBusy] = useState(null);
   const [versions, setVersions] = useState([]);
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : "overview";
 
   const hasApproved = versions.some((v) => v.status === "approved");
 
@@ -68,6 +77,23 @@ export default function JobPage() {
         <Alert variant="info">Approve a rubric to enable publishing.</Alert>
       )}
 
+      <div className="tabs" role="tablist" aria-label="Job sections">
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={`tab ${tab === id ? "tab--on" : ""}`.trim()}
+            onClick={() => setParams(id === "overview" ? {} : { tab: id }, { replace: true })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && (
+        <>
       <section className="card" aria-labelledby="details-heading">
         <div className="page-head">
           <h2 id="details-heading">Details</h2>
@@ -113,7 +139,10 @@ export default function JobPage() {
       </section>
 
       <RubricPanel jobId={job.id} jobStatus={job.status} onVersions={setVersions} />
-      <ApplicationsList jobId={job.id} />
+        </>
+      )}
+      {tab === "applications" && <ApplicationsList jobId={job.id} />}
+      {tab === "ranking" && <RankingTab jobId={job.id} />}
     </div>
   );
 }
