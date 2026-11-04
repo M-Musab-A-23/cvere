@@ -31,6 +31,7 @@ from .routers import (
     ranking,
     rubrics,
     scheduling,
+    scorecards,
     users,
 )
 from .routers import queue as queue_router
@@ -69,6 +70,7 @@ app.include_router(interviewers.router)
 app.include_router(interview_plan.router)
 app.include_router(interviews.router)
 app.include_router(scheduling.router)
+app.include_router(scorecards.router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)

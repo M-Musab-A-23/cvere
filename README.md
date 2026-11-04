@@ -160,6 +160,15 @@ The kit (`agents/interview/kit.py`) gets, blinded (no name or contact details), 
 - Nothing is emailed. The recruiter copies the invitation message from the candidate page and sends it.
 - Stages: `shortlisted` -> `interview_scheduled` (first booking) -> `interviewed` (every interviewer on the panel of every invited stage has submitted a scorecard). Cancelling every booking returns the candidate to `shortlisted`. The candidate sees "Interview" from the invitation on.
 
+**Scorecards.** Every interviewer on the panel of a booked interview fills in one scorecard: per dimension the stage covers, a level 1 to 5 read against the dimension's anchors (shown beside the form) or "not assessed", with notes; an overall recommendation (`strong_no`, `no`, `yes`, `strong_yes`); and a summary. Drafts save automatically; submitting locks the scorecard and records the kit version the interviewer had. Only an admin can unlock one, with a reason of at least 10 characters.
+
+- Independence: an interviewer cannot read the other scorecards of an interview until their own is submitted (403 before that). Recruiters and admins read every submitted scorecard, never drafts.
+- Bias guard: on submission the notes and the summary are checked with the rubric fairness lint's word lists. A match is shown to the interviewer with a request to revise; they may revise or submit anyway, and either way the warning is recorded (on the scorecard and in the audit log). It never blocks.
+- Interview results (candidate page, Interviews tab): per dimension, the CV-based level beside each interviewer's level and their mean, the spread between interviewers ("interviewers disagree" when two levels are 2 or more apart), the recommendations and who has not submitted yet. The CV-based assessment and the M6 ranking are not changed; M8 combines them.
+- Every scorecard action is audited (`scorecard_started`, `scorecard_draft_saved`, `scorecard_lint_warning`, `scorecard_submitted`, `scorecard_unlocked`); the timeline leaves out the autosaves.
+
+**My interviews** (`/recruiter/interviews`, every role): the interviews the user sits on, today's first, then the upcoming ones, then the past, each linking to its interview page. The interview page shows the candidate's reference (never the identity), the stage, the kit questions with their purposes and the claims they target, the dimension anchors and the scorecard form side by side. Interviewers also publish their availability there.
+
 ## Credential verification
 
 After a CV is parsed, the claims in it (projects, skills, certifications, publications, links, dates) are checked against public sources, and the results are merged into the evidence before the assessment runs. The order is: parse, claims, verification, assessment, re-ranking.
