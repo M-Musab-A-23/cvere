@@ -225,7 +225,15 @@ def test_the_board_has_the_columns_and_one_card_per_application(client, board_jo
         "decision",
     ]
     disabled = {c["key"]: c.get("note") for c in board["columns"] if c["disabled"]}
-    assert disabled == {"interview": "Coming in M7", "decision": "Coming in M8"}
+    assert disabled == {"decision": "Coming in M8"}
+    interview = next(c for c in board["columns"] if c["key"] == "interview")
+    assert interview["stages"] == ["interview_scheduled", "interviewed"]
+    assert interview["sub_labels"] == {
+        "interview_scheduled": "Scheduled",
+        "interviewed": "Interviewed",
+    }
+    # nothing is dragged into it: a booking moves a candidate there
+    assert not any(m["to"] in interview["stages"] for m in board["moves"])
     assert sorted(c["application_id"] for c in board["cards"]) == sorted(ids.values())
     assert board["job"]["title"] == "Board Job" and board["snapshot_id"]
 
