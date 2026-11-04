@@ -238,6 +238,7 @@ def test_a_failing_assessment_is_stored_as_failed(live, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("boom")
 
+    working = assessment_service.assess_profile
     monkeypatch.setattr(assessment_service, "assess_profile", boom)
     assert live.post(f"/api/applications/{app_id}/assess").status_code == 202
     body = live.get(f"/api/applications/{app_id}/assessment").json()
@@ -245,7 +246,7 @@ def test_a_failing_assessment_is_stored_as_failed(live, monkeypatch):
     assert "assessment_failed" in actions(app_id)
     # the previous result is kept, and the failed run can simply be retried
     assert body["dimensions"]
-    monkeypatch.undo()
+    monkeypatch.setattr(assessment_service, "assess_profile", working)
     assert live.post(f"/api/applications/{app_id}/assess").status_code == 202
 
 

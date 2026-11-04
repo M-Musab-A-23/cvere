@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agents.rubric.generate import apply_lint
 from agents.rubric.schema import RubricDraft
 
-from .. import queue_service
+from .. import auth, queue_service
 from ..db import get_db
 from ..models import AuditLog, Job, QueueKind, Rubric, RubricSource, RubricStatus
 from ..schemas import (
@@ -113,7 +113,12 @@ def _require_draft(rubric: Rubric, action: str) -> None:
         )
 
 
-@router.post("/{job_id}/rubric/generate", status_code=202, response_model=RubricStarted)
+@router.post(
+    "/{job_id}/rubric/generate",
+    status_code=202,
+    response_model=RubricStarted,
+    dependencies=[Depends(auth.staff)],
+)
 def start_generation(
     job_id: int,
     body: RubricActor = Body(default_factory=RubricActor),
@@ -140,7 +145,7 @@ def start_generation(
     }
 
 
-@router.get("/{job_id}/rubric", response_model=RubricOut)
+@router.get("/{job_id}/rubric", response_model=RubricOut, dependencies=[Depends(auth.staff)])
 def get_rubric(job_id: int, version: int | None = None, db: Session = Depends(get_db)):
     query = select(Rubric).where(Rubric.job_id == job_id)
     query = query.where(Rubric.version == version) if version else query
@@ -150,7 +155,9 @@ def get_rubric(job_id: int, version: int | None = None, db: Session = Depends(ge
     return _to_out(db, rubric)
 
 
-@router.get("/{job_id}/rubrics", response_model=list[RubricSummary])
+@router.get(
+    "/{job_id}/rubrics", response_model=list[RubricSummary], dependencies=[Depends(auth.staff)]
+)
 def list_rubrics(job_id: int, db: Session = Depends(get_db)):
     rubrics = db.scalars(
         select(Rubric).where(Rubric.job_id == job_id).order_by(Rubric.version.desc())
@@ -169,7 +176,7 @@ def list_rubrics(job_id: int, db: Session = Depends(get_db)):
     ]
 
 
-@rubrics_router.put("/{rubric_id}", response_model=RubricOut)
+@rubrics_router.put("/{rubric_id}", response_model=RubricOut, dependencies=[Depends(auth.staff)])
 def edit_rubric(rubric_id: int, payload: RubricEdit, db: Session = Depends(get_db)):
     rubric = _get_rubric(db, rubric_id)
     _require_draft(rubric, "edit")
@@ -194,7 +201,9 @@ def edit_rubric(rubric_id: int, payload: RubricEdit, db: Session = Depends(get_d
     return _to_out(db, rubric)
 
 
-@rubrics_router.post("/{rubric_id}/approve", response_model=RubricOut)
+@rubrics_router.post(
+    "/{rubric_id}/approve", response_model=RubricOut, dependencies=[Depends(auth.staff)]
+)
 def approve_rubric(rubric_id: int, payload: RubricApprove, db: Session = Depends(get_db)):
     rubric = _get_rubric(db, rubric_id)
     _require_draft(rubric, "approve")
@@ -206,7 +215,12 @@ def approve_rubric(rubric_id: int, payload: RubricApprove, db: Session = Depends
     return _to_out(db, rubric)
 
 
-@rubrics_router.post("/{rubric_id}/revise", status_code=201, response_model=RubricOut)
+@rubrics_router.post(
+    "/{rubric_id}/revise",
+    status_code=201,
+    response_model=RubricOut,
+    dependencies=[Depends(auth.staff)],
+)
 def revise_rubric(
     rubric_id: int,
     body: RubricActor = Body(default_factory=RubricActor),
