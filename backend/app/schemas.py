@@ -68,6 +68,10 @@ class ApplicationRow(BaseModel):
     coverage: float | None = None
     fit_adjusted: float | None = None
     flag_count: int = 0
+    # off-mode applications show "skipped"; null if verification never ran for the application
+    verification_status: str | None = None  # pending | running | done | failed | skipped
+    verification_mode: str | None = None
+    externally_supported: int = 0  # claims an outside source supported
 
 
 class SubmittedApplicationOut(ApplicationOut):
@@ -208,3 +212,28 @@ class AssessmentOut(BaseModel):
     notes: list[str] = Field(default_factory=list)
     dimensions: list[DimensionScoreOut] = Field(default_factory=list)
     evidence: list[EvidenceOut] = Field(default_factory=list)
+
+
+class VerificationStarted(BaseModel):
+    status: str
+    mode: str | None = None
+
+
+class VerifiedClaimOut(BaseModel):
+    claim_id: str
+    kind: str
+    section: str
+    text: str
+    verdict: str | None  # after merging with the CV-only verdict; null before the first assessment
+    results: list[dict] = Field(default_factory=list)  # one per verifier that ran
+
+
+class VerificationOut(BaseModel):
+    status: str  # none | pending | running | done | failed | skipped
+    mode: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    error: str | None = None
+    counts: dict = Field(default_factory=dict)
+    claims: list[VerifiedClaimOut] = Field(default_factory=list)
+    requests: list[dict] = Field(default_factory=list)  # the outside requests of the latest run

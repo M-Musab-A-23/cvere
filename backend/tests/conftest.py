@@ -22,7 +22,7 @@ os.environ["VERIFICATION_RESOLVE_HOSTS"] = "false"
 # model server. Request `real_background_tasks` for the real parse, `real_assessment` for the real
 # assessment (and its automatic start after a parse).
 PARSE_TASKS = ("parse_in_background",)
-ASSESSMENT_TASKS = ("auto_assess_in_background", "assess_in_background")
+ASSESSMENT_TASKS = ("verify_in_background", "auto_assess_in_background", "assess_in_background")
 
 
 @pytest.fixture
