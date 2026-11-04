@@ -13,7 +13,18 @@ from .config import settings
 from .db import engine
 from .handlers import build_runners, recover
 from .migrate import check_schema_current
-from .routers import applications, auth, compare, jobs, notes, public, ranking, rubrics, users
+from .routers import (
+    applications,
+    auth,
+    candidate,
+    compare,
+    jobs,
+    notes,
+    public,
+    ranking,
+    rubrics,
+    users,
+)
 from .routers import queue as queue_router
 
 
@@ -46,6 +57,7 @@ app.include_router(queue_router.router)  # before jobs: /api/jobs/queue is not a
 app.include_router(jobs.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)
+app.include_router(candidate.router)
 app.include_router(ranking.router)
 app.include_router(compare.router)
 app.include_router(ranking.applications_router)
