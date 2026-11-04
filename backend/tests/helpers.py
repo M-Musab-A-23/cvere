@@ -211,6 +211,90 @@ def seed_assessed(
         return application.id
 
 
+def seed_rubric_dimensions() -> list[dict]:
+    """A rubric whose keys are those of SEED_DIMENSIONS, so seeded scores line up with it."""
+    names = {"python": "Python", "sql": "SQL", "git": "Git", "talk": "Communication"}
+    sources = {"talk": ["cv", "interview"], "git": ["cv", "code_repos", "interview"]}
+    return [
+        {
+            "key": key,
+            "name": names[key],
+            "description": f"{names[key]} in real work.",
+            "weight": weight,
+            "must_have": must,
+            "evidence_sources": sources.get(key, ["cv"]),
+            "anchors": [
+                {"level": level, "description": f"{names[key]} at level {level}."}
+                for level in range(1, 6)
+            ],
+        }
+        for key, weight, must in SEED_DIMENSIONS
+    ]
+
+
+def new_interview_job(client, title: str = "Backend engineer") -> int:
+    """An open job with an approved rubric that matches the seeded assessments."""
+    job_id = client.post("/api/jobs", json={"title": title, "description": "Build APIs."}).json()[
+        "id"
+    ]
+    with SessionLocal() as db:
+        db.add(
+            Rubric(
+                job_id=job_id,
+                version=1,
+                status=RubricStatus.approved,
+                source=RubricSource.manual,
+                dimensions=seed_rubric_dimensions(),
+                approved_by="Sam",
+                approved_at=datetime.now(UTC).replace(tzinfo=None),
+            )
+        )
+        db.commit()
+    assert client.post(f"/api/jobs/{job_id}/publish").status_code == 200
+    return job_id
+
+
+def add_stage(
+    job_id: int,
+    interviewer_ids: list[int],
+    name: str = "Technical",
+    keys: tuple[str, ...] = ("python", "sql"),
+    minutes: int = 60,
+    position: int = 1,
+) -> int:
+    """An interview stage, straight into the database. The interviewers must be assigned."""
+    from backend.app.models import InterviewStage, InterviewStageInterviewer
+
+    with SessionLocal() as db:
+        stage = InterviewStage(
+            job_id=job_id,
+            name=name,
+            position=position,
+            duration_minutes=minutes,
+            dimension_keys=list(keys),
+        )
+        stage.interviewer_links = [InterviewStageInterviewer(user_id=i) for i in interviewer_ids]
+        db.add(stage)
+        db.commit()
+        return stage.id
+
+
+def invite_direct(application_id: int, stage_id: int) -> int:
+    """An invitation without a kit, straight into the database."""
+    from backend.app.models import InterviewInvitation
+
+    with SessionLocal() as db:
+        invitation = InterviewInvitation(
+            application_id=application_id,
+            stage_id=stage_id,
+            invited_by="Test",
+            candidate_reschedules=0,
+        )
+        db.add(invitation)
+        db.commit()
+        return invitation.id
+
+
 def interrupt_job(kind: str, target_id: int, attempts: int = 2) -> None:
     """Make the queued job of this kind and target look like a server stop left it running."""
     with SessionLocal() as db:

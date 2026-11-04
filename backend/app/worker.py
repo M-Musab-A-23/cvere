@@ -45,6 +45,7 @@ def default_timeouts() -> dict[QueueKind, float]:
         QueueKind.assess: float(settings.job_timeout_assess),
         QueueKind.verify: float(settings.job_timeout_verify),
         QueueKind.rank: float(settings.job_timeout_rank),
+        QueueKind.interview_kit: float(settings.job_timeout_interview_kit),
     }
 
 

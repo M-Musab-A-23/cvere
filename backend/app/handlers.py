@@ -11,6 +11,7 @@ that follows it; the worker adds it when it marks the job done (see `worker.py`)
 * assess  target: application id. Runs the section agents. Follows with rank.
 * rank    target: job id. Stores a new ranking snapshot (no model call).
 * rubric  target: rubric id. Generates the draft rubric.
+* interview_kit  target: interview kit id. Writes the tailored interview questions (M7).
 """
 
 from agents.parsing.extract import extract_text_and_links
@@ -18,14 +19,22 @@ from agents.parsing.schema import Profile as ProfileSchema
 from agents.parsing.structure import structure_profile_with_error
 from agents.rubric.generate import generate_rubric
 
-from . import assessment_service, parse_service, queue_service, verification_service
+from . import (
+    assessment_service,
+    interview_service,
+    parse_service,
+    queue_service,
+    verification_service,
+)
 from .db import SessionLocal
 from .models import (
     Application,
     Assessment,
     AssessmentStatus,
     AuditLog,
+    InterviewKit,
     Job,
+    KitStatus,
     Profile,
     QueueKind,
     Rubric,
@@ -226,6 +235,27 @@ def _rank_failed(ctx: JobContext, error: str):
     return None  # a ranking problem is logged by the worker and never fails an assessment
 
 
+# ---------- interview kit ----------
+def _interview_kit(ctx: JobContext):
+    with SessionLocal() as db:
+        if interview_service.run_kit(db, ctx.target_id) is None:
+            raise JobCancelled("The interview kit no longer exists")
+
+
+def _interview_kit_failed(ctx: JobContext, error: str):
+    with SessionLocal() as db:
+        interview_service.fail_kit(db, ctx.target_id, error)
+
+
+def _interview_kit_reset(ctx: JobContext):
+    with SessionLocal() as db:
+        kit = db.get(InterviewKit, ctx.target_id)
+        if kit is not None:
+            kit.status = KitStatus.generating
+            kit.error = None
+            db.commit()
+
+
 HANDLERS = {
     QueueKind.parse: Handler(run=_parse, fail=_parse_failed, reset=_parse_reset),
     QueueKind.rubric: Handler(run=_rubric, fail=_rubric_failed, reset=_rubric_reset),
@@ -240,6 +270,9 @@ HANDLERS = {
         reset=lambda ctx: assessment_service.reset_assessment(ctx.target_id),
     ),
     QueueKind.rank: Handler(run=_rank, fail=_rank_failed),
+    QueueKind.interview_kit: Handler(
+        run=_interview_kit, fail=_interview_kit_failed, reset=_interview_kit_reset
+    ),
 }
 
 

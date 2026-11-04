@@ -21,6 +21,7 @@ const KIND_LABELS = {
   verify: "Verifying claims",
   assess: "Assessing a CV",
   rank: "Ranking",
+  interview_kit: "Preparing an interview kit",
 };
 const STAGE_COLUMNS = [
   ["applied", "Applied"],

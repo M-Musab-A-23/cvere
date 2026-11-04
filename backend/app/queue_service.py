@@ -2,13 +2,14 @@
 
 Everything slow runs as a job in the `queue_jobs` table, taken by the workers in `worker.py`.
 
-Priority (higher runs first, oldest first among equals): rubric and rank 30, parse 20, verify and
-assess 10. A candidate's CV is acknowledged (parsed) before the slow checks and the assessment of
-earlier candidates, and a recruiter waiting on a rubric is not stuck behind a batch of CVs.
+Priority (higher runs first, oldest first among equals): rubric and rank 30, interview_kit 25,
+parse 20, verify and assess 10. A candidate's CV is acknowledged (parsed) before the slow checks
+and the assessment of earlier candidates, and a recruiter waiting on a rubric or an interview kit
+is not stuck behind a batch of CVs.
 
-Two lanes, each served by one worker thread. The model lane (parse, rubric, assess) is the only
-one that calls the model, so model calls happen strictly one at a time. The other lane (verify,
-rank) never touches the model and runs beside it.
+Two lanes, each served by one worker thread. The model lane (parse, rubric, assess,
+interview_kit) is the only one that calls the model, so model calls happen strictly one at a
+time. The other lane (verify, rank) never touches the model and runs beside it.
 
 The queue position of a queued job is its place among the queued jobs of its lane: 1 is next.
 """
@@ -23,11 +24,12 @@ from .models import QueueJob, QueueKind, QueueStatus
 PRIORITY = {
     QueueKind.rubric: 30,
     QueueKind.rank: 30,
+    QueueKind.interview_kit: 25,
     QueueKind.parse: 20,
     QueueKind.verify: 10,
     QueueKind.assess: 10,
 }
-MODEL_LANE = (QueueKind.parse, QueueKind.rubric, QueueKind.assess)
+MODEL_LANE = (QueueKind.parse, QueueKind.rubric, QueueKind.assess, QueueKind.interview_kit)
 OTHER_LANE = (QueueKind.verify, QueueKind.rank)
 ACTIVE = (QueueStatus.queued, QueueStatus.running)
 DEFAULT_MAX_ATTEMPTS = 2

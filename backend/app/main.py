@@ -23,6 +23,7 @@ from .routers import (
     dashboard,
     interview_plan,
     interviewers,
+    interviews,
     jobs,
     notes,
     public,
@@ -64,6 +65,7 @@ app.include_router(jobs.router)
 app.include_router(board.router)
 app.include_router(interviewers.router)
 app.include_router(interview_plan.router)
+app.include_router(interviews.router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)

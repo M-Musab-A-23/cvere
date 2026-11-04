@@ -8,7 +8,9 @@ from backend.app.db import SessionLocal
 from backend.app.main import app
 from backend.app.models import AuditLog
 from backend.tests.helpers import (
+    add_stage,
     assigned_interviewer,
+    invite_direct,
     login_as,
     make_user,
     new_open_job,
@@ -27,16 +29,26 @@ def job(client):
     return new_open_job(client)
 
 
-def test_an_interviewer_lists_only_shortlisted_candidates_of_an_assigned_job(client, job):
-    screened = seed_assessed(job, "Ada Screened", [4, 4, 4, 4], stage="screened")
-    shortlisted = seed_assessed(job, "Bea Shortlisted", [5, 5, 5, 5], stage="shortlisted")
-    rejected = seed_assessed(job, "Cy Rejected", [1, 1, 1, 1], stage="rejected")
-    everyone = {a["id"] for a in client.get(f"/api/jobs/{job}/applications").json()}
-    assert {screened, shortlisted, rejected} <= everyone
+def invited(job: int, name: str, interviewer: dict | None = None) -> int:
+    """A shortlisted candidate invited to an interview stage of the job."""
+    application = seed_assessed(job, name, [5, 5, 5, 5], stage="shortlisted")
+    interviewer = interviewer or assigned_interviewer(job)
+    invite_direct(application, add_stage(job, [interviewer["id"]]))
+    return application
 
-    login_as(client, assigned_interviewer(job))
+
+def test_an_interviewer_lists_only_invited_candidates_of_an_assigned_job(client, job):
+    screened = seed_assessed(job, "Ada Screened", [4, 4, 4, 4], stage="screened")
+    waiting = seed_assessed(job, "Bo Shortlisted", [5, 5, 5, 5], stage="shortlisted")
+    rejected = seed_assessed(job, "Cy Rejected", [1, 1, 1, 1], stage="rejected")
+    interviewer = assigned_interviewer(job)
+    shortlisted = invited(job, "Bea Invited", interviewer)
+    everyone = {a["id"] for a in client.get(f"/api/jobs/{job}/applications").json()}
+    assert {screened, waiting, shortlisted, rejected} <= everyone
+
+    login_as(client, interviewer)
     visible = {a["id"] for a in client.get(f"/api/jobs/{job}/applications").json()}
-    assert visible == {shortlisted}
+    assert visible == {shortlisted}  # shortlisted but not invited is not an interview stage yet
 
 
 def test_an_interviewer_who_is_not_assigned_sees_nothing_of_the_job(client, job):
@@ -59,10 +71,11 @@ def test_an_interviewer_lists_only_the_jobs_they_are_assigned_to(client, job):
     assert client.get(f"/api/jobs/{other}").status_code == 404
 
 
-def test_an_interviewer_gets_404_for_an_application_that_is_not_shortlisted(client, job):
+def test_an_interviewer_gets_404_for_an_application_not_in_the_interviews(client, job):
     screened = seed_assessed(job, "Ada Screened", [4, 4, 4, 4], stage="screened")
-    shortlisted = seed_assessed(job, "Bea Shortlisted", [5, 5, 5, 5], stage="shortlisted")
-    login_as(client, assigned_interviewer(job))
+    interviewer = assigned_interviewer(job)
+    shortlisted = invited(job, "Bea Shortlisted", interviewer)
+    login_as(client, interviewer)
     for suffix in ("", "/assessment", "/verification"):
         assert client.get(f"/api/applications/{screened}{suffix}").status_code == 404
         assert client.get(f"/api/applications/{shortlisted}{suffix}").status_code == 200
@@ -86,12 +99,13 @@ def test_a_recruiter_sees_every_application_and_every_job(client, job):
 
 
 def test_an_interviewer_never_sees_a_name_email_or_parsed_profile(client, job):
-    shortlisted = seed_assessed(job, "Bea Shortlisted", [5, 5, 5, 5], stage="shortlisted")
+    interviewer = assigned_interviewer(job)
+    shortlisted = invited(job, "Bea Shortlisted", interviewer)
     listing = client.get(f"/api/jobs/{job}/applications").json()
     row = next(a for a in listing if a["id"] == shortlisted)
     assert row["candidate_name"] == "Bea Shortlisted"  # a recruiter sees the list as before
 
-    login_as(client, assigned_interviewer(job))
+    login_as(client, interviewer)
     listing = client.get(f"/api/jobs/{job}/applications").json()
     blind = next(a for a in listing if a["id"] == shortlisted)
     assert blind["candidate_name"] == f"CV-{shortlisted:06d}" and blind["email"] == ""
@@ -142,6 +156,8 @@ def test_only_an_active_interviewer_can_be_assigned(client, job):
 def test_removing_an_interviewer_takes_the_job_away_from_them(client, job):
     shortlisted = seed_assessed(job, "Bea Shortlisted", [5, 5, 5, 5], stage="shortlisted")
     interviewer = assigned_interviewer(job)
+    other = assigned_interviewer(job)
+    invite_direct(shortlisted, add_stage(job, [other["id"]]))
     client.delete(f"/api/jobs/{job}/interviewers/{interviewer['id']}")
     login_as(client, interviewer)
     assert client.get(f"/api/applications/{shortlisted}").status_code == 404

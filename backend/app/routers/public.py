@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Application, ApplicationStage, Job, JobStatus
+from ..models import Application, ApplicationStage, InterviewInvitation, Job, JobStatus
 from .rubrics import current_rubric
 
 router = APIRouter(prefix="/api/public", tags=["public"])
@@ -83,13 +83,26 @@ def get_open_job(job_id: int, db: Session = Depends(get_db)):
     }
 
 
-@router.get("/applications/status/{token}")
-def application_status(token: str, db: Session = Depends(get_db)):
+def application_by_token(db: Session, token: str) -> Application:
+    """The application a status link belongs to: the link given when applying, or the link in
+    the latest message of an interview invitation."""
+    digest = hash_token(token)
     application = db.scalars(
-        select(Application).where(Application.status_token_hash == hash_token(token))
+        select(Application).where(Application.status_token_hash == digest)
     ).first()
     if application is None:
+        invitation = db.scalars(
+            select(InterviewInvitation).where(InterviewInvitation.token_hash == digest)
+        ).first()
+        application = invitation.application if invitation else None
+    if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
+    return application
+
+
+@router.get("/applications/status/{token}")
+def application_status(token: str, db: Session = Depends(get_db)):
+    application = application_by_token(db, token)
     return {
         "job_title": application.job.title,
         "submitted_at": application.created_at,
