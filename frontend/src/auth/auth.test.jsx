@@ -132,7 +132,7 @@ describe("login and redirects", () => {
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
     });
-    renderAt("/recruiter/jobs/new");
+    renderAt("/recruiter/users");
     expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
   });
 });
