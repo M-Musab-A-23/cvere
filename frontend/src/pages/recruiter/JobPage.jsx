@@ -10,6 +10,7 @@ import { EMPLOYMENT_TYPES, formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 import ApplicationsList from "./ApplicationsList.jsx";
 import JobForm from "./JobForm.jsx";
+import InterviewsTab from "./interviews/InterviewsTab.jsx";
 import RankingTab from "./ranking/RankingTab.jsx";
 import RubricPanel from "./RubricPanel.jsx";
 
@@ -17,8 +18,10 @@ const STAFF_TABS = [
   ["overview", "Job and rubric"],
   ["applications", "Applications"],
   ["ranking", "Ranking"],
+  ["interviews", "Interviews"],
 ];
-// Interviewers see the shortlisted candidates of a job, nothing of the rubric or the ranking.
+// Interviewers see the candidates of a job in the interview stages, nothing of the rubric or the
+// ranking.
 const INTERVIEWER_TABS = [["applications", "Applications"]];
 
 export default function JobPage() {
@@ -154,6 +157,7 @@ export default function JobPage() {
       )}
       {tab === "applications" && <ApplicationsList jobId={job.id} />}
       {tab === "ranking" && <RankingTab jobId={job.id} />}
+      {tab === "interviews" && <InterviewsTab jobId={job.id} />}
     </div>
   );
 }

@@ -153,6 +153,13 @@ export const api = {
   approveRubric: (rubricId) => request(`/rubrics/${rubricId}/approve`, { method: "POST" }),
   reviseRubric: (rubricId) => request(`/rubrics/${rubricId}/revise`, { method: "POST" }),
 
+  // interviews
+  jobInterviewers: (jobId) => request(`/jobs/${jobId}/interviewers`),
+  assignInterviewer: (jobId, userId) =>
+    request(`/jobs/${jobId}/interviewers`, { method: "POST", json: { user_id: userId } }),
+  removeInterviewer: (jobId, userId) =>
+    request(`/jobs/${jobId}/interviewers/${userId}`, { method: "DELETE" }),
+
   // workspace
   dashboard: () => request("/dashboard"),
   retryJob: (jobId) => request(`/jobs/queue/${jobId}/retry`, { method: "POST" }),

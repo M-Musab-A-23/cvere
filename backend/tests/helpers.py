@@ -54,6 +54,29 @@ def make_user(
         }
 
 
+def assign_interviewer(job_id: int, user_id: int) -> None:
+    """Assign an interviewer to a job directly in the database."""
+    from backend.app.models import JobInterviewer
+
+    with SessionLocal() as db:
+        db.add(JobInterviewer(job_id=job_id, user_id=user_id, assigned_by="Test"))
+        db.commit()
+
+
+def assigned_interviewer(job_id: int, **kwargs) -> dict:
+    """A new interviewer, assigned to the job."""
+    user = make_user("interviewer", **kwargs)
+    assign_interviewer(job_id, user["id"])
+    return user
+
+
+def application_job(application_id: int) -> int:
+    from backend.app.models import Application
+
+    with SessionLocal() as db:
+        return db.get(Application, application_id).job_id
+
+
 def default_admin_id() -> int:
     with SessionLocal() as db:
         user = db.query(User).filter_by(email=DEFAULT_ADMIN_EMAIL).first()
