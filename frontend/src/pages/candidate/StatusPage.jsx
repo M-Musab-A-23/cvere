@@ -4,15 +4,16 @@ import { Loading } from "../../components/Spinner.jsx";
 import { api } from "../../api.js";
 import { formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
+import BookInterview from "./BookInterview.jsx";
 
 const STEPS = ["Received", "Under review", "Interview", "Decision made"];
 
 export default function StatusPage() {
   const { token } = useParams();
-  const { data, error, loading } = useLoad(() => api.applicationStatus(token), [token]);
+  const { data, error, loading, reload } = useLoad(() => api.applicationStatus(token), [token]);
 
-  if (loading) return <Loading />;
-  if (error)
+  if (loading && !data) return <Loading />;
+  if (error && !data)
     return (
       <div className="page--narrow" style={{ margin: "0 auto" }}>
         <h1>Application status</h1>
@@ -51,6 +52,7 @@ export default function StatusPage() {
           time.
         </p>
       </div>
+      <BookInterview token={token} interviews={data.interviews} onChanged={reload} />
     </div>
   );
 }
