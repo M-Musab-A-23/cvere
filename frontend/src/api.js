@@ -69,6 +69,7 @@ export const api = {
   updateJob: (id, job) => request(`/jobs/${id}`, { method: "PUT", json: job }),
   publishJob: (id) => request(`/jobs/${id}/publish`, { method: "POST" }),
   closeJob: (id) => request(`/jobs/${id}/close`, { method: "POST" }),
+  queue: () => request("/jobs/queue"),
   jobApplications: (id) => request(`/jobs/${id}/applications`),
   reparse: (applicationId) =>
     request(`/applications/${applicationId}/reparse`, { method: "POST" }),

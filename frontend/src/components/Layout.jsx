@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import QueueIndicator from "./QueueIndicator.jsx";
 
 export default function Layout() {
   const recruiter = useLocation().pathname.startsWith("/recruiter");
@@ -17,6 +18,7 @@ export default function Layout() {
         {recruiter && (
           <div className="demo-note" role="note">
             Demo mode: no login
+            <QueueIndicator />
           </div>
         )}
       </header>

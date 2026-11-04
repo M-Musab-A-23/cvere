@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
 import DimensionTable from "../../components/DimensionTable.jsx";
+import { queueLabel } from "../../components/QueueIndicator.jsx";
 import { Loading } from "../../components/Spinner.jsx";
 import VerdictBadge from "../../components/VerdictBadge.jsx";
 import VerificationTab from "./VerificationTab.jsx";
@@ -199,10 +200,18 @@ export default function ApplicationPage() {
       </div>
 
       {actionError && <Alert variant="error">{actionError}</Alert>}
-      {parsePending && <Alert variant="info">The CV is still being parsed.</Alert>}
+      {parsePending && (
+        <Alert variant="info">
+          The CV is still being parsed.
+          {queueLabel(application.data, "parse") && <span> {queueLabel(application.data, "parse")}.</span>}
+        </Alert>
+      )}
       {running && (
         <Alert variant="info">
           Assessment {status === "pending" ? "queued" : "running"}
+          {status === "pending" && queueLabel(application.data, "assess") && (
+            <span> · {queueLabel(application.data, "assess")}</span>
+          )}
           <span data-testid="elapsed"> · {formatElapsed(elapsed)}</span>
         </Alert>
       )}
