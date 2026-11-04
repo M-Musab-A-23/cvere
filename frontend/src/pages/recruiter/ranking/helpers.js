@@ -43,6 +43,7 @@ export function applyFilters(items, { tier = "", stage = "", mustHaveGap = false
 export function disagreeingItems(items, decision) {
   if (decision === "shortlist") return items.filter((i) => !i.suggested);
   if (decision === "reject") return items.filter((i) => i.suggested);
+  if (ALWAYS_NEEDS_REASON.includes(decision)) return items;
   return [];
 }
 
@@ -51,7 +52,12 @@ export function canCompare(count) {
 }
 
 // Which stage a decision needs the candidates to be in.
-export const REQUIRED_STAGE = { shortlist: "screened", reject: "screened", undo: "shortlisted" };
+// Undoing a rejection always needs a written reason.
+export const ALWAYS_NEEDS_REASON = ["undo_reject"];
+
+export const REQUIRED_STAGE = { shortlist: "screened", reject: "screened", undo: "shortlisted",
+  undo_reject: "rejected",
+};
 
 export function allowedFor(items, decision) {
   return items.length > 0 && items.every((i) => i.stage === REQUIRED_STAGE[decision]);

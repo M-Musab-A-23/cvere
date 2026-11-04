@@ -31,6 +31,7 @@ const ACTIONS = [
   ["shortlist", "Shortlist"],
   ["reject", "Reject"],
   ["undo", "Undo shortlist"],
+  ["undo_reject", "Undo rejection"],
 ];
 
 function BandBar({ fit, band }) {
