@@ -135,3 +135,66 @@
 .results-table tr.disagree {
   background: var(--warn-soft);
 }
+.three-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0 1rem;
+}
+.interview-row__title {
+  font-weight: 600;
+}
+.interview-row__links {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+.interview-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.interview-layout > * {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .interview-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.scorecard h2 {
+  margin: 0;
+}
+.score-dim {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+.score-dim legend {
+  font-weight: 600;
+}
+.score-dim textarea,
+.scorecard textarea {
+  width: 100%;
+}
+.score-levels {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.score-level {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+.score-level--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.score-level input {
+  margin-top: 0.2rem;
+}

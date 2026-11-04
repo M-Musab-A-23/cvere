@@ -14,6 +14,8 @@ import Activity from "./pages/recruiter/Activity.jsx";
 import Board from "./pages/recruiter/board/Board.jsx";
 import Dashboard from "./pages/recruiter/Dashboard.jsx";
 import CandidatePage from "./pages/recruiter/candidate/CandidatePage.jsx";
+import InterviewPage from "./pages/recruiter/interviews/InterviewPage.jsx";
+import MyInterviews from "./pages/recruiter/interviews/MyInterviews.jsx";
 import JobPage from "./pages/recruiter/JobPage.jsx";
 import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
@@ -66,6 +68,8 @@ export default function App() {
         </Route>
         <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
         <Route path="/recruiter/applications/:applicationId" element={<CandidatePage />} />
+        <Route path="/recruiter/interviews" element={<MyInterviews />} />
+        <Route path="/recruiter/interviews/:bookingId" element={<InterviewPage />} />
         <Route element={<RequireAuth roles={["admin"]} />}>
           <Route path="/recruiter/users" element={<Users />} />
         </Route>
