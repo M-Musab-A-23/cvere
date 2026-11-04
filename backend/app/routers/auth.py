@@ -1,0 +1,143 @@
+"""Login, logout and who am I."""
+
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .. import auth
+from ..audit import Actor, record
+from ..config import settings
+from ..db import get_db
+from ..models import AuditLog, User
+from ..schemas import UserOut
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+BAD_LOGIN = "Incorrect email or password"
+# Fixed message and fixed status: nothing here says whether the email has an account.
+TOO_MANY = "Too many failed attempts. Try again in a few minutes."
+
+
+class LoginBody(BaseModel):
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=1000)
+
+
+class PasswordChangeBody(BaseModel):
+    current_password: str = Field(max_length=1000)
+    new_password: str = Field(max_length=1000)
+
+
+def recent_failures(db: Session, email: str) -> int:
+    """Failed logins for this email in the window, not counting any from before its last success."""
+    since = auth.now() - timedelta(minutes=settings.login_window_minutes)
+    last_success = db.scalar(
+        select(func.max(AuditLog.id)).where(
+            AuditLog.action == "login_succeeded", AuditLog.actor_email == email
+        )
+    )
+    query = select(func.count()).where(
+        AuditLog.action == "login_failed",
+        AuditLog.actor_email == email,
+        AuditLog.created_at >= since,
+    )
+    if last_success is not None:
+        query = query.where(AuditLog.id > last_success)
+    return db.scalar(query) or 0
+
+
+def set_session_cookies(request: Request, response: Response, token: str) -> None:
+    secure = auth.cookie_secure(request)
+    response.set_cookie(
+        auth.SESSION_COOKIE, token, httponly=True, samesite="lax", secure=secure, path="/"
+    )
+    # Readable by the page's script on purpose: it is sent back in a header (double submit).
+    response.set_cookie(
+        auth.CSRF_COOKIE,
+        auth.csrf_token_for(token),
+        httponly=False,
+        samesite="lax",
+        secure=secure,
+        path="/",
+    )
+
+
+def clear_session_cookies(response: Response) -> None:
+    response.delete_cookie(auth.SESSION_COOKIE, path="/")
+    response.delete_cookie(auth.CSRF_COOKIE, path="/")
+
+
+@router.post("/login", response_model=UserOut)
+def login(body: LoginBody, request: Request, response: Response, db: Session = Depends(get_db)):
+    email = body.email.strip().lower()
+    if recent_failures(db, email) >= settings.login_max_failures:
+        raise HTTPException(status_code=429, detail=TOO_MANY)
+    user = db.scalar(select(User).where(User.email == email))
+    password_ok = auth.verify_password(user.password_hash if user else None, body.password)
+    if user is None or not user.is_active or not password_ok:
+        # created_at is set here, not by the database, so the rate limit and the tests agree on
+        # the clock.
+        entry = record(db, Actor(email, None, email), "login_failed", "user")
+        entry.created_at = auth.now()
+        db.commit()
+        raise HTTPException(status_code=401, detail=BAD_LOGIN)
+    if auth.needs_rehash(user.password_hash):
+        user.password_hash = auth.hash_password(body.password)
+    user.last_login_at = auth.now()
+    auth.purge_expired(db)
+    token = auth.create_session(db, user, request.headers.get("user-agent"))
+    entry = record(db, user, "login_succeeded", "user", user.id)
+    entry.created_at = auth.now()
+    db.commit()
+    set_session_cookies(request, response, token)
+    return user
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    request: Request,
+    user: User = Depends(auth.require_role(allow_password_change=True)),
+    db: Session = Depends(get_db),
+):
+    token_hash = auth.current_session_token_hash(request)
+    for session in user.sessions:
+        if session.token_hash == token_hash:
+            db.delete(session)
+    record(db, user, "logout", "user", user.id)
+    db.commit()
+    response = Response(status_code=204)
+    clear_session_cookies(response)
+    return response
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: User = Depends(auth.require_role(allow_password_change=True))):
+    return user
+
+
+@router.post("/change-password", status_code=204)
+def change_password(
+    body: PasswordChangeBody,
+    request: Request,
+    user: User = Depends(auth.require_role(allow_password_change=True)),
+    db: Session = Depends(get_db),
+):
+    """Change your own password. Your other sessions end; this one stays."""
+    if not auth.verify_password(user.password_hash, body.current_password):
+        raise HTTPException(status_code=400, detail="The current password is not correct")
+    problem = auth.check_password_rules(body.new_password)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    if body.new_password == body.current_password:
+        raise HTTPException(
+            status_code=422, detail="Choose a password different from the current one"
+        )
+    user.password_hash = auth.hash_password(body.new_password)
+    user.must_change_password = False
+    auth.delete_sessions(db, user.id, keep_token_hash=auth.current_session_token_hash(request))
+    record(db, user, "password_changed", "user", user.id)
+    db.commit()
+    return Response(status_code=204)

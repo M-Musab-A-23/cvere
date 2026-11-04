@@ -3,8 +3,87 @@
 from datetime import UTC, datetime
 
 from agents.rubric.fallback import fallback_rubric
+from backend.app import auth
 from backend.app.db import SessionLocal
-from backend.app.models import QueueJob, QueueKind, QueueStatus, Rubric, RubricSource, RubricStatus
+from backend.app.models import (
+    QueueJob,
+    QueueKind,
+    QueueStatus,
+    Rubric,
+    RubricSource,
+    RubricStatus,
+    User,
+    UserRole,
+    UserSession,
+)
+
+TEST_PASSWORD = "correct horse battery"
+DEFAULT_ADMIN_EMAIL = "test.admin@example.com"
+
+
+def make_user(
+    role: str = "recruiter",
+    email: str | None = None,
+    name: str | None = None,
+    password: str = TEST_PASSWORD,
+    active: bool = True,
+    must_change_password: bool = False,
+) -> dict:
+    """Create a user. Returns {"id", "email", "name", "role", "password"}."""
+    import uuid
+
+    email = (email or f"{role}.{uuid.uuid4().hex[:8]}@example.com").lower()
+    name = name or f"{role.title()} {email.split('@')[0][-4:]}"
+    with SessionLocal() as db:
+        user = User(
+            email=email,
+            full_name=name,
+            role=UserRole(role),
+            password_hash=auth.hash_password(password),
+            is_active=active,
+            must_change_password=must_change_password,
+        )
+        db.add(user)
+        db.commit()
+        return {
+            "id": user.id,
+            "email": user.email,
+            "name": name,
+            "role": role,
+            "password": password,
+        }
+
+
+def default_admin_id() -> int:
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=DEFAULT_ADMIN_EMAIL).first()
+        if user is not None:
+            return user.id
+    return make_user("admin", DEFAULT_ADMIN_EMAIL, "Test Admin")["id"]
+
+
+def start_session(user_id: int) -> str:
+    with SessionLocal() as db:
+        token = auth.create_session(db, db.get(User, user_id), "pytest")
+        db.commit()
+        return token
+
+
+def clear_sessions() -> None:
+    with SessionLocal() as db:
+        db.query(UserSession).delete()
+        db.commit()
+
+
+def login_as(client, user: dict | None = None, role: str = "recruiter") -> dict:
+    """Switch the client to a user (a new one of this role if none is given), without going
+    through the login form."""
+    user = user or make_user(role)
+    token = start_session(user["id"])
+    client.cookies.clear()
+    client.cookies.set(auth.SESSION_COOKIE, token)
+    client.cookies.set(auth.CSRF_COOKIE, auth.csrf_token_for(token))
+    return user
 
 
 def open_job(client, job_id: int) -> None:

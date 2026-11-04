@@ -27,6 +27,8 @@ os.environ["HTTP_RATE_INTERVAL"] = "0"
 os.environ["VERIFICATION_RESOLVE_HOSTS"] = "false"
 # The two background workers do not run in tests (see _run_queue_inline).
 os.environ["JOB_WORKERS"] = "false"
+# The tests talk to http://testserver; the cookie must travel over plain http.
+os.environ["COOKIE_SECURE"] = "false"
 
 from sqlalchemy import text  # noqa: E402
 
@@ -55,6 +57,53 @@ def _empty_queue():
     with SessionLocal() as db:
         db.query(QueueJob).delete()
         db.commit()
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hashing(monkeypatch):
+    """Cheap argon2 settings, so the many users the tests make do not slow the suite down."""
+    from argon2 import PasswordHasher
+
+    from backend.app import auth
+
+    monkeypatch.setattr(auth, "_hasher", PasswordHasher(time_cost=1, memory_cost=1024))
+    monkeypatch.setattr(auth, "_dummy_hash", None)
+
+
+@pytest.fixture
+def anonymous():
+    """Opt out of the automatic login: the client sends no session and no CSRF header unless the
+    test logs in itself. Used by the tests of login, sessions, CSRF and public access."""
+
+
+@pytest.fixture(autouse=True)
+def _default_login(request, monkeypatch):
+    """Every test client is logged in as an admin, unless the test asks for `anonymous`. The
+    session is a real row, found through the real dependency, so protected routes are exercised
+    exactly as in production; `helpers.login_as` switches the client to another user."""
+    from backend.app import auth
+    from backend.tests import helpers
+
+    anonymous = "anonymous" in request.fixturenames
+    helpers.clear_sessions()
+    token = None if anonymous else helpers.start_session(helpers.default_admin_id())
+
+    def with_login(original):
+        def send(self, method, url, **kwargs):
+            if token is not None:
+                if not self.cookies.get(auth.SESSION_COOKIE):
+                    self.cookies.set(auth.SESSION_COOKIE, token)
+                    self.cookies.set(auth.CSRF_COOKIE, auth.csrf_token_for(token))
+                current = self.cookies.get(auth.SESSION_COOKIE)
+                headers = dict(kwargs.get("headers") or {})
+                if auth.CSRF_HEADER not in headers:
+                    headers[auth.CSRF_HEADER] = auth.csrf_token_for(current)
+                kwargs["headers"] = headers
+            return original(self, method, url, **kwargs)
+
+        return send
+
+    monkeypatch.setattr(TestClient, "request", with_login(TestClient.request))
 
 
 @pytest.fixture

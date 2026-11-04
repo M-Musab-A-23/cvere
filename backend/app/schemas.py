@@ -5,7 +5,20 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .models import DEFAULT_SHORTLIST_TARGET, JobStatus, RubricSource, RubricStatus
+from .models import DEFAULT_SHORTLIST_TARGET, JobStatus, RubricSource, RubricStatus, UserRole
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    email: str
+    full_name: str
+    role: UserRole
+    is_active: bool
+    must_change_password: bool
+    created_at: datetime
+    last_login_at: datetime | None
+
 
 EmploymentType = Literal["full_time", "part_time", "internship", "contract"]
 
