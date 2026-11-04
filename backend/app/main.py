@@ -12,7 +12,7 @@ from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import Base, add_missing_columns, engine
 from .recovery import recover_interrupted_jobs
-from .routers import applications, jobs, public, rubrics
+from .routers import applications, jobs, public, ranking, rubrics
 
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ app.add_middleware(
 app.include_router(jobs.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)
+app.include_router(ranking.router)
 app.include_router(rubrics.router)
 app.include_router(rubrics.rubrics_router)
 app.include_router(public.router)

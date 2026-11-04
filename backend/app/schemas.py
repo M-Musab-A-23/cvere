@@ -123,6 +123,10 @@ class AssessmentStarted(BaseModel):
     rubric_version: int
 
 
+class RankingRefreshStarted(BaseModel):
+    status: str
+
+
 class IdentityOut(BaseModel):
     name: str
     email: str
