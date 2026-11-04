@@ -56,6 +56,10 @@ class ApplicationRow(BaseModel):
     stage: str
     parse_status: str
     parse_error: str | None = None
+    assessment_status: str | None = None  # pending | running | done | failed; null if none yet
+    overall_fit: float | None = None
+    coverage: float | None = None
+    flag_count: int = 0
 
 
 class SubmittedApplicationOut(ApplicationOut):
@@ -104,3 +108,57 @@ class RubricOut(RubricSummary):
     approved_at: datetime | None
     approved_by: str | None
     is_current: bool  # the highest approved version of the job
+
+
+class AssessmentStarted(BaseModel):
+    status: str
+    rubric_version: int
+
+
+class IdentityOut(BaseModel):
+    name: str
+    email: str
+    phone: str | None = None
+
+
+class EvidenceOut(BaseModel):
+    id: int
+    claim_id: str | None
+    section: str | None
+    text: str
+    source: str | None
+    verdict: str
+    confidence: float | None
+    reason: str | None
+    verified_by: str | None
+    notes: list[str] = Field(default_factory=list)
+
+
+class DimensionScoreOut(BaseModel):
+    dimension_key: str
+    name: str
+    weight: float
+    must_have: bool
+    level: int | None  # null means insufficient evidence
+    confidence: float | None
+    source: str
+    rationales: dict[str, str]
+    notes: list[str]
+    must_have_gap: bool
+    evidence: list[EvidenceOut]  # the cited claims, expanded
+
+
+class AssessmentOut(BaseModel):
+    status: str  # none | pending | running | done | failed
+    error: str | None = None
+    rubric_id: int | None = None
+    rubric_version: int | None = None
+    model: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    overall_fit: float | None = None
+    coverage: float | None = None
+    flags: list[dict] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    dimensions: list[DimensionScoreOut] = Field(default_factory=list)
+    evidence: list[EvidenceOut] = Field(default_factory=list)
