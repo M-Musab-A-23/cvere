@@ -33,6 +33,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r backend\requirements.txt
 copy .env.example .env
+alembic upgrade head
 uvicorn backend.app.main:app --reload
 ```
 
@@ -61,8 +62,7 @@ cd frontend; npm test
 - Lint and format check, from the repository root with the virtual environment active:
 
   ```powershell
-  pip install -r backend
-equirements-dev.txt
+  pip install -r backend\requirements-dev.txt
   ruff check .
   ruff format --check .   # run `ruff format .` to fix
   ```
@@ -78,9 +78,12 @@ equirements-dev.txt
 
 ## Database
 
-Tables are created with `create_all` and there are no migrations yet, so a schema change does not alter existing tables. The rubric tables changed in M2 (rubric versions, status, source, warnings): delete the development database (`cvere.db` by default, see `DATABASE_URL` in `.env`) and restart the API.
+The schema is made and changed only by [Alembic](https://alembic.sqlalchemy.org) migrations in `backend/migrations/`. The database URL is `DATABASE_URL` in `.env` (SQLite by default; for PostgreSQL use `postgresql+psycopg://user:password@host:5432/cvere`). The server does not create or alter tables, and it refuses to start if the database is not at the newest revision.
 
-Nullable columns added by later milestones (for example `assessments.mode` and `assessments.fit_adjusted` in M4 calibration, `jobs.shortlist_target` in M6 and `evidence_records.verifications` in M5) are added to an existing table when the API starts; any other schema change still needs a fresh database. M6 added the stage value `rejected`; it is stored as text in SQLite, but a PostgreSQL enum type would need an `ALTER TYPE` (see the Alembic issue).
+- Set up or update a database: `alembic upgrade head`.
+- Change a model, then create the migration and read it before committing it: `alembic revision --autogenerate -m "describe the change"`. `alembic check` must then report no pending changes (CI runs it). Every enum is a string column with a check constraint (`native_enum=False`), so adding a value means editing the Python enum and the constraint in the migration, never an `ALTER TYPE`.
+- **Existing development databases must be deleted once before the first `alembic upgrade head`** (`cvere.db` by default). They were made by `create_all` and column patching, and the baseline migration cannot adopt them. Applications and rubrics in a development database are lost; uploaded CVs in `data/uploads` stay on disk.
+- The tests build their own throwaway database by running the migrations (SQLite file `test_cvere.db`, or the database named by `TEST_DATABASE_URL`, whose name must contain "test" because it is emptied first). Running the migrations instead of `create_all` means every test run also tests the migrations, on SQLite and on PostgreSQL.
 
 ## Scoring modes
 
