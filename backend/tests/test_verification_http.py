@@ -13,6 +13,7 @@ from agents.verification.http import (
     RateLimiter,
     ResponseCache,
     check_host,
+    resolve_public,
 )
 
 
@@ -286,3 +287,151 @@ def test_result_round_trips_and_clamps_confidence():
 def test_unknown_verdicts_are_refused():
     with pytest.raises(ValueError):
         VerificationResult("maybe", 0.5, "?")
+
+
+# ---------- DNS rebinding ----------
+def answers(*per_lookup):
+    """A getaddrinfo stand-in: each call returns the next list of addresses (the last one repeats)
+    and the calls are recorded."""
+    calls = []
+
+    def lookup(host, port=None, **kwargs):
+        calls.append(host)
+        addresses = per_lookup[min(len(calls), len(per_lookup)) - 1]
+        return [(2 if ":" not in a else 10, 1, 6, "", (a, port or 0)) for a in addresses]
+
+    lookup.calls = calls
+    return lookup
+
+
+@pytest.fixture
+def pinned(tmp_path):
+    return HttpClient(None, RateLimiter(interval=0), httpx.Client(), resolve_hosts=True)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "10.1.2.3",
+        "172.16.0.9",
+        "192.168.0.1",
+        "127.0.0.1",
+        "169.254.169.254",
+        "0.0.0.0",
+        "224.0.0.1",
+        "240.0.0.1",
+        "100.64.0.1",
+        "::1",
+        "fe80::1",
+        "fc00::1",
+        "ff02::1",
+        "::",
+        "::ffff:127.0.0.1",
+        "::ffff:10.0.0.1",
+        "64:ff9b::7f00:1",
+    ],
+)
+def test_resolve_public_refuses_every_kind_of_non_public_address(monkeypatch, address):
+    monkeypatch.setattr("socket.getaddrinfo", answers([address]))
+    with pytest.raises(FetchError, match="private"):
+        resolve_public("evil.example.com")
+
+
+def test_resolve_public_checks_every_address_and_returns_the_first(monkeypatch):
+    monkeypatch.setattr("socket.getaddrinfo", answers(["93.184.216.34", "2606:2800:220:1::1"]))
+    assert resolve_public("example.com") == "93.184.216.34"
+    monkeypatch.setattr("socket.getaddrinfo", answers(["93.184.216.34", "10.0.0.1"]))
+    with pytest.raises(FetchError, match="private"):
+        resolve_public("example.com")
+
+
+def test_an_unresolvable_name_is_a_fetch_error(monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("no such host")
+
+    monkeypatch.setattr("socket.getaddrinfo", fail)
+    with pytest.raises(FetchError, match="could not be resolved"):
+        resolve_public("nowhere.example.com")
+
+
+@respx.mock
+def test_the_connection_goes_to_the_address_that_was_checked_and_keeps_host_and_sni(
+    pinned, monkeypatch
+):
+    lookup = answers(["93.184.216.34"], ["10.0.0.5"])  # a second lookup would be rebinding
+    monkeypatch.setattr("socket.getaddrinfo", lookup)
+    route = respx.get("https://93.184.216.34/a?x=1").respond(200, text="ok")
+    log = []
+    response = pinned.get("https://example.com/a?x=1", on_request=log.append)
+    assert response.status == 200 and lookup.calls == ["example.com"]  # resolved exactly once
+    request = route.calls.last.request
+    assert request.headers["host"] == "example.com"
+    assert request.extensions["sni_hostname"] == "example.com"
+    assert log[0]["domain"] == "example.com"  # the log names the host, not the address
+
+
+@respx.mock
+def test_a_non_default_port_stays_in_the_host_header_and_ipv6_is_bracketed(pinned, monkeypatch):
+    monkeypatch.setattr("socket.getaddrinfo", answers(["2606:2800:220:1::1"]))
+    route = respx.get("http://[2606:2800:220:1::1]:8080/x").respond(200)
+    pinned.get("http://example.com:8080/x")
+    request = route.calls.last.request
+    assert request.headers["host"] == "example.com:8080"
+    assert "sni_hostname" not in request.extensions  # plain http has no TLS name
+
+
+@respx.mock
+def test_a_name_that_resolves_to_a_private_address_is_never_requested(pinned, monkeypatch):
+    monkeypatch.setattr("socket.getaddrinfo", answers(["93.184.216.34", "127.0.0.1"]))
+    route = respx.get(url__regex=r".*").respond(200)
+    log = []
+    with pytest.raises(FetchError, match="private"):
+        pinned.get("https://rebind.example.com/", on_request=log.append)
+    assert route.call_count == 0 and log[0]["status"] is None
+
+
+@respx.mock
+def test_public_then_private_resolution_cannot_redirect_the_connection(pinned, monkeypatch):
+    # The first lookup is public. If the client looked the name up again to connect, the second
+    # answer would be private. It connects to the first answer instead.
+    lookup = answers(["93.184.216.34"], ["169.254.169.254"])
+    monkeypatch.setattr("socket.getaddrinfo", lookup)
+    public = respx.get("https://93.184.216.34/").respond(200, text="public")
+    private = respx.get("https://169.254.169.254/").respond(200, text="metadata")
+    assert pinned.get("https://rebind.example.com/").text() == "public"
+    assert public.call_count == 1 and private.call_count == 0
+
+
+@respx.mock
+def test_a_redirect_to_a_host_that_resolves_to_a_private_address_is_blocked(pinned, monkeypatch):
+    lookup = answers(["93.184.216.34"], ["10.0.0.1"])
+    monkeypatch.setattr("socket.getaddrinfo", lookup)
+    respx.get("https://93.184.216.34/start").respond(
+        302, headers={"location": "https://inner.example.org/secret"}
+    )
+    private = respx.get(url__regex=r"https://10\.0\.0\.1/.*").respond(200, text="secret")
+    log = []
+    with pytest.raises(FetchError, match="private"):
+        pinned.get("https://example.com/start", on_request=log.append)
+    assert lookup.calls == ["example.com", "inner.example.org"]  # each hop is resolved and checked
+    assert private.call_count == 0
+    assert [entry["domain"] for entry in log] == ["example.com", "inner.example.org"]
+
+
+@respx.mock
+def test_each_redirect_hop_is_pinned_to_its_own_checked_address(pinned, monkeypatch):
+    monkeypatch.setattr("socket.getaddrinfo", answers(["93.184.216.34"], ["151.101.1.69"]))
+    respx.get("https://93.184.216.34/a").respond(
+        301, headers={"location": "https://cdn.example.net/b"}
+    )
+    final = respx.get("https://151.101.1.69/b").respond(200, text="done")
+    assert pinned.get("https://example.com/a").text() == "done"
+    assert final.calls.last.request.headers["host"] == "cdn.example.net"
+
+
+@respx.mock
+def test_a_literal_public_address_is_requested_as_given_without_a_lookup(pinned, monkeypatch):
+    lookup = answers(["10.0.0.1"])
+    monkeypatch.setattr("socket.getaddrinfo", lookup)
+    respx.get("http://8.8.8.8/x").respond(200)
+    assert pinned.get("http://8.8.8.8/x").status == 200 and lookup.calls == []

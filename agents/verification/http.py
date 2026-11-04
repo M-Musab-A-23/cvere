@@ -4,7 +4,11 @@ Rules enforced here for every request:
 
 * A shared httpx client with a 10 second timeout, a 1 MB response cap and the user agent
   "CVere-Verifier/0.1". Redirects are followed by hand, at most two, and every hop is checked.
-* Only http and https, and never a private, loopback or link-local address.
+* Only http and https, and never a private, loopback, link-local, multicast or reserved address
+  (IPv4 or IPv6). A host name is resolved once per hop; every address it resolves to must be
+  public, and the connection is then made to that exact address, with the Host header and the TLS
+  server name of the original host. The address that was checked is the address that is used, so
+  a name that answers with a different address a moment later (DNS rebinding) gains nothing.
 * At most one request per second to the same domain.
 * Responses worth keeping are cached on disk for 24 hours, keyed by URL.
 * Each request calls `on_request` with the domain, the path (no query string), the status and the
@@ -23,7 +27,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -35,6 +39,7 @@ RATE_INTERVAL_SECONDS = 1.0
 CACHE_TTL_SECONDS = 24 * 60 * 60
 CACHEABLE_STATUSES = (200, 404, 410)
 _REDIRECTS = (301, 302, 303, 307, 308)
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _LOCAL_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home", ".corp")
 
 
@@ -62,15 +67,33 @@ class HttpResponse:
 
 
 def _public_address(address: str) -> bool:
+    """True for an address on the public internet. IPv4-mapped and NAT64 IPv6 forms are judged
+    by the IPv4 address inside them."""
     try:
         ip = ipaddress.ip_address(address.split("%")[0])
     except ValueError:
         return False
-    return ip.is_global and not ip.is_multicast
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return _public_address(str(ip.ipv4_mapped))
+        if ip in _NAT64:
+            return _public_address(str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)))
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+        or not ip.is_global
+    )
 
 
 def check_host(host: str | None, resolve: bool = True) -> None:
-    """Refuse hosts that are not on the public internet. Raises FetchError."""
+    """Refuse hosts that are not on the public internet. Raises FetchError.
+
+    With `resolve` the name is looked up here, which only checks it; use `resolve_public` to also
+    get the address to connect to."""
     if not host:
         raise FetchError("The link has no host name")
     host = host.lower().rstrip(".")
@@ -84,14 +107,25 @@ def check_host(host: str | None, resolve: bool = True) -> None:
         return
     if host == "localhost" or host.endswith(_LOCAL_SUFFIXES) or "." not in host:
         raise FetchError("The link points to a local address, which is never fetched")
-    if not resolve:
-        return
+    if resolve:
+        resolve_public(host)
+
+
+def resolve_public(host: str, port: int | None = None) -> str:
+    """Resolve `host` once and return the address to connect to.
+
+    Raises FetchError if the name does not resolve or any address it resolves to is not public.
+    All of them are checked, because the system may pick any of them."""
     try:
-        infos = socket.getaddrinfo(host, None)
-    except OSError:
-        return  # unresolvable: the request itself will fail and say so
-    if any(not _public_address(info[4][0]) for info in infos):
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise FetchError("The host name could not be resolved") from exc
+    addresses = [info[4][0] for info in infos]
+    if not addresses:
+        raise FetchError("The host name could not be resolved")
+    if any(not _public_address(address) for address in addresses):
         raise FetchError("The link resolves to a private address, which is never fetched")
+    return addresses[0]
 
 
 class RateLimiter:
@@ -230,12 +264,23 @@ class HttpClient:
             try:
                 if parts.scheme not in ("http", "https"):
                     raise FetchError("Only http and https links are fetched")
-                check_host(parts.hostname, self.resolve_hosts)
-                self.limiter.wait(parts.hostname)
+                check_host(parts.hostname, resolve=False)
                 sent = dict(headers or {})
+                target, sni = current, None
+                if self.resolve_hosts and not _is_ip_literal(parts.hostname):
+                    # Resolved once; the request goes to this address, not to a second lookup.
+                    try:
+                        port = parts.port
+                    except ValueError as exc:
+                        raise FetchError("The link has an invalid port") from exc
+                    address = resolve_public(parts.hostname, port)
+                    target = _pinned_url(parts, address)
+                    sent["Host"] = parts.netloc.rpartition("@")[2]
+                    sni = parts.hostname if parts.scheme == "https" else None
+                self.limiter.wait(parts.hostname)
                 if parts.hostname != origin:
                     sent.pop("Authorization", None)
-                response = self._once(current, sent)
+                response = self._once(target, sent, sni)
             except FetchError as exc:
                 log(_entry(parts, None, _ms(started), error=exc.reason))
                 raise
@@ -250,10 +295,14 @@ class HttpClient:
             return response
         raise FetchError(f"More than {MAX_REDIRECTS} redirects")  # pragma: no cover
 
-    def _once(self, url: str, headers: dict[str, str]) -> HttpResponse:
+    def _once(self, url: str, headers: dict[str, str], sni: str | None = None) -> HttpResponse:
         try:
             with self.client.stream(
-                "GET", url, headers={"User-Agent": USER_AGENT, **headers}, timeout=TIMEOUT_SECONDS
+                "GET",
+                url,
+                headers={"User-Agent": USER_AGENT, **headers},
+                timeout=TIMEOUT_SECONDS,
+                extensions={"sni_hostname": sni} if sni else None,
             ) as reply:
                 declared = reply.headers.get("content-length", "")
                 if declared.isdigit() and int(declared) > MAX_BYTES:
@@ -273,6 +322,21 @@ class HttpClient:
             raise FetchError("The request timed out") from exc
         except httpx.HTTPError as exc:
             raise FetchError(f"The request failed ({type(exc).__name__})") from exc
+
+
+def _is_ip_literal(host: str | None) -> bool:
+    try:
+        ipaddress.ip_address((host or "").strip("[]"))
+    except ValueError:
+        return False
+    return True
+
+
+def _pinned_url(parts, address: str) -> str:
+    """`parts` with the host replaced by the resolved address (user info dropped)."""
+    host = f"[{address}]" if ":" in address else address
+    netloc = f"{host}:{parts.port}" if parts.port else host
+    return urlunsplit((parts.scheme, netloc, parts.path or "/", parts.query, ""))
 
 
 def _ms(started: float) -> int:
