@@ -44,6 +44,8 @@ MATRIX = {
     ("POST", "/api/applications/{application_id}/notes"): ALL,
     ("PATCH", "/api/applications/{application_id}/notes/{note_id}"): ALL,
     ("DELETE", "/api/applications/{application_id}/notes/{note_id}"): ALL,
+    ("GET", "/api/applications/{application_id}/cv"): STAFF,
+    ("GET", "/api/applications/{application_id}/timeline"): STAFF,
     ("GET", "/api/jobs"): ALL,
     ("POST", "/api/jobs"): STAFF,
     ("GET", "/api/jobs/queue"): ALL,
