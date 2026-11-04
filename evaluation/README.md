@@ -103,3 +103,36 @@ What the numbers say, and do not say:
 - The weak, contradiction and sparse CVs end up in the unlikely tier or, for one with a must-have gap (Fatima Al-Mansouri), possible but low; none of the weak group is suggested.
 - Stability is high here: changing every weight by up to 15% moves most candidates by at most one place. That tests the weights only, not the model's own error.
 - As in M4, the labelled set was written by the people who built the system (issue #18). These figures show the ranking logic behaves sensibly on clearly different candidates, not how it performs on real applicants.
+
+## M5: credential verification (live check)
+
+```
+python -m evaluation.m5.build_verification_demo      # writes data/samples/verification_demo.pdf
+python -m evaluation.m5.live_check setup|snapshot|reverify|report
+```
+
+The live check builds a CV for the account owner's public GitHub profile and applies with it (and the five sample CVs) to a throwaway server. It needs Ollama and the network, so it is not part of CI. The CV links to three of the owner's public repositories plus claims with a known outcome. Run on 2026-11-04 without `GITHUB_TOKEN` (60 requests per hour; 39 were used):
+
+| Claim | Result |
+|---|---|
+| GitHub profile | supported (8 original public repositories) |
+| three own repositories | supported (owner, with commits) |
+| repository that does not exist | unverifiable (not found or private) |
+| `pallets/flask` claimed as "my project" | unverifiable: more than 100 contributors, so the list is incomplete and the check cannot say the candidate is missing |
+| `octocat/Hello-World` claimed as "my project" | contradicted: 3 contributors (complete list), candidate not among them |
+| DOI with matching title (the candidate is not an author) | unverifiable: the title matches, the surname is not among the authors |
+| DOI that belongs to a different paper | contradicted |
+| LinkedIn link | unverifiable ("LinkedIn cannot be checked automatically") |
+| skills Python, JavaScript, HTML, React | supported from the repositories' languages and `package.json` |
+| skills Docker, Rust, Kubernetes, Teamwork | unverifiable (absence in code never contradicts) |
+
+Effect on the ranking numbers of the demo job (7 candidates; only the demo candidate was verified, the others were skipped):
+
+| | Before | After |
+|---|---|---|
+| Scored dimensions with confidence below 0.5, all candidates | 24 | 23 |
+| of these, the demo candidate | 4 of 5 | 3 of 5 |
+| Largest tie group | 5 | 4 |
+| Demo candidate | rank 5, possible match, fit 28.7 | rank 7, unlikely match, fit 25.2 |
+
+Verification moved the demo candidate down, not up: the contradicted claims (Hello-World, the mismatched DOI) raise flags, and the supported ones were skills and projects that did not change a level much. The numbers come from one candidate on a 3B model and say little beyond "the mechanism works". The labelled set of M4 and M6 has no real links, so verification cannot change those numbers; its CVs only get the offline date checks.
