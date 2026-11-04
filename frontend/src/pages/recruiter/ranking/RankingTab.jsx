@@ -308,7 +308,7 @@ export default function RankingTab({ jobId }) {
                           <td>
                             {display.tied ? (
                               <>
-                                <strong>tied</strong> <span className="muted">{display.text}</span>
+                                <strong>tied</strong> <span className="muted nowrap">{display.text}</span>
                               </>
                             ) : (
                               <strong>{display.text}</strong>
