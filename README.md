@@ -9,7 +9,7 @@ Advisor: Dr. Syed Imran Ali. Co-Advisor: Prof. Maajid Maqbool.
 ## Repository layout
 
 ```
-agents/       rubric generator, section agents, verification
+agents/       rubric generator, section agents, ranking, verification
 backend/      FastAPI app, database models, pipeline stages
 frontend/     React app: careers page, candidate portal, recruiter workspace
 evaluation/   baselines B1 to B3 and the experiment harness
@@ -80,7 +80,7 @@ equirements-dev.txt
 
 Tables are created with `create_all` and there are no migrations yet, so a schema change does not alter existing tables. The rubric tables changed in M2 (rubric versions, status, source, warnings): delete the development database (`cvere.db` by default, see `DATABASE_URL` in `.env`) and restart the API.
 
-Nullable columns added by later milestones (for example `assessments.mode` and `assessments.fit_adjusted` in M4 calibration, and `jobs.shortlist_target` in M6) are added to an existing table when the API starts; any other schema change still needs a fresh database. M6 added the stage value `rejected`; it is stored as text in SQLite, but a PostgreSQL enum type would need an `ALTER TYPE` (see the Alembic issue).
+Nullable columns added by later milestones (for example `assessments.mode` and `assessments.fit_adjusted` in M4 calibration, `jobs.shortlist_target` in M6 and `evidence_records.verifications` in M5) are added to an existing table when the API starts; any other schema change still needs a fresh database. M6 added the stage value `rejected`; it is stored as text in SQLite, but a PostgreSQL enum type would need an `ALTER TYPE` (see the Alembic issue).
 
 ## Scoring modes
 
@@ -94,8 +94,42 @@ When an assessment finishes, the job's candidates are ranked again and the resul
 - Tiers come from the band and the flags: `strong_match`, `possible_match`, `insufficient_evidence` (coverage below 50%) and `unlikely_match`. Candidates whose bands overlap within a tier are shown as tied, not as 4th and 5th.
 - The rank is also recomputed 50 times with every rubric weight changed by up to 15%; the candidate's stability is `stable`, `moderate` or `sensitive`.
 - The suggested shortlist is every strong match plus possible matches up to the job's `shortlist_target` (default 5). Anyone with a contradicted-claim flag is suggested only with that flag listed as something to check.
-- Stages: `applied`, `screened` (assessment done), then the recruiter moves a candidate to `shortlisted` or `rejected`. A shortlisted candidate can go back to `screened` (undo). Other moves return 409. Shortlisting someone who was not suggested, or rejecting someone who was, needs a written reason of at least 10 characters. Every decision is stored with the snapshot it was made on and written to the audit log.
+- Stages: `applied`, `screened` (assessment done), then the recruiter moves a candidate to `shortlisted` or `rejected`. A shortlisted candidate can go back to `screened` (undo), and a rejected one too (undo rejection, which always needs a written reason of at least 10 characters; the candidate is shown as "Under review" again). Other moves return 409. Shortlisting someone who was not suggested, or rejecting someone who was, needs a written reason of at least 10 characters. Every decision is stored with the snapshot it was made on and written to the audit log.
 - Names are hidden in the Ranking tab unless the recruiter chooses to show them; that is recorded.
+
+## Credential verification
+
+After a CV is parsed, the claims in it (projects, skills, certifications, publications, links, dates) are checked against public sources, and the results are merged into the evidence before the assessment runs. The order is: parse, claims, verification, assessment, re-ranking.
+
+`VERIFICATION_MODE` in `.env` is `off`, `offline` or `online` (`.env.example` says `online`; the tests run with `off`):
+
+- `off`: nothing is checked; the verification step is shown as "skipped".
+- `offline`: only checks that need no network run (the date checks, and the LinkedIn rule below).
+- `online`: also the checks below. Each application records the mode that was used and the UI shows it.
+
+Rules that hold for every check:
+
+- Only links the candidate gave (in the CV or the form) are fetched, plus these fixed public APIs: `api.github.com`, `api.crossref.org` and `export.arxiv.org`. There is no crawling and no searching for the candidate elsewhere. LinkedIn is never fetched: a LinkedIn link is always "unverifiable" with the reason "LinkedIn cannot be checked automatically".
+- A check that fails, is blocked, rate limited, private or unreachable gives "unverifiable" with the reason. It never gives "contradicted". "Contradicted" needs positive evidence of a mismatch, for example a repository whose complete contributor list does not contain the candidate, or a DOI that belongs to a clearly different work.
+- Nothing about the candidate is sent in a request: the requests contain the URLs from the CV and the GitHub token (only to `api.github.com`). The candidate's name is used locally to read certificate pages and author lists.
+- Every outside request is written to the audit log against the application (domain, path without the query string, status, time, which check asked). `GET /api/applications/{id}/verification` returns it with the per-claim results.
+- One shared HTTP client: 10 second timeout, at most 2 redirects, responses over 1 MB refused, user agent `CVere-Verifier/0.1`, at most one request per second per domain, and a 24 hour response cache in `data/cache/http/`. Links to private or local addresses are never fetched.
+
+| Check | Claims | What it does |
+|---|---|---|
+| `github_profile` | link to a GitHub profile | account exists, creation date, public repositories, languages by size over the non-fork repositories. Supported with at least one non-fork repository, partly supported if it has none |
+| `github_repo` | project with a `github.com/<owner>/<repo>` link | repository exists and is public; the candidate owns it or is a contributor with at least one commit; languages; last push. Contradicted only when the contributor list is complete (fewer than 100) and does not contain the candidate |
+| `skill_from_code` | skill (after a GitHub profile was found) | language used in the candidate's repositories, or the framework named in `requirements.txt`, `pyproject.toml` or `package.json` of the 5 most recently pushed. Absence never contradicts |
+| `link_liveness` | portfolio and non-GitHub project links | page answers 200 and its title or first 5 KB mention the project name |
+| `certificate` | certification with a link | page contains the certification (60% of its words) and the candidate's name (reordering and initials handled); contradicted only if it clearly names someone else as the holder. Coursera and Credly verification pages have their own name patterns |
+| `publication` | publication with a DOI or arXiv id | Crossref or arXiv: title overlap of at least 70% and the candidate's surname among the authors; contradicted if the DOI belongs to a work with under 20% overlap |
+| `date_consistency` | education and experience | the date checks that used to live in `corroborate.py` (offline) |
+
+Results are merged with the CV-only verdict by one table, documented in `agents/verification/merge.py`: external supported beats internal, external contradicted beats everything, and an external "unverifiable" never lowers an internal "supported" or "partly_supported". Each claim keeps every source (`verified_by` is a list, `verifications` holds each result).
+
+Confidence: a claim that an outside source supported counts for at least 0.8 when a dimension's confidence is worked out, and the 0.2 unverifiable penalty applies only to claims that are still unverifiable after verification. `POST /api/applications/{id}/verify` runs the checks again and then the assessment (409 while a verification or an assessment is running). Set `GITHUB_TOKEN` to raise GitHub's request limit from 60 to 5000 per hour; without it the limits in the response headers are respected and the affected claims become unverifiable. Applications made before M5 have no verification until it is requested; `evidence_records.verified_by` holds a plain string there, which reads as a one-item list.
+
+The apply form's consent text mentions the checks, and the stored consent version is `v2`.
 
 ## Data handling
 
@@ -104,7 +138,7 @@ Candidate CVs and evaluation data live in `data/` and model weights in `models/`
 ## Routes
 
 Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
-Recruiters: `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking; `?tab=ranking` opens the ranking directly).
+Recruiters: `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking; `?tab=ranking` opens the ranking directly), `/recruiter/applications/:id` (tabs: dimensions, evidence, verification).
 
 Demo flow: create a job, generate and approve its rubric, publish it, then apply from `/careers`.
 
