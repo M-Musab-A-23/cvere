@@ -35,6 +35,7 @@ from ..models import (
     User,
 )
 from ..parse_service import PARSED_STATUSES, finish_parse
+from ..ranking_service import reference
 from ..schemas import (
     ApplicationOut,
     ApplicationRow,
@@ -99,6 +100,18 @@ def _current_job(db: Session, application_id: int) -> dict | None:
     return queue_service.current_jobs(db, APPLICATION_JOBS, [application_id]).get(application_id)
 
 
+def _blind(user: User, out: dict) -> dict:
+    """Interviewers never see who a candidate is: no parsed profile (it holds the name, email and
+    phone) in the application, and a reference in place of the name in lists."""
+    if user.role.value != "interviewer":
+        return out
+    out = {**out, "profile": None}
+    if "candidate_name" in out:
+        out["candidate_name"] = reference(out["id"])
+        out["email"] = ""
+    return out
+
+
 def _to_out(application: Application, job: dict | None = None) -> dict:
     stored = dict(application.profile.data) if application.profile else {}
     stored.pop("raw_text", None)
@@ -141,26 +154,31 @@ def list_applications(
         assessment = application.assessment
         verification = application.verification
         rows.append(
-            {
-                "id": application.id,
-                "candidate_name": application.candidate.name,
-                "email": application.candidate.email,
-                "created_at": application.created_at,
-                "stage": out["stage"],
-                "parse_status": out["parse_status"],
-                "parse_error": out["parse_error"],
-                "assessment_status": assessment.status.value if assessment else None,
-                "overall_fit": assessment.overall_fit if assessment else None,
-                "coverage": assessment.coverage if assessment else None,
-                "fit_adjusted": assessment.fit_adjusted if assessment else None,
-                "flag_count": len(assessment.flags) if assessment else 0,
-                "verification_status": verification.status.value if verification else None,
-                "verification_mode": verification.mode if verification else None,
-                "externally_supported": (verification.counts or {}).get("externally_supported", 0)
-                if verification
-                else 0,
-                **_job_fields(jobs.get(application.id)),
-            }
+            _blind(
+                user,
+                {
+                    "id": application.id,
+                    "candidate_name": application.candidate.name,
+                    "email": application.candidate.email,
+                    "created_at": application.created_at,
+                    "stage": out["stage"],
+                    "parse_status": out["parse_status"],
+                    "parse_error": out["parse_error"],
+                    "assessment_status": assessment.status.value if assessment else None,
+                    "overall_fit": assessment.overall_fit if assessment else None,
+                    "coverage": assessment.coverage if assessment else None,
+                    "fit_adjusted": assessment.fit_adjusted if assessment else None,
+                    "flag_count": len(assessment.flags) if assessment else 0,
+                    "verification_status": verification.status.value if verification else None,
+                    "verification_mode": verification.mode if verification else None,
+                    "externally_supported": (verification.counts or {}).get(
+                        "externally_supported", 0
+                    )
+                    if verification
+                    else 0,
+                    **_job_fields(jobs.get(application.id)),
+                },
+            )
         )
     return rows
 
@@ -323,7 +341,7 @@ def get_application(
     application_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)
 ):
     application = visible_application(db, user, application_id)
-    return _to_out(application, _current_job(db, application_id))
+    return _blind(user, _to_out(application, _current_job(db, application_id)))
 
 
 # ---------- assessment ----------

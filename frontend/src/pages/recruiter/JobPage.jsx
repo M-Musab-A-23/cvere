@@ -13,14 +13,18 @@ import JobForm from "./JobForm.jsx";
 import RankingTab from "./ranking/RankingTab.jsx";
 import RubricPanel from "./RubricPanel.jsx";
 
-const TABS = [
+const STAFF_TABS = [
   ["overview", "Job and rubric"],
   ["applications", "Applications"],
   ["ranking", "Ranking"],
 ];
+// Interviewers see the shortlisted candidates of a job, nothing of the rubric or the ranking.
+const INTERVIEWER_TABS = [["applications", "Applications"]];
 
 export default function JobPage() {
   const auth = useAuth();
+  const staff = ["admin", "recruiter"].includes(auth.user.role);
+  const TABS = staff ? STAFF_TABS : INTERVIEWER_TABS;
   const { jobId } = useParams();
   const { data: job, error, loading, reload } = useLoad(() => api.job(jobId), [jobId]);
   const [editing, setEditing] = useState(false);
@@ -28,7 +32,7 @@ export default function JobPage() {
   const [busy, setBusy] = useState(null);
   const [versions, setVersions] = useState([]);
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : "overview";
+  const tab = TABS.some(([id]) => id === params.get("tab")) ? params.get("tab") : TABS[0][0];
 
   const hasApproved = versions.some((v) => v.status === "approved");
 
@@ -57,12 +61,12 @@ export default function JobPage() {
         <h1>{job.title}</h1>
         <div className="btn-row">
           <StatusBadge status={job.status} />
-          {auth.user && ["admin", "recruiter"].includes(auth.user.role) && (
+          {staff && (
             <Button to={`/recruiter/jobs/${job.id}/board`} variant="secondary">
               Pipeline board
             </Button>
           )}
-          {job.status === "draft" && (
+          {staff && job.status === "draft" && (
             <Button
               onClick={() => run("publish", () => api.publishJob(job.id))}
               busy={busy === "publish"}
@@ -72,7 +76,7 @@ export default function JobPage() {
               Publish
             </Button>
           )}
-          {job.status === "open" && (
+          {staff && job.status === "open" && (
             <Button variant="danger" onClick={() => run("close", () => api.closeJob(job.id))} busy={busy === "close"}>
               Close job
             </Button>
@@ -92,7 +96,7 @@ export default function JobPage() {
             role="tab"
             aria-selected={tab === id}
             className={`tab ${tab === id ? "tab--on" : ""}`.trim()}
-            onClick={() => setParams(id === "overview" ? {} : { tab: id }, { replace: true })}
+            onClick={() => setParams(id === TABS[0][0] ? {} : { tab: id }, { replace: true })}
           >
             {label}
           </button>

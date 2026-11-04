@@ -5,16 +5,18 @@ import EmptyState from "../../components/EmptyState.jsx";
 import { Loading } from "../../components/Spinner.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import { api } from "../../api.js";
+import { STAFF, useAuth } from "../../auth/AuthContext.jsx";
 import { formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 
 export default function JobsList() {
+  const { user } = useAuth();
   const { data: jobs, error, loading } = useLoad(() => api.jobs(), []);
   return (
     <>
       <div className="page-head">
         <h1>Jobs</h1>
-        <Button to="/recruiter/jobs/new">New job</Button>
+        {STAFF.includes(user.role) && <Button to="/recruiter/jobs/new">New job</Button>}
       </div>
       {error && <Alert variant="error">{error.message}</Alert>}
       {loading && <Loading />}

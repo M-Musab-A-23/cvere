@@ -53,3 +53,18 @@ def test_a_recruiter_sees_every_application(client, job):
     ]
     login_as(client, role="recruiter")
     assert {a["id"] for a in client.get(f"/api/jobs/{job}/applications").json()} >= set(ids)
+
+
+def test_an_interviewer_never_sees_a_name_email_or_parsed_profile(client, job):
+    shortlisted = seed_assessed(job, "Bea Shortlisted", [5, 5, 5, 5], stage="shortlisted")
+    listing = client.get(f"/api/jobs/{job}/applications").json()
+    row = next(a for a in listing if a["id"] == shortlisted)
+    assert row["candidate_name"] == "Bea Shortlisted"  # a recruiter sees the list as before
+
+    login_as(client, role="interviewer")
+    listing = client.get(f"/api/jobs/{job}/applications").json()
+    blind = next(a for a in listing if a["id"] == shortlisted)
+    assert blind["candidate_name"] == f"CV-{shortlisted:06d}" and blind["email"] == ""
+    assert "Bea" not in str(listing)
+    detail = client.get(f"/api/applications/{shortlisted}").json()
+    assert detail["profile"] is None and "Bea" not in str(detail)
