@@ -192,3 +192,66 @@ def test_score_ranks_failures_last_and_reports_time(tmp_path):
         {"name": "r", "mode": "hybrid", "model": "m", "cache": True}, out, labels, records
     )
     assert "Failed CVs: b" in md and "| x |" in md
+
+
+# ---------- comparing runs ----------
+def fake_run(root, name, mode, levels, batch_size=None):
+    run = root / name
+    run.mkdir()
+    claims = [
+        {
+            "id": "exp-0",
+            "kind": "experience",
+            "section": "experience",
+            "text": "Worked as Engineer at Acme. Described work: Python services.",
+            "source": "cv",
+            "refs": [],
+            "meta": {},
+        }
+    ]
+    record = {
+        "slug": "a",
+        "error": None,
+        "levels": {"python_proficiency": levels},
+        "claims": claims,
+        "outcomes": [
+            {
+                "dimension_key": "python_proficiency",
+                "notes": [f"{mode}: checklist: x"],
+                "level": levels,
+            }
+        ],
+    }
+    (run / "a.json").write_text(json.dumps(record), encoding="utf-8")
+    metrics = {
+        "run": {"mode": mode, "model": "m", "batch_size": batch_size},
+        "targets_met": {k: True for k in run_eval.m.TARGETS} | {"modest_in_top_4": False},
+        "pairwise_fit_adjusted": 0.9,
+        "mean_seconds": 10.0,
+        "model_calls": 4,
+    }
+    (run / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+
+
+def test_compare_lists_every_run_and_an_example_where_modes_disagree(tmp_path):
+    from evaluation.m4 import compare
+
+    fake_run(tmp_path, "one", "holistic", 3)
+    fake_run(tmp_path, "two", "checklist", 5, batch_size=0)
+    data = tmp_path / "data"
+    data.mkdir()
+    rubric = json.loads(run_eval.FIXTURE_RUBRIC.read_text(encoding="utf-8"))
+    (data / "rubric_backend.json").write_text(json.dumps(rubric), encoding="utf-8")
+    labels = {"a": {"name": "Alex", "levels": {"python_proficiency": 5}, "intended_rank": 1}}
+    (data / "labels.json").write_text(json.dumps(labels), encoding="utf-8")
+
+    out = tmp_path / "cmp.md"
+    compare.main(
+        [str(tmp_path / "one"), str(tmp_path / "two"), "--out", str(out), "--data", str(data)]
+    )
+    text = out.read_text(encoding="utf-8")
+    assert "| one | holistic | m |" in text
+    assert "| two | checklist (whole section per call) | m |" in text
+    assert "Example 1: Alex, Python proficiency" in text
+    assert "Intended level: **5**" in text and "Python services" in text
+    assert "| one | 3 |" in text and "| two | 5 |" in text
