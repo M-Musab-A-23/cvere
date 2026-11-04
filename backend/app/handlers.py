@@ -26,6 +26,7 @@ from .models import (
     AssessmentStatus,
     AuditLog,
     Job,
+    Profile,
     QueueKind,
     Rubric,
     RubricSource,
@@ -75,6 +76,15 @@ def _parse_failed(ctx: JobContext, error: str):
         parse_service.fail_parse(db, ctx.target_id, error)
 
 
+def _parse_reset(ctx: JobContext):
+    """A failed parse is run again: show it as pending."""
+    with SessionLocal() as db:
+        profile = db.query(Profile).filter_by(application_id=ctx.target_id).first()
+        if profile is not None:
+            profile.data = {**profile.data, "parse_status": "pending", "parse_error": None}
+            db.commit()
+
+
 # ---------- rubric ----------
 def _rubric(ctx: JobContext):
     with SessionLocal() as db:
@@ -101,6 +111,16 @@ def _rubric(ctx: JobContext):
             )
         )
         db.commit()
+
+
+def _rubric_reset(ctx: JobContext):
+    """A failed rubric is generated again: show it as generating."""
+    with SessionLocal() as db:
+        rubric = db.get(Rubric, ctx.target_id)
+        if rubric is not None:
+            rubric.status = RubricStatus.generating
+            rubric.error = None
+            db.commit()
 
 
 def _rubric_failed(ctx: JobContext, error: str):
@@ -207,8 +227,8 @@ def _rank_failed(ctx: JobContext, error: str):
 
 
 HANDLERS = {
-    QueueKind.parse: Handler(run=_parse, fail=_parse_failed),
-    QueueKind.rubric: Handler(run=_rubric, fail=_rubric_failed),
+    QueueKind.parse: Handler(run=_parse, fail=_parse_failed, reset=_parse_reset),
+    QueueKind.rubric: Handler(run=_rubric, fail=_rubric_failed, reset=_rubric_reset),
     QueueKind.verify: Handler(
         run=_verify,
         fail=_verify_failed,
