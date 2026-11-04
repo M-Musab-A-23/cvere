@@ -270,6 +270,7 @@ def test_status_token_returns_only_candidate_safe_fields(client):
         ("scheduled", "Interview"),
         ("interviewed", "Interview"),
         ("decided", "Decision made"),
+        ("rejected", "Decision made"),
     ],
 )
 def test_stage_labels(client, stage, label):
