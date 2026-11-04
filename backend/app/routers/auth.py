@@ -49,6 +49,26 @@ def recent_failures(db: Session, email: str) -> int:
     return db.scalar(query) or 0
 
 
+def client_ip(request: Request) -> str | None:
+    """The address the request came from. Behind a proxy this is the proxy; the server is meant
+    to run without one, and a forwarded header is not trusted because anyone can send it."""
+    return request.client.host if request.client else None
+
+
+def recent_failures_from_ip(db: Session, ip: str | None) -> int:
+    """Failed logins from this address in the window, for any email. A success does not reset
+    it: one account that works must not unlock guessing at the others."""
+    if ip is None:
+        return 0
+    since = auth.now() - timedelta(minutes=settings.login_window_minutes)
+    details = db.scalars(
+        select(AuditLog.detail).where(
+            AuditLog.action == "login_failed", AuditLog.created_at >= since
+        )
+    ).all()
+    return sum(1 for d in details if (d or {}).get("ip") == ip)
+
+
 def set_session_cookies(request: Request, response: Response, token: str) -> None:
     secure = auth.cookie_secure(request)
     response.set_cookie(
@@ -73,14 +93,18 @@ def clear_session_cookies(response: Response) -> None:
 @router.post("/login", response_model=UserOut)
 def login(body: LoginBody, request: Request, response: Response, db: Session = Depends(get_db)):
     email = body.email.strip().lower()
-    if recent_failures(db, email) >= settings.login_max_failures:
+    ip = client_ip(request)
+    if (
+        recent_failures(db, email) >= settings.login_max_failures
+        or recent_failures_from_ip(db, ip) >= settings.login_max_failures_per_ip
+    ):
         raise HTTPException(status_code=429, detail=TOO_MANY)
     user = db.scalar(select(User).where(User.email == email))
     password_ok = auth.verify_password(user.password_hash if user else None, body.password)
     if user is None or not user.is_active or not password_ok:
         # created_at is set here, not by the database, so the rate limit and the tests agree on
         # the clock.
-        entry = record(db, Actor(email, None, email), "login_failed", "user")
+        entry = record(db, Actor(email, None, email), "login_failed", "user", None, {"ip": ip})
         entry.created_at = auth.now()
         db.commit()
         raise HTTPException(status_code=401, detail=BAD_LOGIN)

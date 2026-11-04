@@ -165,6 +165,37 @@ def test_the_limit_is_per_email_and_a_success_resets_the_count(client, clock):
     assert login(client, first).status_code == 200  # the count started again
 
 
+def test_twenty_failed_logins_from_one_ip_lock_that_ip_for_every_email(clock):
+    with TestClient(app, client=("203.0.113.7", 50000)) as client:
+        user = make_user("recruiter")
+        for i in range(20):  # four per email, so no email reaches its own limit of five
+            ghost = {"email": f"ip-guess-{i // 4}@example.com", "password": "x"}
+            assert login(client, ghost).status_code == 401
+        assert login(client, user).status_code == 429  # a right password from that IP, too
+        assert login(client, {"email": "new@example.com", "password": "x"}).status_code == 429
+    with TestClient(app, client=("203.0.113.8", 50000)) as other:
+        assert login(other, user).status_code == 200  # another address is not affected
+
+
+def test_the_ip_lock_ends_after_the_window_and_a_success_does_not_reset_it(clock):
+    with TestClient(app, client=("203.0.113.9", 50000)) as client:
+        user = make_user("recruiter")
+        for i in range(19):
+            login(client, {"email": f"ip-window-{i // 4}@example.com", "password": "x"})
+        assert login(client, user).status_code == 200  # 19 failures: still allowed
+        login(client, {"email": "ip-window-last@example.com", "password": "x"})
+        assert login(client, user).status_code == 429  # the success did not reset the count
+        clock(minutes=16)
+        assert login(client, user).status_code == 200
+
+
+def test_a_failed_login_records_the_ip_address(client):
+    login(client, {"email": "ip-recorded@example.com", "password": "x"})
+    with SessionLocal() as db:
+        entry = db.query(AuditLog).filter(AuditLog.actor_email == "ip-recorded@example.com").one()
+        assert entry.detail == {"ip": "testclient"}
+
+
 # ---------- sessions ----------
 def test_a_session_expires_eight_hours_after_the_last_request(client, clock):
     user = make_user("recruiter")

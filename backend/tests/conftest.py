@@ -60,6 +60,18 @@ def _empty_queue():
 
 
 @pytest.fixture(autouse=True)
+def _no_earlier_failed_logins():
+    """Every test client has the same address, so failed logins left by earlier tests would add
+    up to the per-IP login limit. Each test starts without them."""
+    from backend.app.db import SessionLocal
+    from backend.app.models import AuditLog
+
+    with SessionLocal() as db:
+        db.query(AuditLog).filter(AuditLog.action == "login_failed").delete()
+        db.commit()
+
+
+@pytest.fixture(autouse=True)
 def _fast_password_hashing(monkeypatch):
     """Cheap argon2 settings, so the many users the tests make do not slow the suite down."""
     from argon2 import PasswordHasher

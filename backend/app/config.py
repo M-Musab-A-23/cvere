@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     cookie_secure: bool | None = None
     session_hours: float = 8
     login_max_failures: int = 5
+    # Failed logins from one IP address in the window, whatever the email, before it is refused.
+    login_max_failures_per_ip: int = 20
     login_window_minutes: float = 15
 
     upload_dir: str = "data/uploads"
