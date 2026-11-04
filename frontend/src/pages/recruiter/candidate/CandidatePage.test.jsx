@@ -208,7 +208,7 @@ describe("header", () => {
 });
 
 describe("tabs", () => {
-  it("has Overview, Assessment, Verification, CV, Notes and Timeline", async () => {
+  it("has Overview, Assessment, Verification, CV, Interviews, Notes and Timeline", async () => {
     renderPage();
     await screen.findByRole("heading", { name: "CV-000007" });
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
@@ -216,6 +216,7 @@ describe("tabs", () => {
       "Assessment",
       "Verification",
       "CV",
+      "Interviews",
       "Notes",
       "Timeline",
     ]);
@@ -519,7 +520,7 @@ describe("interviewer", () => {
   it("sees the assessment, verification and notes, and none of the recruiter's tools", async () => {
     renderPage("interviewer");
     expect(await screen.findByRole("heading", { name: "CV-000007" })).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Assessment", "Verification", "Notes"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Assessment", "Verification", "Interviews", "Notes"]);
     expect(screen.queryByRole("button", { name: "Show identity" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Re-assess" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Stage actions" })).not.toBeInTheDocument();
