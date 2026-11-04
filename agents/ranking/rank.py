@@ -224,6 +224,14 @@ def weight_sensitivity(
     return out
 
 
+def summarise(dims: list[DimInput]) -> tuple[float, float]:
+    """fit_adjusted and coverage from the levels, for assessments that never stored them."""
+    total = sum(d.weight for d in dims)
+    scored = sum(d.weight for d in dims if d.level is not None)
+    fit = round(_scaled(sum(d.weight * (d.level or 0) for d in dims), total), 1)
+    return fit, (round(scored / total, 3) if total else 0.0)
+
+
 def _contribution(dim: DimInput) -> float:
     return dim.weight * (dim.level or 0)
 

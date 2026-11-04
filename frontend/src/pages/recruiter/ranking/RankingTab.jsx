@@ -184,7 +184,7 @@ export default function RankingTab({ jobId }) {
       {data && (
         <>
           <p className="muted">
-            Ranked {formatDate(data.created_at)} · rubric version {data.rubric_version} · {data.mode} mode · suggesting up
+            Ranked {formatDate(data.created_at)} · rubric version {data.rubric_version}{data.mode ? ` · ${data.mode} mode` : ""} · suggesting up
             to {data.shortlist_target} possible matches plus every strong match
           </p>
 

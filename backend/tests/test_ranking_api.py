@@ -158,3 +158,19 @@ def test_a_failed_assessment_does_not_refresh_the_ranking(client, monkeypatch):
     monkeypatch.setattr("backend.app.assessment_service.assess_profile", boom)
     run_assessment(app_id)
     assert client.get(f"/api/jobs/{job_id}/ranking").status_code == 404
+
+
+def test_assessments_without_a_stored_fit_are_ranked_from_their_levels(client):
+    job_id = new_open_job(client)
+    old = seed_assessed(job_id, "Old Format", [5, 5, 5, 5])
+    seed_assessed(job_id, "Weak", [1, 1, 1, 1])
+    with SessionLocal() as db:  # as left by a milestone before fit_adjusted and mode existed
+        db.query(Assessment).filter_by(application_id=old).update(
+            {Assessment.fit_adjusted: None, Assessment.coverage: None, Assessment.mode: None}
+        )
+        db.commit()
+    client.post(f"/api/jobs/{job_id}/ranking/refresh")
+    body = client.get(f"/api/jobs/{job_id}/ranking").json()
+    first = body["candidates"][0]
+    assert first["application_id"] == old and first["fit_adjusted"] == 100.0
+    assert first["coverage"] == 1.0 and first["tier"] == "strong_match"
