@@ -23,6 +23,7 @@ STAGE_LABELS = {
     ApplicationStage.scheduled: "Interview",
     ApplicationStage.interviewed: "Interview",
     ApplicationStage.decided: "Decision made",
+    ApplicationStage.rejected: "Decision made",
 }
 
 

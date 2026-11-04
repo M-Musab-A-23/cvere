@@ -3,7 +3,7 @@
 Stage 1 Job posting        -> Job, Rubric
 Stage 2 Application        -> Candidate, Application, Profile
 Stage 3 Screening          -> EvidenceRecord, DimensionScore
-Stage 4 Shortlisting       -> Application.stage
+Stage 4 Shortlisting       -> RankingSnapshot, ShortlistDecision, Application.stage
 Stage 5 Scheduling         -> InterviewSlot
 Stage 6 Interview          -> Scorecard
 Stage 7 Decision and offer -> Decision
@@ -31,6 +31,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 
+DEFAULT_SHORTLIST_TARGET = 5
+
 
 class JobStatus(str, enum.Enum):
     draft = "draft"
@@ -45,6 +47,7 @@ class ApplicationStage(str, enum.Enum):
     scheduled = "scheduled"
     interviewed = "interviewed"
     decided = "decided"
+    rejected = "rejected"  # set by the recruiter at shortlisting (M6)
 
 
 class Verdict(str, enum.Enum):
@@ -80,6 +83,9 @@ class Job(Base):
     closes_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # How many candidates the ranking suggests to shortlist (M6). Null on rows made before M6
+    # means the default; read it through `shortlist_goal`.
+    shortlist_target: Mapped[int | None] = mapped_column(Integer, default=5, nullable=True)
 
     rubrics: Mapped[list["Rubric"]] = relationship(
         back_populates="job", cascade="all, delete-orphan"
@@ -89,6 +95,10 @@ class Job(Base):
     @property
     def application_count(self) -> int:
         return len(self.applications)
+
+    @property
+    def shortlist_goal(self) -> int:
+        return DEFAULT_SHORTLIST_TARGET if self.shortlist_target is None else self.shortlist_target
 
 
 class RubricStatus(str, enum.Enum):
@@ -279,6 +289,42 @@ class DimensionScore(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     application: Mapped[Application] = relationship(back_populates="scores")
+
+
+# ---------- Stage 4: ranking and shortlisting ----------
+class RankingSnapshot(Base):
+    """The ranked, explained list of a job's candidates at one moment. Snapshots are kept; the
+    latest is current. Decisions point at the snapshot the recruiter was looking at."""
+
+    __tablename__ = "ranking_snapshots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    rubric_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    shortlist_target: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    trigger: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # ranked list: agents.ranking.rank.rank_candidates output, best first
+    items: Mapped[list] = mapped_column(JSON, default=list)
+    suggested_ids: Mapped[list] = mapped_column(JSON, default=list)
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class ShortlistDecision(Base):
+    """One recruiter decision on one application. History is never edited; an undo is a new row."""
+
+    __tablename__ = "shortlist_decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
+    decision: Mapped[str] = mapped_column(String(20))  # shortlist | reject | undo
+    decided_by: Mapped[str] = mapped_column(String(200))
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ranking_snapshots.id"), nullable=True
+    )
+    suggested: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # was it suggested?
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 # ---------- Stages 5 and 6: scheduling and interview ----------
