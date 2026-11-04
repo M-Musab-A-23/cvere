@@ -13,7 +13,7 @@ from .config import settings
 from .db import engine
 from .handlers import build_runners, recover
 from .migrate import check_schema_current
-from .routers import applications, compare, jobs, public, ranking, rubrics
+from .routers import applications, auth, compare, jobs, public, ranking, rubrics
 from .routers import queue as queue_router
 
 
@@ -39,6 +39,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(auth.router)
 app.include_router(queue_router.router)  # before jobs: /api/jobs/queue is not a job id
 app.include_router(jobs.router)
 app.include_router(applications.router)

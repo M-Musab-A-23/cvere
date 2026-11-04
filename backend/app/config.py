@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     job_timeout_verify: float = 300
     job_timeout_rank: float = 120
 
+    # Logins. The session cookie is Secure unless the request is to localhost; set this to true or
+    # false to force it either way (the tests run over plain http on a made-up host name).
+    cookie_secure: bool | None = None
+    session_hours: float = 8
+    login_max_failures: int = 5
+    login_window_minutes: float = 15
+
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
 
