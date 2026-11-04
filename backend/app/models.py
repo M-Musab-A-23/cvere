@@ -317,7 +317,7 @@ class ShortlistDecision(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
-    decision: Mapped[str] = mapped_column(String(20))  # shortlist | reject | undo
+    decision: Mapped[str] = mapped_column(String(20))  # shortlist | reject | undo | undo_reject
     decided_by: Mapped[str] = mapped_column(String(200))
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     snapshot_id: Mapped[int | None] = mapped_column(

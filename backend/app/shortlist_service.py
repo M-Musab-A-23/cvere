@@ -1,10 +1,11 @@
 """Stage 4: recruiter decisions on ranked candidates.
 
-Stage moves: screened -> shortlisted | rejected, and shortlisted -> screened (undo). Anything
-else is refused. A decision that disagrees with the suggestion (shortlisting someone who was not
-suggested, or rejecting someone who was) needs a written reason of at least MIN_REASON characters.
-Every decision is stored with the snapshot the recruiter was looking at and written to the audit
-log.
+Stage moves: screened -> shortlisted | rejected, shortlisted -> screened (undo) and rejected ->
+screened (undo_reject). Anything else is refused. Undoing a rejection always needs a written
+reason, since it reopens a candidate the recruiter had closed. A decision that disagrees with
+the suggestion (shortlisting someone who was not suggested, or rejecting someone who was) needs a
+written reason of at least MIN_REASON characters. Every decision is stored with the snapshot the
+recruiter was looking at and written to the audit log.
 """
 
 from dataclasses import dataclass
@@ -17,13 +18,15 @@ from .models import Application, ApplicationStage, AuditLog, ShortlistDecision
 from .ranking_service import latest_snapshot
 
 MIN_REASON = 10
-DECISIONS = ("shortlist", "reject", "undo")
+DECISIONS = ("shortlist", "reject", "undo", "undo_reject")
+ALWAYS_NEEDS_REASON = ("undo_reject",)
 
 # decision -> (stage required, stage after, audit action)
 TRANSITIONS = {
     "shortlist": (ApplicationStage.screened, ApplicationStage.shortlisted, "candidate_shortlisted"),
     "reject": (ApplicationStage.screened, ApplicationStage.rejected, "candidate_rejected"),
     "undo": (ApplicationStage.shortlisted, ApplicationStage.screened, "shortlist_undone"),
+    "undo_reject": (ApplicationStage.rejected, ApplicationStage.screened, "rejection_undone"),
 }
 
 
@@ -48,12 +51,13 @@ def check_decision(
             f"Application {application.id} is '{application.stage.value}'; "
             f"it must be '{required.value}' to {decision}",
         )
-    if disagrees(decision, suggested) and len((reason or "").strip()) < MIN_REASON:
-        what = (
-            "shortlisting someone who was not suggested"
-            if decision == "shortlist"
-            else ("rejecting someone who was suggested")
-        )
+    needs_reason = decision in ALWAYS_NEEDS_REASON or disagrees(decision, suggested)
+    if needs_reason and len((reason or "").strip()) < MIN_REASON:
+        what = {
+            "shortlist": "shortlisting someone who was not suggested",
+            "reject": "rejecting someone who was suggested",
+            "undo_reject": "undoing a rejection",
+        }[decision]
         return Problem(
             422,
             f"A reason of at least {MIN_REASON} characters is required for {what} "

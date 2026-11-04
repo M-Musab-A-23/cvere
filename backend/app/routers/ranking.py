@@ -126,6 +126,12 @@ def undo_decision(application_id: int, body: DecisionBody, db: Session = Depends
     return _decide_one(application_id, "undo", body, db)
 
 
+@applications_router.post("/{application_id}/undo-reject", response_model=DecisionOut)
+def undo_rejection(application_id: int, body: DecisionBody, db: Session = Depends(get_db)):
+    """Reopen a rejected candidate: back to screened, shown to the candidate as under review."""
+    return _decide_one(application_id, "undo_reject", body, db)
+
+
 @router.post("/{job_id}/shortlist/bulk", response_model=BulkDecisionOut)
 def bulk_decision(job_id: int, body: BulkDecisionBody, db: Session = Depends(get_db)):
     """All or nothing: if any application cannot take the decision, none of them change."""
