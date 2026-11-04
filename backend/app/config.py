@@ -27,7 +27,8 @@ class Settings(BaseSettings):
     # How the section agents turn evidence into levels: "holistic", "checklist" or "hybrid".
     assessment_mode: Literal["holistic", "checklist", "hybrid"] = "hybrid"
     # Dimensions per model call in checklist and hybrid mode; 0 puts a whole section in one call.
-    # A 3B model answers two at a time reliably and falls into one repeated answer at eight.
+    # On the labelled set two per call ranked candidates better than a whole section per call
+    # (evaluation/README.md), at about twice the number of calls.
     checklist_batch_size: int = 2
 
     upload_dir: str = "data/uploads"
