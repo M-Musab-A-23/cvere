@@ -1,12 +1,13 @@
 """Stage 4: ranking and shortlisting. The system suggests; the recruiter decides."""
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import queue_service
 from ..db import get_db
-from ..models import Application, AuditLog, Job
-from ..ranking_service import latest_snapshot, reference, refresh_in_background
+from ..models import Application, AuditLog, Job, QueueKind
+from ..ranking_service import latest_snapshot, reference
 from ..schemas import (
     BulkDecisionBody,
     BulkDecisionOut,
@@ -15,6 +16,7 @@ from ..schemas import (
     RankingRefreshStarted,
 )
 from ..shortlist_service import decide_many
+from ..worker import wake_workers
 
 router = APIRouter(prefix="/api/jobs", tags=["ranking"])
 applications_router = APIRouter(prefix="/api/applications", tags=["ranking"])
@@ -76,11 +78,13 @@ def get_ranking(job_id: int, reveal: bool = False, db: Session = Depends(get_db)
 
 
 @router.post("/{job_id}/ranking/refresh", status_code=202, response_model=RankingRefreshStarted)
-def refresh_ranking_endpoint(
-    job_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
-):
+def refresh_ranking_endpoint(job_id: int, db: Session = Depends(get_db)):
     _get_job(db, job_id)
-    background_tasks.add_task(refresh_in_background, job_id, "on_demand", "recruiter")
+    queue_service.enqueue(
+        db, QueueKind.rank, job_id, {"trigger": "on_demand", "actor": "recruiter"}
+    )
+    db.commit()
+    wake_workers()
     return {"status": "started"}
 
 

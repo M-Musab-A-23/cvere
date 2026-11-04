@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # Refuse links whose host resolves to a private or local address.
     verification_resolve_hosts: bool = True
 
+    # Start the two background workers with the app. The tests turn this off and run the queue
+    # themselves.
+    job_workers: bool = True
+
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
 

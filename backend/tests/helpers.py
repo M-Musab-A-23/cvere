@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from agents.rubric.fallback import fallback_rubric
 from backend.app.db import SessionLocal
-from backend.app.models import Rubric, RubricSource, RubricStatus
+from backend.app.models import QueueJob, QueueKind, QueueStatus, Rubric, RubricSource, RubricStatus
 
 
 def open_job(client, job_id: int) -> None:
@@ -107,3 +107,32 @@ def seed_assessed(
             )
         db.commit()
         return application.id
+
+
+def interrupt_job(kind: str, target_id: int, attempts: int = 2) -> None:
+    """Make the queued job of this kind and target look like a server stop left it running."""
+    with SessionLocal() as db:
+        job = (
+            db.query(QueueJob)
+            .filter_by(kind=QueueKind(kind), target_id=target_id)
+            .order_by(QueueJob.id.desc())
+            .first()
+        )
+        assert job is not None, f"no {kind} job for {target_id}"
+        job.status = QueueStatus.running
+        job.attempts = attempts
+        db.commit()
+
+
+def run_queue(*jobs: tuple[str, int]) -> int:
+    """Add the given (kind, target) jobs and run the queue, follow-ups included, until it is
+    empty. Returns how many jobs ran."""
+    from backend.app import queue_service
+    from backend.app.handlers import HANDLERS
+    from backend.app.worker import JobRunner
+
+    with SessionLocal() as db:
+        for kind, target in jobs:
+            queue_service.enqueue(db, kind, target)
+        db.commit()
+    return JobRunner(tuple(QueueKind), HANDLERS, name="test").drain()

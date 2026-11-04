@@ -7,20 +7,20 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agents.assessment.claims import extract_claims
 from agents.parsing.extract import extract_text_and_links
-from agents.parsing.links import merge_links, normalise_url
+from agents.parsing.links import normalise_url
 from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
-from agents.parsing.structure import structure_profile_with_error
 
-from ..assessment_service import IN_PROGRESS, begin_assessment, run_assessment
+from .. import queue_service
+from ..assessment_service import IN_PROGRESS, begin_assessment
 from ..config import settings
-from ..db import SessionLocal, get_db
+from ..db import get_db
 from ..models import (
     Application,
     AuditLog,
@@ -29,7 +29,9 @@ from ..models import (
     EvidenceRecord,
     Job,
     Profile,
+    QueueKind,
 )
+from ..parse_service import PARSED_STATUSES, finish_parse
 from ..schemas import (
     ApplicationOut,
     ApplicationRow,
@@ -46,8 +48,8 @@ from ..verification_service import (
 from ..verification_service import (
     begin_verification,
     request_log,
-    run_verification,
 )
+from ..worker import wake_workers
 from .public import hash_token, is_accepting
 from .rubrics import current_rubric
 
@@ -57,7 +59,6 @@ applications_router = APIRouter(prefix="/api/applications", tags=["applications"
 
 MAX_CV_BYTES = 5 * 1024 * 1024
 CONSENT_VERSION = "v2"  # v2 adds the sentence about checking the links the candidate gives
-PARSED_STATUSES = ("parsed", "partial")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # form field -> link kind
 _FORM_LINK_KINDS = {
@@ -80,7 +81,22 @@ def _form_links(values: dict[str, str | None]) -> list[dict]:
     return links
 
 
-def _to_out(application: Application) -> dict:
+def _job_fields(job: dict | None) -> dict:
+    return {
+        "job_status": job["status"] if job else None,
+        "job_kind": job["kind"] if job else None,
+        "queue_position": job["queue_position"] if job else None,
+    }
+
+
+APPLICATION_JOBS = (QueueKind.parse, QueueKind.verify, QueueKind.assess)
+
+
+def _current_job(db: Session, application_id: int) -> dict | None:
+    return queue_service.current_jobs(db, APPLICATION_JOBS, [application_id]).get(application_id)
+
+
+def _to_out(application: Application, job: dict | None = None) -> dict:
     stored = dict(application.profile.data) if application.profile else {}
     stored.pop("raw_text", None)
     parse_status = stored.pop("parse_status", "failed")
@@ -95,109 +111,8 @@ def _to_out(application: Application) -> dict:
         "parse_status": parse_status,
         "parse_error": parse_error,
         "profile": None if parse_status == "pending" else stored,
+        **_job_fields(job),
     }
-
-
-def _finish_parse(
-    db: Session,
-    application_id: int,
-    profile: ProfileSchema,
-    raw_text: str,
-    status: str,
-    error: str | None,
-) -> None:
-    row = db.scalars(select(Profile).where(Profile.application_id == application_id)).one()
-    form_links = [Link(**link) for link in db.get(Application, application_id).form_links]
-    profile.links = merge_links(form_links, profile.links)
-    row.data = {
-        **profile.model_dump(),
-        "raw_text": raw_text,
-        "parse_status": status,
-        "parse_error": error,
-    }
-    row.links = [link.model_dump() for link in profile.links]
-    if status == "parsed":
-        db.add(
-            AuditLog(
-                actor="system",
-                action="cv_parsed",
-                entity_type="application",
-                entity_id=application_id,
-            )
-        )
-    else:
-        db.add(
-            AuditLog(
-                actor="system",
-                action="cv_parse_failed",
-                entity_type="application",
-                entity_id=application_id,
-                detail={"error": error, "parse_status": status},
-            )
-        )
-    db.commit()
-
-
-def assess_in_background(application_id: int) -> None:
-    """Background entry point for an assessment already marked pending."""
-    run_assessment(application_id)
-
-
-def auto_assess_in_background(application_id: int) -> None:
-    """After a parse: assess the application if its job has an approved rubric."""
-    with SessionLocal() as db:
-        application = db.get(Application, application_id)
-        rubric = current_rubric(db, application.job_id)
-        if rubric is None:
-            return
-        begin_assessment(db, application, rubric, "system")
-        db.commit()
-    assess_in_background(application_id)
-
-
-def verify_in_background(application_id: int) -> None:
-    """Verification, then assessment (which re-ranks the job). Neither raises.
-
-    Marks the verification pending first unless the caller already did (the re-verify endpoint)."""
-    with SessionLocal() as db:
-        application = db.get(Application, application_id)
-        if application is None:
-            return
-        if application.verification is None or (
-            application.verification.status not in VERIFICATION_IN_PROGRESS
-        ):
-            begin_verification(db, application, "system")
-            db.commit()
-    run_verification(application_id)
-    auto_assess_in_background(application_id)
-
-
-def parse_in_background(application_id: int, raw_text: str, uris: list[str]) -> None:
-    """Run the slow model step with its own session; never raises."""
-    with SessionLocal() as db:
-        try:
-            profile, model_error = structure_profile_with_error(raw_text, uris)
-            status, error = ("partial", model_error) if model_error else ("parsed", None)
-        except Exception as exc:
-            logger.exception("CV parsing failed")
-            profile, status, error = ProfileSchema(), "failed", f"{type(exc).__name__}: {exc}"
-        _finish_parse(db, application_id, profile, raw_text, status, error)
-    if status in PARSED_STATUSES:
-        verify_in_background(application_id)
-
-
-def reparse_in_background(application_id: int, cv_path: str) -> None:
-    """Re-run parsing from the stored file; never raises."""
-    try:
-        raw_text, uris = extract_text_and_links(cv_path)
-    except Exception as exc:
-        logger.exception("CV text extraction failed on reparse")
-        with SessionLocal() as db:
-            _finish_parse(
-                db, application_id, ProfileSchema(), "", "failed", f"{type(exc).__name__}: {exc}"
-            )
-        return
-    parse_in_background(application_id, raw_text, uris)
 
 
 @router.get("/{job_id}/applications", response_model=list[ApplicationRow])
@@ -209,6 +124,7 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
         .where(Application.job_id == job_id)
         .order_by(Application.created_at.desc(), Application.id.desc())
     ).all()
+    jobs = queue_service.current_jobs(db, APPLICATION_JOBS, [a.id for a in applications])
     rows = []
     for application in applications:
         out = _to_out(application)
@@ -233,6 +149,7 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
                 "externally_supported": (verification.counts or {}).get("externally_supported", 0)
                 if verification
                 else 0,
+                **_job_fields(jobs.get(application.id)),
             }
         )
     return rows
@@ -241,7 +158,6 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
 @router.post("/{job_id}/applications", status_code=202, response_model=SubmittedApplicationOut)
 def create_application(
     job_id: int,
-    background_tasks: BackgroundTasks,
     full_name: str = Form(...),
     email: str = Form(...),
     consent: bool = Form(...),
@@ -293,9 +209,9 @@ def create_application(
     cv_path.write_bytes(content)
 
     # Cheap check up front so a scanned PDF can be re-uploaded; the slow model step runs later.
-    raw_text, uris, extract_error = "", [], None
+    raw_text, extract_error = "", None
     try:
-        raw_text, uris = extract_text_and_links(str(cv_path))
+        raw_text, _ = extract_text_and_links(str(cv_path))
     except ValueError as exc:
         cv_path.unlink(missing_ok=True)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -343,14 +259,16 @@ def create_application(
     db.flush()
 
     if extract_error:
-        _finish_parse(db, application.id, ProfileSchema(), "", "failed", extract_error)
+        finish_parse(db, application.id, ProfileSchema(), "", "failed", extract_error)
     else:
+        queue_service.enqueue(db, QueueKind.parse, application.id)
         db.commit()
-        background_tasks.add_task(parse_in_background, application.id, raw_text, uris)
+        wake_workers()
 
     db.refresh(application)
+    job = queue_service.current_jobs(db, APPLICATION_JOBS, [application.id]).get(application.id)
     return {
-        **_to_out(application),
+        **_to_out(application, job),
         "reference": f"CV-{application.id:06d}",
         "status_token": token,
     }
@@ -359,9 +277,7 @@ def create_application(
 @applications_router.post(
     "/{application_id}/reparse", status_code=202, response_model=ApplicationOut
 )
-def reparse_application(
-    application_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
-):
+def reparse_application(application_id: int, db: Session = Depends(get_db)):
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -385,10 +301,11 @@ def reparse_application(
             detail={"previous_status": status},
         )
     )
+    queue_service.enqueue(db, QueueKind.parse, application_id)
     db.commit()
-    background_tasks.add_task(reparse_in_background, application_id, application.cv_path)
+    wake_workers()
     db.refresh(application)
-    return _to_out(application)
+    return _to_out(application, _current_job(db, application_id))
 
 
 @applications_router.get("/{application_id}", response_model=ApplicationOut)
@@ -396,7 +313,7 @@ def get_application(application_id: int, db: Session = Depends(get_db)):
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
-    return _to_out(application)
+    return _to_out(application, _current_job(db, application_id))
 
 
 # ---------- assessment ----------
@@ -477,9 +394,7 @@ def _assessment_out(application: Application, db: Session) -> dict:
 @applications_router.post(
     "/{application_id}/assess", status_code=202, response_model=AssessmentStarted
 )
-def assess_application(
-    application_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
-):
+def assess_application(application_id: int, db: Session = Depends(get_db)):
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -494,8 +409,9 @@ def assess_application(
     if application.assessment and application.assessment.status in IN_PROGRESS:
         raise HTTPException(status_code=409, detail="An assessment is already in progress")
     begin_assessment(db, application, rubric, "recruiter")
+    queue_service.enqueue(db, QueueKind.assess, application_id)
     db.commit()
-    background_tasks.add_task(assess_in_background, application_id)
+    wake_workers()
     db.refresh(application)
     return {"status": application.assessment.status.value, "rubric_version": rubric.version}
 
@@ -531,9 +447,7 @@ def reveal_identity(application_id: int, db: Session = Depends(get_db)):
 @applications_router.post(
     "/{application_id}/verify", status_code=202, response_model=VerificationStarted
 )
-def verify_application(
-    application_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
-):
+def verify_application(application_id: int, db: Session = Depends(get_db)):
     """Check the claims against public sources again, then re-assess (which re-ranks)."""
     application = db.get(Application, application_id)
     if application is None:
@@ -548,8 +462,9 @@ def verify_application(
     if application.assessment and application.assessment.status in IN_PROGRESS:
         raise HTTPException(status_code=409, detail="An assessment is in progress; try again soon")
     begin_verification(db, application, "recruiter")
+    queue_service.enqueue(db, QueueKind.verify, application_id)
     db.commit()
-    background_tasks.add_task(verify_in_background, application_id)
+    wake_workers()
     return {"status": application.verification.status.value, "mode": application.verification.mode}
 
 

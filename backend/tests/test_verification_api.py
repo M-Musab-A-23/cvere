@@ -11,11 +11,12 @@ from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
 from backend.app.config import settings
 from backend.app.db import SessionLocal
+from backend.app.handlers import recover
 from backend.app.main import app
 from backend.app.models import Application, AuditLog, Profile, Verification, VerificationStatus
-from backend.app.recovery import INTERRUPTED, recover_interrupted_jobs
+from backend.app.queue_service import INTERRUPTED
 
-from .helpers import new_open_job
+from .helpers import interrupt_job, new_open_job
 from .test_assessment_api import PARSED_PROFILE, fake_model
 from .test_parsing import apply, make_pdf
 
@@ -45,7 +46,7 @@ def live(client, monkeypatch, real_background_tasks, real_assessment):
     monkeypatch.setattr("backend.app.llm.generate_json", fake_model(profile=PROFILE))
     # The parser only keeps links found in the PDF, so hand it the parsed profile directly.
     monkeypatch.setattr(
-        "backend.app.routers.applications.structure_profile_with_error",
+        "backend.app.handlers.structure_profile_with_error",
         lambda text, uris: (
             ProfileSchema(
                 **PROFILE, links=[Link(url="https://github.com/jane/shop", kind="code_repository")]
@@ -353,10 +354,11 @@ def test_startup_recovery_fails_stale_verifications_once(client):
     with SessionLocal() as db:
         db.get(Application, app_id).verification.status = VerificationStatus.running
         db.commit()
-    recover_interrupted_jobs()
+    interrupt_job("verify", app_id)
+    recover()
     body = verification(client, app_id)
     assert body["status"] == "failed" and body["error"] == INTERRUPTED
-    recover_interrupted_jobs()
+    recover()
     assert actions(app_id).count("verification_failed") == 1
     assert client.post(f"/api/applications/{app_id}/verify").status_code == 202
 
@@ -366,7 +368,7 @@ def test_recovery_leaves_finished_verifications_alone(client):
     with SessionLocal() as db:
         db.add(Verification(application_id=app_id, status=VerificationStatus.done))
         db.commit()
-    recover_interrupted_jobs()
+    recover()
     assert verification(client, app_id)["status"] == "done"
 
 

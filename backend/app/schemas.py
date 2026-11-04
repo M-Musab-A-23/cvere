@@ -41,7 +41,16 @@ class JobOut(BaseModel):
         return DEFAULT_SHORTLIST_TARGET if value is None else value
 
 
-class ApplicationOut(BaseModel):
+class QueueFields(BaseModel):
+    """Where the application's or rubric's background work stands. `queue_position` is set only
+    while the job is waiting (1 is next)."""
+
+    job_status: str | None = None  # queued | running; null when nothing is waiting or running
+    job_kind: str | None = None  # parse | verify | assess
+    queue_position: int | None = None
+
+
+class ApplicationOut(QueueFields):
     id: int
     job_id: int
     candidate_id: int
@@ -53,7 +62,7 @@ class ApplicationOut(BaseModel):
     profile: dict | None = None  # parsed profile, without the raw CV text
 
 
-class ApplicationRow(BaseModel):
+class ApplicationRow(QueueFields):
     """One line of a job's application list for recruiters."""
 
     id: int
@@ -100,6 +109,8 @@ class RubricStarted(BaseModel):
     job_id: int
     version: int
     status: RubricStatus
+    job_status: str | None = None
+    queue_position: int | None = None
 
 
 class RubricSummary(BaseModel):
@@ -109,6 +120,8 @@ class RubricSummary(BaseModel):
     status: RubricStatus
     source: RubricSource | None
     created_at: datetime
+    job_status: str | None = None  # queued | running while the draft is being generated
+    queue_position: int | None = None
 
 
 class RubricOut(RubricSummary):

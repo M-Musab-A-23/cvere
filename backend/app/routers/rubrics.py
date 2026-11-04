@@ -3,16 +3,17 @@
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agents.rubric.generate import apply_lint, generate_rubric
+from agents.rubric.generate import apply_lint
 from agents.rubric.schema import RubricDraft
 
-from ..db import SessionLocal, get_db
-from ..models import AuditLog, Job, Rubric, RubricSource, RubricStatus
+from .. import queue_service
+from ..db import get_db
+from ..models import AuditLog, Job, QueueKind, Rubric, RubricSource, RubricStatus
 from ..schemas import (
     RubricActor,
     RubricApprove,
@@ -21,10 +22,27 @@ from ..schemas import (
     RubricStarted,
     RubricSummary,
 )
+from ..worker import wake_workers
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/jobs", tags=["rubrics"])
 rubrics_router = APIRouter(prefix="/api/rubrics", tags=["rubrics"])
+
+# Columns of RubricOut that are read straight from the table row.
+RUBRIC_COLUMNS = (
+    "id",
+    "version",
+    "status",
+    "source",
+    "created_at",
+    "job_id",
+    "dimensions",
+    "notes",
+    "warnings",
+    "error",
+    "approved_at",
+    "approved_by",
+)
 
 
 def current_rubric(db: Session, job_id: int) -> Rubric | None:
@@ -36,11 +54,25 @@ def current_rubric(db: Session, job_id: int) -> Rubric | None:
     ).first()
 
 
+def _job_fields(db: Session, rubric_ids: list[int]) -> dict[int, dict]:
+    """For each rubric whose generation is queued or running: job_status and queue_position."""
+    found = queue_service.current_jobs(db, (QueueKind.rubric,), rubric_ids)
+    return {
+        rubric_id: {"job_status": job["status"], "queue_position": job["queue_position"]}
+        for rubric_id, job in found.items()
+    }
+
+
+NO_JOB = {"job_status": None, "queue_position": None}
+
+
 def _to_out(db: Session, rubric: Rubric) -> dict:
     current = current_rubric(db, rubric.job_id)
+    summary = {c: getattr(rubric, c) for c in RubricOut.model_fields if c in RUBRIC_COLUMNS}
     return {
-        **{c: getattr(rubric, c) for c in RubricOut.model_fields if c != "is_current"},
+        **summary,
         "is_current": current is not None and current.id == rubric.id,
+        **_job_fields(db, [rubric.id]).get(rubric.id, NO_JOB),
     }
 
 
@@ -81,32 +113,9 @@ def _require_draft(rubric: Rubric, action: str) -> None:
         )
 
 
-def generate_in_background(rubric_id: int, title: str, description: str) -> None:
-    """Run the slow model step with its own session; never raises."""
-    with SessionLocal() as db:
-        rubric = db.get(Rubric, rubric_id)
-        try:
-            draft = generate_rubric(title, description)
-            rubric.dimensions = [d.model_dump() for d in draft.dimensions]
-            rubric.notes = draft.notes
-            rubric.warnings = draft.warnings
-            rubric.source = RubricSource(draft.source)
-            rubric.status = RubricStatus.draft
-            _audit(db, "rubric_generated", rubric, "system", source=draft.source)
-        except Exception as exc:
-            logger.exception("Rubric generation failed")
-            db.rollback()
-            rubric = db.get(Rubric, rubric_id)
-            rubric.status = RubricStatus.failed
-            rubric.error = f"{type(exc).__name__}: {exc}"
-            _audit(db, "rubric_generation_failed", rubric, "system", error=rubric.error)
-        db.commit()
-
-
 @router.post("/{job_id}/rubric/generate", status_code=202, response_model=RubricStarted)
 def start_generation(
     job_id: int,
-    background_tasks: BackgroundTasks,
     body: RubricActor = Body(default_factory=RubricActor),
     db: Session = Depends(get_db),
 ):
@@ -119,9 +128,16 @@ def start_generation(
     db.add(rubric)
     db.flush()
     _audit(db, "rubric_generation_started", rubric, body.actor)
+    queue_service.enqueue(db, QueueKind.rubric, rubric.id)
     db.commit()
-    background_tasks.add_task(generate_in_background, rubric.id, job.title, job.description)
-    return rubric
+    wake_workers()
+    return {
+        "id": rubric.id,
+        "job_id": rubric.job_id,
+        "version": rubric.version,
+        "status": rubric.status,
+        **_job_fields(db, [rubric.id]).get(rubric.id, NO_JOB),
+    }
 
 
 @router.get("/{job_id}/rubric", response_model=RubricOut)
@@ -136,9 +152,21 @@ def get_rubric(job_id: int, version: int | None = None, db: Session = Depends(ge
 
 @router.get("/{job_id}/rubrics", response_model=list[RubricSummary])
 def list_rubrics(job_id: int, db: Session = Depends(get_db)):
-    return db.scalars(
+    rubrics = db.scalars(
         select(Rubric).where(Rubric.job_id == job_id).order_by(Rubric.version.desc())
     ).all()
+    jobs = _job_fields(db, [r.id for r in rubrics])
+    return [
+        {
+            "id": r.id,
+            "version": r.version,
+            "status": r.status,
+            "source": r.source,
+            "created_at": r.created_at,
+            **jobs.get(r.id, NO_JOB),
+        }
+        for r in rubrics
+    ]
 
 
 @rubrics_router.put("/{rubric_id}", response_model=RubricOut)

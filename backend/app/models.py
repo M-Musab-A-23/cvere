@@ -22,6 +22,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -444,3 +445,44 @@ class AuditLog(Base):
     entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+# ---------- background work ----------
+class QueueKind(str, enum.Enum):
+    parse = "parse"  # target: application id
+    rubric = "rubric"  # target: rubric id
+    verify = "verify"  # target: application id
+    assess = "assess"  # target: application id
+    rank = "rank"  # target: job id
+
+
+class QueueStatus(str, enum.Enum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+    cancelled = "cancelled"
+
+
+class QueueJob(Base):
+    """One unit of background work. The table is the whole queue: workers take the queued row with
+    the highest priority (oldest first), and a restart loses nothing."""
+
+    __tablename__ = "queue_jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[QueueKind] = mapped_column(enum_column(QueueKind))
+    target_id: Mapped[int] = mapped_column(Integer)
+    status: Mapped[QueueStatus] = mapped_column(
+        enum_column(QueueStatus), default=QueueStatus.queued
+    )
+    priority: Mapped[int] = mapped_column(Integer, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=2)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Small extras a job needs, for instance why a ranking was requested.
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (Index("ix_queue_jobs_status_priority", "status", "priority", "id"),)

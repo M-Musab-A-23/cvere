@@ -11,7 +11,7 @@ from agents.parsing.parse import parse_cv
 from agents.parsing.schema import Profile
 from backend.app.main import app
 
-from .helpers import new_open_job
+from .helpers import interrupt_job, new_open_job
 
 CV_LINES = [
     "Jane Doe",
@@ -255,7 +255,7 @@ def test_unexpected_parser_error_keeps_application_as_failed(job_client, monkeyp
     def boom(*args):
         raise RuntimeError("parser exploded")
 
-    monkeypatch.setattr("backend.app.routers.applications.structure_profile_with_error", boom)
+    monkeypatch.setattr("backend.app.handlers.structure_profile_with_error", boom)
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
     response = apply(client, job_id, pdf)
     assert response.status_code == 202
@@ -387,9 +387,11 @@ def _stale_application(client, job_id, tmp_path):
 
 @pytest.mark.usefixtures("real_background_tasks")
 def test_startup_recovery_fails_stale_parses_and_rubrics(job_client):
+    from backend.app import queue_service
     from backend.app.db import SessionLocal
+    from backend.app.handlers import recover
     from backend.app.models import AuditLog, Rubric, RubricStatus
-    from backend.app.recovery import INTERRUPTED, recover_interrupted_jobs
+    from backend.app.queue_service import INTERRUPTED
 
     client, job_id, tmp_path = job_client
     app_id = _stale_application(client, job_id, tmp_path)
@@ -398,8 +400,13 @@ def test_startup_recovery_fails_stale_parses_and_rubrics(job_client):
         db.add(rubric)
         db.commit()
         rubric_id = rubric.id
+    interrupt_job("parse", app_id)
+    with SessionLocal() as db:
+        queue_service.enqueue(db, "rubric", rubric_id)
+        db.commit()
+    interrupt_job("rubric", rubric_id)
 
-    recover_interrupted_jobs()
+    recover()
 
     body = client.get(f"/api/applications/{app_id}").json()
     assert body["parse_status"] == "failed" and body["parse_error"] == INTERRUPTED
@@ -417,7 +424,7 @@ def test_startup_recovery_fails_stale_parses_and_rubrics(job_client):
         )
         assert entry.actor == "system"
 
-    recover_interrupted_jobs()  # nothing left to recover: no duplicate audit entries
+    recover()  # nothing left to recover: no duplicate audit entries
     assert [a for a, _ in audit_actions(app_id)].count("cv_parse_failed") == 2
 
 
@@ -447,6 +454,7 @@ def test_reparse_reruns_failed_and_partial_but_not_parsed(job_client, monkeypatc
     assert client.post("/api/applications/99999/reparse").status_code == 404
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_reparse_failed_application_with_unreadable_pdf(job_client):
     client, job_id, _ = job_client
     app_id = apply(client, job_id, b"%PDF-1.4 this is not really a pdf").json()["id"]

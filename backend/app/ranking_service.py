@@ -1,13 +1,10 @@
 """Stage 4: turn a job's finished assessments into a stored, explained ranking."""
 
-import logging
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agents.ranking.rank import CONFIG, CandidateInput, DimInput, rank_candidates, summarise
 
-from .db import SessionLocal
 from .models import (
     Application,
     Assessment,
@@ -17,8 +14,6 @@ from .models import (
     Job,
     RankingSnapshot,
 )
-
-logger = logging.getLogger(__name__)
 
 
 def reference(application_id: int) -> str:
@@ -112,15 +107,3 @@ def refresh_ranking(
         )
     )
     return snapshot
-
-
-def refresh_in_background(
-    job_id: int, trigger: str = "on_demand", actor: str = "recruiter"
-) -> None:
-    """Own session; never raises, so a ranking problem cannot fail an assessment."""
-    try:
-        with SessionLocal() as db:
-            refresh_ranking(db, job_id, trigger, actor)
-            db.commit()
-    except Exception:
-        logger.exception("Ranking refresh failed for job %s", job_id)

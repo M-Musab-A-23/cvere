@@ -23,7 +23,6 @@ from .models import (
     SourceType,
     Verdict,
 )
-from .ranking_service import refresh_in_background
 
 logger = logging.getLogger(__name__)
 
@@ -151,14 +150,15 @@ def stored_verifications(application: Application) -> dict[str, list[Verificatio
     }
 
 
-def run_assessment(application_id: int) -> None:
-    """Run the assessment with its own session; never raises."""
+def run_assessment(application_id: int) -> bool:
+    """Run the assessment with its own session. Returns False if there is nothing to run; raises if
+    the run fails (the queue tries again, and calls `fail_assessment` when it gives up)."""
     with SessionLocal() as db:
         application = db.get(Application, application_id)
         assessment = application.assessment if application else None
         if assessment is None:
             logger.error("Assessment requested for application %s without a row", application_id)
-            return
+            return False
         assessment.status = AssessmentStatus.running
         assessment.started_at = _now()
         db.commit()
@@ -192,20 +192,34 @@ def run_assessment(application_id: int) -> None:
                 mode=assessment.mode,
                 flags=len(assessment.flags),
             )
-        except Exception as exc:
-            logger.exception("Assessment failed")
+        except BaseException:
             db.rollback()
-            assessment = db.scalars(
-                select(Assessment).where(Assessment.application_id == application_id)
-            ).one()
-            assessment.status = AssessmentStatus.failed
-            assessment.finished_at = _now()
-            assessment.error = f"{type(exc).__name__}: {exc}"
-            _audit(db, "assessment_failed", application_id, "system", error=assessment.error)
+            raise
         db.commit()
-        finished = assessment.status == AssessmentStatus.done
-        job_id = application.job_id
-    # A finished assessment changes the job's ranking. It uses its own session and only logs a
-    # failure, so ranking can never fail an assessment.
-    if finished:
-        refresh_in_background(job_id, "assessment_completed", "system")
+        return True
+
+
+def fail_assessment(application_id: int, error: str) -> None:
+    """Record that the assessment failed for good."""
+    with SessionLocal() as db:
+        assessment = db.scalars(
+            select(Assessment).where(Assessment.application_id == application_id)
+        ).first()
+        if assessment is None:
+            return
+        assessment.status = AssessmentStatus.failed
+        assessment.finished_at = _now()
+        assessment.error = error
+        _audit(db, "assessment_failed", application_id, "system", error=error)
+        db.commit()
+
+
+def reset_assessment(application_id: int) -> None:
+    """A failed attempt is queued again: show the assessment as waiting."""
+    with SessionLocal() as db:
+        assessment = db.scalars(
+            select(Assessment).where(Assessment.application_id == application_id)
+        ).first()
+        if assessment is not None and assessment.status in IN_PROGRESS:
+            assessment.status = AssessmentStatus.pending
+            db.commit()

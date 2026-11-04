@@ -10,9 +10,10 @@ from pathlib import Path
 import httpx
 
 from .config import settings
+from .worker import check_deadline
 
-# One model call at a time: several background tasks must never hit Ollama together.
-LLM_LOCK = threading.Lock()
+# Model calls happen one at a time because every job that makes one runs on the single model
+# worker (backend/app/worker.py, backend/app/queue_service.py); there is no lock here.
 
 
 @dataclass
@@ -89,10 +90,10 @@ def _post_with_retry(payload: dict, timeout: float) -> str:
     for instance when memory is short) is tried again a few times; anything else is raised."""
     attempts = 1 + max(0, settings.llm_server_retries)
     for attempt in range(1, attempts + 1):
-        with LLM_LOCK:
-            response = httpx.post(
-                f"{settings.llm_base_url}/api/generate", json=payload, timeout=timeout
-            )
+        check_deadline()  # stop a job that has used up its running time before it asks again
+        response = httpx.post(
+            f"{settings.llm_base_url}/api/generate", json=payload, timeout=timeout
+        )
         if response.status_code < 500 or attempt == attempts:
             response.raise_for_status()
             return response.json()["response"]
