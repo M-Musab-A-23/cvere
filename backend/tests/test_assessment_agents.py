@@ -1,6 +1,4 @@
 import json
-import threading
-import time
 
 import httpx
 
@@ -10,7 +8,6 @@ from agents.assessment.aggregate import Evidence, aggregate
 from agents.assessment.assess import assess_profile
 from agents.assessment.claims import Claim
 from agents.assessment.fallback import fallback_dimension, key_terms
-from backend.app import llm
 
 
 def dim(key, name=None, weight=0.25, must_have=False, sources=("cv",)):
@@ -188,38 +185,6 @@ def test_timeout_falls_back_without_retry_or_marking_server_down(monkeypatch):
     patch_model(monkeypatch, slow)
     result = run_section("experience", CLAIMS, VERDICTS, DIMS)
     assert result.source == "fallback" and not result.model_down
-
-
-# ---------- the model lock ----------
-def test_model_calls_are_serialised_by_a_global_lock(monkeypatch):
-    active, peak = [0], [0]
-    guard = threading.Lock()
-
-    class Response:
-        status_code = 200
-
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return {"response": "{}"}
-
-    def post(*a, **k):
-        with guard:
-            active[0] += 1
-            peak[0] = max(peak[0], active[0])
-        time.sleep(0.05)
-        with guard:
-            active[0] -= 1
-        return Response()
-
-    monkeypatch.setattr(llm.httpx, "post", post)
-    threads = [threading.Thread(target=llm.generate_json, args=("p",)) for _ in range(4)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert peak[0] == 1
 
 
 # ---------- aggregation ----------

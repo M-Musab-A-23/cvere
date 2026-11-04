@@ -3,12 +3,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.assessment_service import run_assessment
 from backend.app.db import SessionLocal
 from backend.app.main import app
 from backend.app.models import Assessment, AssessmentStatus, AuditLog, Profile, RankingSnapshot
 
-from .helpers import new_open_job, seed_assessed
+from .helpers import new_open_job, run_queue, seed_assessed
 
 
 @pytest.fixture
@@ -132,7 +131,7 @@ def test_ranking_is_refreshed_when_an_assessment_completes(client, monkeypatch):
         db.add(Profile(application_id=app_id, data={}, links=[]))
         db.commit()
     monkeypatch.setattr("backend.app.assessment_service.assess_profile", lambda *a, **k: Result)
-    run_assessment(app_id)
+    assert run_queue(("assess", app_id)) == 2  # the assessment, then the ranking it leads to
 
     body = client.get(f"/api/jobs/{job_id}/ranking").json()
     assert [c["application_id"] for c in body["candidates"]] == [app_id]
@@ -156,8 +155,9 @@ def test_a_failed_assessment_does_not_refresh_the_ranking(client, monkeypatch):
         raise RuntimeError("model fell over")
 
     monkeypatch.setattr("backend.app.assessment_service.assess_profile", boom)
-    run_assessment(app_id)
+    assert run_queue(("assess", app_id)) == 2  # tried twice, then failed for good
     assert client.get(f"/api/jobs/{job_id}/ranking").status_code == 404
+    assert client.get(f"/api/applications/{app_id}/assessment").json()["status"] == "failed"
 
 
 def test_assessments_without_a_stored_fit_are_ranked_from_their_levels(client):

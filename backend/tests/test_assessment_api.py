@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from backend.app import assessment_service
 from backend.app.db import SessionLocal
+from backend.app.handlers import recover
 from backend.app.main import app
 from backend.app.models import (
     Application,
@@ -19,9 +20,8 @@ from backend.app.models import (
     Rubric,
     RubricStatus,
 )
-from backend.app.recovery import recover_interrupted_jobs
 
-from .helpers import new_open_job
+from .helpers import interrupt_job, new_open_job
 from .test_parsing import apply, make_pdf
 
 PARSED_PROFILE = {
@@ -260,16 +260,17 @@ def test_get_assessment_before_one_exists(client):
 def test_startup_recovery_fails_stale_assessments(client):
     _, app_id = apply_new(client)
     mark_parsed(app_id)
-    client.post(f"/api/applications/{app_id}/assess")  # stays pending: the task is stubbed
+    client.post(f"/api/applications/{app_id}/assess")  # stays queued: the worker is not running
     with SessionLocal() as db:
         db.get(Application, app_id).assessment.status = AssessmentStatus.running
         db.commit()
+    interrupt_job("assess", app_id)  # a server stop while it ran, on its last attempt
 
-    recover_interrupted_jobs()
+    recover()
     body = client.get(f"/api/applications/{app_id}/assessment").json()
     assert body["status"] == "failed" and body["error"] == "Interrupted by server restart"
     assert "assessment_failed" in actions(app_id)
-    recover_interrupted_jobs()
+    recover()
     assert actions(app_id).count("assessment_failed") == 1
 
 

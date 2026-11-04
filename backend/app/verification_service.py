@@ -23,6 +23,7 @@ from agents.verification.runner import count_results, make_context, run_verifier
 from .config import settings
 from .db import SessionLocal
 from .models import Application, AuditLog, Verification, VerificationStatus
+from .worker import check_deadline
 
 logger = logging.getLogger(__name__)
 
@@ -73,14 +74,15 @@ def _http_client() -> HttpClient:
     )
 
 
-def run_verification(application_id: int) -> None:
-    """Run the verification with its own session; never raises."""
+def run_verification(application_id: int) -> bool:
+    """Run the verification with its own session. Returns False if there is nothing to run; raises
+    if the run fails (the queue tries again, and calls `fail_verification` when it gives up)."""
     with SessionLocal() as db:
         application = db.get(Application, application_id)
         verification = application.verification if application else None
         if verification is None:
             logger.error("Verification requested for application %s without a row", application_id)
-            return
+            return False
         verification.status = VerificationStatus.running
         verification.started_at = _now()
         db.commit()
@@ -94,17 +96,37 @@ def run_verification(application_id: int) -> None:
             else:
                 _verify(db, application, verification, mode)
             verification.finished_at = _now()
-        except Exception as exc:
-            logger.exception("Verification failed")
+        except BaseException:
             db.rollback()
-            verification = db.scalars(
-                select(Verification).where(Verification.application_id == application_id)
-            ).one()
-            verification.status = VerificationStatus.failed
-            verification.finished_at = _now()
-            verification.error = f"{type(exc).__name__}: {exc}"
-            _audit(db, "verification_failed", application_id, "system", error=verification.error)
+            raise
         db.commit()
+        return True
+
+
+def fail_verification(application_id: int, error: str) -> None:
+    """Record that the verification failed for good."""
+    with SessionLocal() as db:
+        verification = db.scalars(
+            select(Verification).where(Verification.application_id == application_id)
+        ).first()
+        if verification is None:
+            return
+        verification.status = VerificationStatus.failed
+        verification.finished_at = _now()
+        verification.error = error
+        _audit(db, "verification_failed", application_id, "system", error=error)
+        db.commit()
+
+
+def reset_verification(application_id: int) -> None:
+    """A failed attempt is queued again: show the verification as waiting."""
+    with SessionLocal() as db:
+        verification = db.scalars(
+            select(Verification).where(Verification.application_id == application_id)
+        ).first()
+        if verification is not None and verification.status in IN_PROGRESS:
+            verification.status = VerificationStatus.pending
+            db.commit()
 
 
 def _verify(db: Session, application: Application, verification: Verification, mode: str) -> None:
@@ -139,7 +161,12 @@ def _verify(db: Session, application: Application, verification: Verification, m
         fetch=fetch,
         github_token=settings.github_token,
     )
-    results = run_verifiers(claims, context, mode, on_progress=lambda *_: db.commit())
+
+    def progress(*_) -> None:
+        db.commit()
+        check_deadline()
+
+    results = run_verifiers(claims, context, mode, on_progress=progress)
     verification.results = {
         claim_id: [item.to_dict() for item in items] for claim_id, items in results.items()
     }

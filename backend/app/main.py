@@ -11,17 +11,25 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import engine
+from .handlers import build_runners, recover
 from .migrate import check_schema_current
-from .recovery import recover_interrupted_jobs
 from .routers import applications, compare, jobs, public, ranking, rubrics
+from .routers import queue as queue_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # The schema is made by `alembic upgrade head`, never here.
     check_schema_current(engine)
-    recover_interrupted_jobs()
-    yield
+    recover()
+    runners = build_runners() if settings.job_workers else []
+    for runner in runners:
+        runner.start()
+    try:
+        yield
+    finally:
+        for runner in runners:
+            runner.stop()
 
 
 app = FastAPI(title="CVere API", version="0.1.0", lifespan=lifespan)
@@ -31,6 +39,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(queue_router.router)  # before jobs: /api/jobs/queue is not a job id
 app.include_router(jobs.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)

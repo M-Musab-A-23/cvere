@@ -1,0 +1,237 @@
+"""What the workers do for each kind of job, and how the workers are set up.
+
+The pipeline is a chain of jobs: parse -> verify -> assess -> rank. Each handler returns the job
+that follows it; the worker adds it when it marks the job done (see `worker.py`).
+
+* parse   target: application id. Extracts the text again from the stored file, asks the model for
+          the structured profile. Follows with verify when the CV was parsed (fully or partly).
+* verify  target: application id. Checks the claims against public sources (no model call).
+          Follows with assess when the job has an approved rubric; a verification that failed for
+          good still follows, because it must not stop the assessment.
+* assess  target: application id. Runs the section agents. Follows with rank.
+* rank    target: job id. Stores a new ranking snapshot (no model call).
+* rubric  target: rubric id. Generates the draft rubric.
+"""
+
+from agents.parsing.extract import extract_text_and_links
+from agents.parsing.schema import Profile as ProfileSchema
+from agents.parsing.structure import structure_profile_with_error
+from agents.rubric.generate import generate_rubric
+
+from . import assessment_service, parse_service, queue_service, verification_service
+from .db import SessionLocal
+from .models import (
+    Application,
+    Assessment,
+    AssessmentStatus,
+    AuditLog,
+    Job,
+    QueueKind,
+    Rubric,
+    RubricSource,
+    RubricStatus,
+)
+from .ranking_service import refresh_ranking
+from .routers.rubrics import current_rubric
+from .worker import (
+    Followup,
+    Handler,
+    JobCancelled,
+    JobContext,
+    JobRunner,
+    check_deadline,
+    recover_jobs,
+)
+
+RANK_ON_ASSESSMENT = {"trigger": "assessment_completed", "actor": "system"}
+
+
+# ---------- parse ----------
+def _parse(ctx: JobContext):
+    with SessionLocal() as db:
+        application = db.get(Application, ctx.target_id)
+        if application is None:
+            raise JobCancelled("The application no longer exists")
+        cv_path = application.cv_path
+    try:
+        raw_text, uris = extract_text_and_links(cv_path)
+    except Exception as exc:
+        # A file that cannot be read will not be readable on a second try: fail at once.
+        with SessionLocal() as db:
+            parse_service.finish_parse(
+                db, ctx.target_id, ProfileSchema(), "", "failed", f"{type(exc).__name__}: {exc}"
+            )
+        return None
+    check_deadline()
+    profile, model_error = structure_profile_with_error(raw_text, uris)
+    status, error = ("partial", model_error) if model_error else ("parsed", None)
+    with SessionLocal() as db:
+        parse_service.finish_parse(db, ctx.target_id, profile, raw_text, status, error)
+    return Followup(QueueKind.verify, ctx.target_id)
+
+
+def _parse_failed(ctx: JobContext, error: str):
+    with SessionLocal() as db:
+        parse_service.fail_parse(db, ctx.target_id, error)
+
+
+# ---------- rubric ----------
+def _rubric(ctx: JobContext):
+    with SessionLocal() as db:
+        rubric = db.get(Rubric, ctx.target_id)
+        job = db.get(Job, rubric.job_id) if rubric else None
+        if rubric is None or job is None:
+            raise JobCancelled("The rubric no longer exists")
+        title, description = job.title, job.description
+    draft = generate_rubric(title, description)
+    with SessionLocal() as db:
+        rubric = db.get(Rubric, ctx.target_id)
+        rubric.dimensions = [d.model_dump() for d in draft.dimensions]
+        rubric.notes = draft.notes
+        rubric.warnings = draft.warnings
+        rubric.source = RubricSource(draft.source)
+        rubric.status = RubricStatus.draft
+        db.add(
+            AuditLog(
+                actor="system",
+                action="rubric_generated",
+                entity_type="rubric",
+                entity_id=rubric.id,
+                detail={"rubric_id": rubric.id, "version": rubric.version, "source": draft.source},
+            )
+        )
+        db.commit()
+
+
+def _rubric_failed(ctx: JobContext, error: str):
+    with SessionLocal() as db:
+        rubric = db.get(Rubric, ctx.target_id)
+        if rubric is None:
+            return
+        rubric.status = RubricStatus.failed
+        rubric.error = error
+        db.add(
+            AuditLog(
+                actor="system",
+                action="rubric_generation_failed",
+                entity_type="rubric",
+                entity_id=rubric.id,
+                detail={"rubric_id": rubric.id, "version": rubric.version, "error": error},
+            )
+        )
+        db.commit()
+
+
+# ---------- verify ----------
+def _verify(ctx: JobContext):
+    with SessionLocal() as db:
+        application = db.get(Application, ctx.target_id)
+        if application is None:
+            raise JobCancelled("The application no longer exists")
+        verification = application.verification
+        if verification is None or verification.status not in verification_service.IN_PROGRESS:
+            verification_service.begin_verification(db, application, "system")
+            db.commit()
+    verification_service.run_verification(ctx.target_id)
+    return _assess_followup(ctx.target_id)
+
+
+def _verify_failed(ctx: JobContext, error: str):
+    verification_service.fail_verification(ctx.target_id, error)
+    return _assess_followup(ctx.target_id)
+
+
+def _assess_followup(application_id: int):
+    """Assess after verifying, if the job has an approved rubric."""
+    with SessionLocal() as db:
+        application = db.get(Application, application_id)
+        if application is None or current_rubric(db, application.job_id) is None:
+            return None
+    return Followup(QueueKind.assess, application_id)
+
+
+# ---------- assess ----------
+def _assess(ctx: JobContext):
+    with SessionLocal() as db:
+        application = db.get(Application, ctx.target_id)
+        if application is None:
+            raise JobCancelled("The application no longer exists")
+        assessment = application.assessment
+        if assessment is None or assessment.status not in assessment_service.IN_PROGRESS:
+            rubric = current_rubric(db, application.job_id)
+            if rubric is None:
+                raise JobCancelled("The job has no approved rubric")
+            assessment_service.begin_assessment(db, application, rubric, "system")
+            db.commit()
+        job_id = application.job_id
+    if not assessment_service.run_assessment(ctx.target_id):
+        raise JobCancelled("The assessment has no row to run")
+    return Followup(QueueKind.rank, job_id, dict(RANK_ON_ASSESSMENT))
+
+
+def _assess_failed(ctx: JobContext, error: str):
+    assessment_service.fail_assessment(ctx.target_id, error)
+
+
+# ---------- rank ----------
+def _rank(ctx: JobContext):
+    started = queue_service.utcnow()
+    with SessionLocal() as db:
+        refresh_ranking(
+            db,
+            ctx.target_id,
+            ctx.payload.get("trigger", "on_demand"),
+            ctx.payload.get("actor", "system"),
+        )
+        db.commit()
+    # Because a job that is running blocks a new one for the same job, an assessment that finished
+    # while this ranking was being made would otherwise be missing from every ranking.
+    with SessionLocal() as db:
+        newer = (
+            db.query(Assessment.id)
+            .join(Application, Application.id == Assessment.application_id)
+            .filter(
+                Application.job_id == ctx.target_id,
+                Assessment.status == AssessmentStatus.done,
+                Assessment.finished_at >= started,
+            )
+            .first()
+        )
+    if newer is not None:
+        return Followup(QueueKind.rank, ctx.target_id, dict(RANK_ON_ASSESSMENT))
+    return None
+
+
+def _rank_failed(ctx: JobContext, error: str):
+    return None  # a ranking problem is logged by the worker and never fails an assessment
+
+
+HANDLERS = {
+    QueueKind.parse: Handler(run=_parse, fail=_parse_failed),
+    QueueKind.rubric: Handler(run=_rubric, fail=_rubric_failed),
+    QueueKind.verify: Handler(
+        run=_verify,
+        fail=_verify_failed,
+        reset=lambda ctx: verification_service.reset_verification(ctx.target_id),
+    ),
+    QueueKind.assess: Handler(
+        run=_assess,
+        fail=_assess_failed,
+        reset=lambda ctx: assessment_service.reset_assessment(ctx.target_id),
+    ),
+    QueueKind.rank: Handler(run=_rank, fail=_rank_failed),
+}
+
+
+def build_runners() -> list[JobRunner]:
+    """The two workers. Only the model lane makes model calls and it is a single worker, so they
+    never overlap; verification and ranking never call the model and run beside it."""
+    return [
+        JobRunner(queue_service.MODEL_LANE, HANDLERS, name="model"),
+        JobRunner(queue_service.OTHER_LANE, HANDLERS, name="other"),
+    ]
+
+
+def recover() -> dict[str, int]:
+    """Start-up recovery: see `worker.recover_jobs`."""
+    return recover_jobs(HANDLERS)

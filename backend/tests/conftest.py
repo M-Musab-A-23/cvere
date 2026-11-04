@@ -3,6 +3,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 # The tests run on a throwaway database that is built by the Alembic migrations, the same way a
 # real database is, so every run checks that the migrations produce the schema the models need
@@ -24,6 +25,8 @@ os.environ["GITHUB_TOKEN"] = ""
 os.environ["HTTP_CACHE_DIR"] = "data/cache/test_http"
 os.environ["HTTP_RATE_INTERVAL"] = "0"
 os.environ["VERIFICATION_RESOLVE_HOSTS"] = "false"
+# The two background workers do not run in tests (see _run_queue_inline).
+os.environ["JOB_WORKERS"] = "false"
 
 from sqlalchemy import text  # noqa: E402
 
@@ -36,32 +39,72 @@ if engine.dialect.name != "sqlite":
         connection.execute(text("CREATE SCHEMA public"))
 upgrade_to_head(engine)
 
-# Background tasks that call the model are stubbed by default so a request never waits on the
-# model server. Request `real_background_tasks` for the real parse, `real_assessment` for the real
-# assessment (and its automatic start after a parse).
-PARSE_TASKS = ("parse_in_background",)
-ASSESSMENT_TASKS = ("verify_in_background", "auto_assess_in_background", "assess_in_background")
+# The two background workers do not run in tests. Jobs are added to the real queue, and by default
+# only the jobs that finish at once and never wait on the model are run on the spot: rubric
+# generation and ranking. Request `real_background_tasks` to run parse jobs too, and
+# `real_assessment` to run verify and assess jobs (and so the whole chain). A job that is not run
+# stays queued, which is what the tests of queue positions and of the stubbed tasks rely on.
+
+
+@pytest.fixture(autouse=True)
+def _empty_queue():
+    """Each test starts with an empty job queue, so jobs left by earlier tests cannot be taken."""
+    from backend.app.db import SessionLocal
+    from backend.app.models import QueueJob
+
+    with SessionLocal() as db:
+        db.query(QueueJob).delete()
+        db.commit()
 
 
 @pytest.fixture
 def real_background_tasks():
-    """Opt in to the real background parse."""
+    """Opt in to the real parse job."""
 
 
 @pytest.fixture
 def real_assessment():
-    """Opt in to the real background assessment."""
+    """Opt in to the real verify and assess jobs (and the ranking they lead to)."""
 
 
 @pytest.fixture(autouse=True)
-def _stub_background_tasks(request, monkeypatch):
-    stubbed = []
-    if "real_background_tasks" not in request.fixturenames:
-        stubbed += PARSE_TASKS
-    if "real_assessment" not in request.fixturenames:
-        stubbed += ASSESSMENT_TASKS
-    for name in stubbed:
-        monkeypatch.setattr(f"backend.app.routers.applications.{name}", lambda *a, **k: None)
+def _run_queue_inline(request, monkeypatch):
+    from backend.app.handlers import HANDLERS
+    from backend.app.models import QueueKind
+    from backend.app.worker import JobRunner
+
+    kinds = [QueueKind.rubric, QueueKind.rank]
+    if "real_background_tasks" in request.fixturenames:
+        kinds.append(QueueKind.parse)
+    if "real_assessment" in request.fixturenames:
+        kinds += [QueueKind.verify, QueueKind.assess]
+    runner = JobRunner(tuple(kinds), HANDLERS, name="inline")
+    state = {"wanted": False, "running": False}
+
+    def wake():
+        state["wanted"] = True
+
+    def after_request(original):
+        """Like a background task, the jobs run once the response has been returned."""
+
+        def request(self, *args, **kwargs):
+            response = original(self, *args, **kwargs)
+            if state["wanted"] and not state["running"]:
+                state["running"] = True
+                try:
+                    while state["wanted"]:
+                        state["wanted"] = False
+                        runner.drain()
+                finally:
+                    state["running"] = False
+            return response
+
+        return request
+
+    for module in ("applications", "rubrics", "ranking"):
+        monkeypatch.setattr(f"backend.app.routers.{module}.wake_workers", wake)
+    monkeypatch.setattr("backend.app.worker.wake_workers", wake)
+    monkeypatch.setattr(TestClient, "request", after_request(TestClient.request))
 
 
 @pytest.fixture(autouse=True)

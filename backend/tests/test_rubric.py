@@ -363,12 +363,10 @@ def test_rubric_api_flow(client):
 
 
 def test_generation_failure_is_stored(client, monkeypatch):
-    from backend.app.routers import rubrics
-
     def boom(*a, **k):
         raise RuntimeError("model exploded")
 
-    monkeypatch.setattr(rubrics, "generate_rubric", boom)
+    monkeypatch.setattr("backend.app.handlers.generate_rubric", boom)
     jid = client.post("/api/jobs", json={"title": "T", "description": "D"}).json()["id"]
     rid = client.post(f"/api/jobs/{jid}/rubric/generate").json()["id"]
     rubric = client.get(f"/api/jobs/{jid}/rubric").json()
@@ -417,13 +415,13 @@ def test_prompt_limits_must_have():
 
 
 def test_failed_rubric_can_be_regenerated(client, monkeypatch):
-    from backend.app.routers import rubrics
-
     jid = client.post("/api/jobs", json={"title": "T", "description": "Python"}).json()["id"]
-    monkeypatch.setattr(rubrics, "generate_rubric", lambda *a, **k: 1 / 0)
+    from agents.rubric.generate import generate_rubric
+
+    monkeypatch.setattr("backend.app.handlers.generate_rubric", lambda *a, **k: 1 / 0)
     client.post(f"/api/jobs/{jid}/rubric/generate")
     assert client.get(f"/api/jobs/{jid}/rubric").json()["status"] == "failed"
-    monkeypatch.undo()
+    monkeypatch.setattr("backend.app.handlers.generate_rubric", generate_rubric)
     again = client.post(f"/api/jobs/{jid}/rubric/generate")
     assert again.status_code == 202 and again.json()["version"] == 2
     assert client.get(f"/api/jobs/{jid}/rubric").json()["status"] == "draft"
