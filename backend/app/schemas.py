@@ -123,6 +123,36 @@ class AssessmentStarted(BaseModel):
     rubric_version: int
 
 
+class DecisionBody(BaseModel):
+    decided_by: str = Field(max_length=200)
+    reason: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("decided_by")
+    @classmethod
+    def _named(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Say who is making this decision")
+        return value
+
+
+class BulkDecisionBody(DecisionBody):
+    application_ids: list[int] = Field(min_length=1, max_length=500)
+    decision: Literal["shortlist", "reject", "undo"]
+
+
+class DecisionOut(BaseModel):
+    application_id: int
+    decision: str
+    stage: str
+    snapshot_id: int | None
+    suggested: bool | None
+
+
+class BulkDecisionOut(BaseModel):
+    decided: list[DecisionOut]
+
+
 class RankingRefreshStarted(BaseModel):
     status: str
 
