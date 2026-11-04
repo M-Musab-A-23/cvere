@@ -68,16 +68,21 @@ def assess_profile(
         model_down = model_down or result.model_down
         sections.append(result)
 
+    section_of = {c.id: c.section for c in claims}
     evidence = {
         cid: Evidence(
             c.verdict,
             c.confidence,
             c.externally_supported,
-            sorted({f for v in c.verifications for f in v.get("flags", [])}),
+            section=section_of.get(cid),
+            flags=sorted({f for v in c.verifications for f in v.get("flags", [])}),
         )
         for cid, c in corroboration.items()
     }
     features = compute_features(dimensions, blinded, verdicts, today) if mode == "hybrid" else None
     return AssessmentResult(
-        claims, corroboration, sections, aggregate(dimensions, sections, evidence, features)
+        claims,
+        corroboration,
+        sections,
+        aggregate(dimensions, sections, evidence, features, mode),
     )

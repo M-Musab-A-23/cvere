@@ -244,6 +244,112 @@ def test_aggregate_still_caps_a_checklist_level_backed_only_by_contradicted_clai
     assert out.outcomes[0].level == 2
 
 
+# ---------- a skill that is only listed is not evidence of depth ----------
+def _skill_evidence(**sections):
+    return {cid: Evidence("supported", 0.8, section=sec) for cid, sec in sections.items()}
+
+
+def _python_section(level, *cited):
+    return [SectionResult("skills", "llm", [DimResult("python_proficiency", level, list(cited))])]
+
+
+@pytest.mark.parametrize("mode", ["checklist", "hybrid"])
+def test_a_dimension_cited_only_by_skill_list_entries_is_capped_at_2(mode):
+    evidence = _skill_evidence(**{"skill-python": "skills", "skill-django": "skills"})
+    out = aggregate(
+        [PYTHON],
+        _python_section(4, "skill-python", "skill-django"),
+        evidence,
+        mode=mode,
+    )
+    outcome = out.outcomes[0]
+    assert outcome.level == 2
+    assert any("only listed as a skill" in note for note in outcome.notes)
+
+
+def test_the_cap_does_not_apply_in_holistic_mode():
+    evidence = _skill_evidence(**{"skill-python": "skills"})
+    out = aggregate([PYTHON], _python_section(4, "skill-python"), evidence, mode="holistic")
+    assert out.outcomes[0].level == 4 and not out.outcomes[0].notes
+
+
+@pytest.mark.parametrize("mode", ["checklist", "hybrid"])
+def test_a_skill_plus_one_project_is_not_capped(mode):
+    evidence = _skill_evidence(**{"skill-python": "skills", "proj-0": "projects"})
+    sections = [
+        SectionResult(
+            "skills", "llm", [DimResult("python_proficiency", 4, ["skill-python", "proj-0"])]
+        )
+    ]
+    outcome = aggregate([PYTHON], sections, evidence, mode=mode).outcomes[0]
+    assert outcome.level == 4
+    assert not any("only listed as a skill" in note for note in outcome.notes)
+
+
+@pytest.mark.parametrize("section", ["experience", "projects", "credentials", "education"])
+def test_any_non_skill_claim_behind_the_level_lifts_the_cap(section):
+    evidence = _skill_evidence(**{"skill-python": "skills", "other-0": section})
+    outcome = aggregate(
+        [PYTHON], _python_section(5, "skill-python", "other-0"), evidence, mode="hybrid"
+    ).outcomes[0]
+    assert outcome.level == 5
+
+
+def test_a_level_of_2_or_less_and_a_missing_level_are_left_alone():
+    evidence = _skill_evidence(**{"skill-python": "skills"})
+    low = aggregate([PYTHON], _python_section(2, "skill-python"), evidence, mode="hybrid")
+    assert low.outcomes[0].level == 2 and not low.outcomes[0].notes
+    none = aggregate([PYTHON], _python_section(None, "skill-python"), evidence, mode="hybrid")
+    assert none.outcomes[0].level is None
+
+
+def test_the_cap_comes_after_the_hybrid_adjustment():
+    # The model says 5; features (only named in a skills list) say 1, so hybrid moves 5 to 4;
+    # the cap then brings it to 2.
+    from agents.assessment.features import Features
+
+    evidence = _skill_evidence(**{"skill-python": "skills"})
+    features = {"python_proficiency": Features(n_claims=1, skills_only=True, level=1)}
+    out = aggregate(
+        [PYTHON], _python_section(5, "skill-python"), evidence, features=features, mode="hybrid"
+    )
+    outcome = out.outcomes[0]
+    assert outcome.level == 2
+    assert outcome.notes[0].startswith("hybrid: checklist level 5 moved to 4")
+    assert "only listed as a skill" in outcome.notes[-1]
+
+
+def test_hybrid_pipeline_caps_a_skill_that_is_only_listed(monkeypatch):
+    profile = {"name": "Ayesha Khan", "skills": ["Python"]}
+
+    def fake(prompt, **kwargs):
+        return answer(python_proficiency=levels(2, 3, 4, cited=("skill-python",)))
+
+    patch_model(monkeypatch, fake)
+    outcome = assess_profile(profile, [PYTHON], mode="hybrid", today=TODAY).aggregate.outcomes[0]
+    assert outcome.level == 2 and outcome.cited_claims == ["skill-python"]
+    assert any("only listed as a skill" in note for note in outcome.notes)
+
+
+def test_hybrid_pipeline_does_not_cap_a_skill_that_a_project_backs(monkeypatch):
+    profile = {
+        "name": "Ayesha Khan",
+        "skills": ["Python"],
+        "projects": [
+            {"name": "Shop", "description": "Python API with tests, deployed.", "technologies": []}
+        ],
+    }
+
+    def fake(prompt, **kwargs):
+        if "Section: projects" in prompt:
+            return answer(python_proficiency=levels(2, 3, 4, cited=("proj-0", "skill-python")))
+        return answer(python_proficiency=levels(2, 3, 4, cited=("skill-python",)))
+
+    patch_model(monkeypatch, fake)
+    outcome = assess_profile(profile, [PYTHON], mode="hybrid", today=TODAY).aggregate.outcomes[0]
+    assert outcome.level >= 3
+
+
 # ---------- dimensions whose name matches no known vocabulary ----------
 LANGUAGES = dim("languages", "Programming languages")
 
