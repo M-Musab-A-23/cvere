@@ -39,6 +39,14 @@ uvicorn backend.app.main:app --reload
 
 API docs: http://localhost:8000/docs
 
+**Create the first user.** Nothing is seeded, and everything except the careers site needs a login:
+
+```powershell
+python -m backend.app.cli create-user --email you@example.com --name "Your Name" --role admin
+```
+
+The command asks for the password (at least 10 characters) on the terminal and never takes it as an argument. Roles are `admin`, `recruiter` and `interviewer`. After that an admin creates the other users in the app, under **Users**.
+
 **3. Frontend**, in a second terminal:
 
 ```powershell
@@ -84,6 +92,21 @@ The schema is made and changed only by [Alembic](https://alembic.sqlalchemy.org)
 - Change a model, then create the migration and read it before committing it: `alembic revision --autogenerate -m "describe the change"`. `alembic check` must then report no pending changes (CI runs it). Every enum is a string column with a check constraint (`native_enum=False`), so adding a value means editing the Python enum and the constraint in the migration, never an `ALTER TYPE`.
 - **Existing development databases must be deleted once before the first `alembic upgrade head`** (`cvere.db` by default). They were made by `create_all` and column patching, and the baseline migration cannot adopt them. Applications and rubrics in a development database are lost; uploaded CVs in `data/uploads` stay on disk.
 - The tests build their own throwaway database by running the migrations (SQLite file `test_cvere.db`, or the database named by `TEST_DATABASE_URL`, whose name must contain "test" because it is emptied first). Running the migrations instead of `create_all` means every test run also tests the migrations, on SQLite and on PostgreSQL.
+
+## Login, roles and the workspace
+
+Everything under `/api` needs a login except `/api/public/*`, `/api/health`, `POST /api/auth/login` and the candidate's `POST /api/jobs/{id}/applications`.
+
+- **Passwords** are hashed with argon2 and must have 10 characters or more. A user made by an admin gets a generated one-time password, shown once, which must be changed at the first login. A user can change their own password under **Password**; that ends their other sessions.
+- **Sessions** are rows in the `sessions` table. The browser holds a random 32-byte token in an httpOnly, SameSite=Lax cookie (Secure unless the request is to localhost; `COOKIE_SECURE=true|false` forces it) and the table keeps only its SHA-256. A session lasts 8 hours from the last request. Logout, deactivating the user and changing the password delete sessions.
+- **CSRF**: a second cookie, `cvere_csrf`, is readable by the page, which sends it back in an `X-CSRF-Token` header on every request that changes something. The token is derived from the session token, so one session's token does not work for another.
+- **Rate limit**: 5 failed logins for one email in 15 minutes lock that email for the rest of the window (429). A failed login says "Incorrect email or password" whether or not the email exists, and takes the same work.
+- **Roles**: `admin` does everything, including users; `recruiter` does jobs, rubrics, applications, ranking, shortlisting and notes; `interviewer` reads shortlisted candidates (until interviews are assigned, every shortlisted candidate is visible to every interviewer) and writes notes. Interviewers cannot see identities, the CV file, the ranking, the board or the activity log.
+- **Every route declares who may use it** with `require_role(...)` (`auth.anyone`, `auth.staff`, `auth.admin_only`). `backend/tests/test_route_protection.py` walks the real route table and fails for a route that is neither in its public allowlist nor protected, and checks the permission matrix against the server for a visitor and each role. A new route has to be added to that matrix.
+- **Who did it**: the actor of every audit entry, decision, rubric approval and ranking request is the logged-in user (name, email and user id). `decided_by`, `approved_by`, `edited_by` and `actor` in a request body are still accepted and ignored. System work is recorded as `system`, a candidate's own actions as `candidate`.
+- **Notes** on an application are for the team (`visibility` is always `team`). They are never returned by a public endpoint and no code that builds a prompt reads them. Authors edit their own notes; the author or an admin deletes one.
+
+The workspace is at `/recruiter`: a dashboard (open jobs, what needs attention, the queue), a pipeline board per job (`/recruiter/jobs/:id/board`, drag a card or use its "Move to..." menu), one candidate page (`/recruiter/applications/:id`; keys `j` and `k` for the next and previous candidate in the ranking, `s` shortlist, `r` reject, `?` for the list), the activity log (`/recruiter/activity`, CSV export) and, for admins, `/recruiter/users`.
 
 ## Background jobs
 
@@ -160,10 +183,11 @@ Candidate CVs and evaluation data live in `data/` and model weights in `models/`
 ## Routes
 
 Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
-Recruiters: `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking; `?tab=ranking` opens the ranking directly), `/recruiter/applications/:id` (tabs: dimensions, evidence, verification).
+Everyone: `/login`, `/change-password`.
+Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, notes, timeline), `/recruiter/activity`, `/recruiter/users` (admin).
 
-Demo flow: create a job, generate and approve its rubric, publish it, then apply from `/careers`.
+Demo flow: sign in, create a job, generate and approve its rubric, publish it, then apply from `/careers`.
 
 ## TODO
 
-- Authentication. The recruiter screens have no login yet ("Demo mode: no login" is shown in their header) and the recruiter API endpoints are open. Add sign-in and role checks before any real use.
+- Interview scheduling and assigning interviewers to candidates (M7), and the decision stage (M8). The board shows both as empty, disabled columns.
