@@ -25,7 +25,15 @@ const COLUMNS = [
   { key: "screened", label: "Screened", stages: ["screened"], disabled: false },
   { key: "shortlisted", label: "Shortlisted", stages: ["shortlisted"], disabled: false },
   { key: "rejected", label: "Rejected", stages: ["rejected"], disabled: false },
-  { key: "interview", label: "Interview", stages: ["interview_scheduled", "interviewed"], disabled: true, note: "Coming in M7" },
+  {
+    key: "interview",
+    label: "Interview",
+    stages: ["interview_scheduled", "interviewed"],
+    disabled: false,
+    droppable: false,
+    sub_labels: { interview_scheduled: "Scheduled", interviewed: "Interviewed" },
+    note: "Candidates move here when they book an interview",
+  },
   { key: "decision", label: "Decision", stages: ["decided"], disabled: true, note: "Coming in M8" },
 ];
 const MOVES = [
@@ -110,7 +118,7 @@ describe("rules", () => {
 });
 
 describe("Board", () => {
-  it("shows the columns, the future ones disabled, and a card in each stage's column", async () => {
+  it("shows the columns, the future one disabled, and a card in each stage's column", async () => {
     renderBoard();
     await screen.findByRole("heading", { name: "Lecturer" });
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -121,8 +129,7 @@ describe("Board", () => {
       "Interview",
       "Decision",
     ]);
-    expect(column("interview")).toHaveAttribute("aria-disabled", "true");
-    expect(within(column("interview")).getByText("Coming in M7")).toBeInTheDocument();
+    expect(column("decision")).toHaveAttribute("aria-disabled", "true");
     expect(within(column("decision")).getByText("Coming in M8")).toBeInTheDocument();
     expect(inColumn("screened", "CV-000001")).toBeInTheDocument();
     expect(inColumn("shortlisted", "CV-000003")).toBeInTheDocument();
@@ -300,5 +307,40 @@ describe("Consider, with gaps", () => {
     const group = await screen.findByRole("region", { name: "Consider, with gaps" });
     expect(within(group).getByRole("link", { name: "CV-000006" })).toBeInTheDocument();
     expect(within(group).getByText("Must-have gap: Python")).toBeInTheDocument();
+  });
+});
+
+describe("the Interview column", () => {
+  const withInterviews = [
+    ...CARDS,
+    card(7, { stage: "interview_scheduled", tier: "strong_match" }),
+    card(8, { stage: "interviewed", tier: "strong_match" }),
+  ];
+
+  it("holds scheduled and interviewed candidates with the sub-label on each card", async () => {
+    api.board.mockResolvedValue(board(withInterviews));
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000007" });
+    const scheduled = inColumn("interview", "CV-000007");
+    const interviewed = inColumn("interview", "CV-000008");
+    expect(scheduled).toBeInTheDocument() && expect(interviewed).toBeInTheDocument();
+    expect(within(scheduled).getByText("Scheduled")).toBeInTheDocument();
+    expect(within(interviewed).getByText("Interviewed")).toBeInTheDocument();
+    expect(within(column("interview")).getByText("Candidates move here when they book an interview")).toBeInTheDocument();
+    expect(column("interview")).not.toHaveAttribute("aria-disabled");
+    expect(within(column("decision")).getByText("Coming in M8")).toBeInTheDocument();
+  });
+
+  it("refuses a drag into it: a booking moves candidates there", async () => {
+    api.board.mockResolvedValue(board(withInterviews));
+    vi.spyOn(api, "decide");
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000003" });
+    act(() => dnd.props.onDragStart({ active: { id: 3 } }));
+    expect(column("interview")).toHaveAttribute("aria-disabled", "true");
+    act(() => dnd.props.onDragEnd({ active: { id: 3 }, over: { id: "interview" } }));
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(inColumn("shortlisted", "CV-000003")).toBeInTheDocument();
+    expect(screen.queryAllByRole("option", { name: "Interview" })).toEqual([]);
   });
 });

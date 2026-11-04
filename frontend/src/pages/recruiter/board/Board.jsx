@@ -38,7 +38,7 @@ const TIER_TONES = {
   unlikely_match: "",
 };
 
-function CardBody({ card, columns, moves, onMove }) {
+function CardBody({ card, columns, moves, onMove, subLabel }) {
   const targets = columns.filter((c) => !c.disabled && moveFor(moves, card, c.key));
   return (
     <>
@@ -51,6 +51,7 @@ function CardBody({ card, columns, moves, onMove }) {
           {card.label}
         </Link>
         {card.suggested && <span className="badge badge--info">Suggested</span>}
+        {subLabel && <span className={`badge ${card.stage === "interviewed" ? "badge--ok" : "badge--info"}`}>{subLabel}</span>}
       </div>
       <div className="board-card__chips">
         {card.tier ? (
@@ -90,7 +91,7 @@ function CardBody({ card, columns, moves, onMove }) {
         >
           <option value="">Move to…</option>
           {columns
-            .filter((c) => !c.disabled)
+            .filter((c) => !c.disabled && c.droppable !== false)
             .map((c) => {
               const allowed = Boolean(moveFor(moves, card, c.key));
               return (
@@ -105,7 +106,7 @@ function CardBody({ card, columns, moves, onMove }) {
   );
 }
 
-function DraggableCard({ card, columns, moves, onMove }) {
+function DraggableCard({ card, columns, moves, onMove, subLabel }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.application_id });
   return (
     <li
@@ -118,7 +119,7 @@ function DraggableCard({ card, columns, moves, onMove }) {
       role="group"
       aria-label={card.label}
     >
-      <CardBody card={card} columns={columns} moves={moves} onMove={onMove} />
+      <CardBody card={card} columns={columns} moves={moves} onMove={onMove} subLabel={subLabel} />
     </li>
   );
 }
@@ -147,11 +148,18 @@ function Column({ column, cards, dragging, valid, columns, moves, onMove }) {
         <h2>{column.label}</h2>
         <span className="badge">{cards.length}</span>
       </header>
-      {column.disabled && <p className="muted board-col__note">{column.note ?? "Coming later"}</p>}
+      {(column.disabled || column.note) && <p className="muted board-col__note">{column.note ?? "Coming later"}</p>}
       {refused && <p className="board-col__refuse">Not allowed from here</p>}
       <ul className="board-col__cards">
         {cards.map((card) => (
-          <DraggableCard key={card.application_id} card={card} columns={columns} moves={moves} onMove={onMove} />
+          <DraggableCard
+            key={card.application_id}
+            card={card}
+            columns={columns}
+            moves={moves}
+            onMove={onMove}
+            subLabel={column.sub_labels?.[card.stage]}
+          />
         ))}
       </ul>
     </section>

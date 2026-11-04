@@ -158,7 +158,7 @@ The kit (`agents/interview/kit.py`) gets, blinded (no name or contact details), 
 - The candidate can reschedule once and cancel, each up to 12 hours before the start. Recruiters can cancel or reschedule any interview at any time with a reason of at least 10 characters. Booking rows are never deleted: a reschedule ends the old row and adds a new one. Every change is in the audit log.
 - Each booked interview has an `.ics` file (RFC 5545: UID stable per invitation with a SEQUENCE that goes up on each reschedule, DTSTAMP, DTSTART and DTEND in UTC, summary "Interview: <job title> (<stage>)"), one for the candidate from the status page and one for the interviewers on the panel. Neither carries the candidate's name or contact details; the interviewer copy names the candidate by reference only.
 - Nothing is emailed. The recruiter copies the invitation message from the candidate page and sends it.
-- Stages: `shortlisted` -> `interview_scheduled` (first booking) -> `interviewed` (every interviewer on the panel of every invited stage has submitted a scorecard). Cancelling every booking returns the candidate to `shortlisted`. The candidate sees "Interview" from the invitation on.
+- Stages: `shortlisted` -> `interview_scheduled` (first booking) -> `interviewed` (every interviewer on the panel of every invited stage has submitted a scorecard). Cancelling every booking returns the candidate to `shortlisted`. The candidate sees "Interview" from the invitation on. On the board the Interview column holds both, with the sub-labels "Scheduled" and "Interviewed"; nothing is dragged into it.
 
 **Scorecards.** Every interviewer on the panel of a booked interview fills in one scorecard: per dimension the stage covers, a level 1 to 5 read against the dimension's anchors (shown beside the form) or "not assessed", with notes; an overall recommendation (`strong_no`, `no`, `yes`, `strong_yes`); and a summary. Drafts save automatically; submitting locks the scorecard and records the kit version the interviewer had. Only an admin can unlock one, with a reason of at least 10 characters.
 
@@ -211,10 +211,10 @@ Candidate CVs and evaluation data live in `data/` and model weights in `models/`
 
 Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
 Everyone: `/login`, `/change-password`.
-Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, notes, timeline), `/recruiter/activity`, `/recruiter/users` (admin).
+Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin).
 
 Demo flow: sign in, create a job, generate and approve its rubric, publish it, then apply from `/careers`.
 
 ## TODO
 
-- Interview scheduling and assigning interviewers to candidates (M7), and the decision stage (M8). The board shows both as empty, disabled columns.
+- The decision stage (M8), which will combine the CV-based assessment and the interview evidence. The board shows it as an empty, disabled column.
