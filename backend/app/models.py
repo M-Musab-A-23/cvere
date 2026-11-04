@@ -170,6 +170,9 @@ class Application(Base):
     profile: Mapped["Profile | None"] = relationship(back_populates="application", uselist=False)
     evidence: Mapped[list["EvidenceRecord"]] = relationship(back_populates="application")
     scores: Mapped[list["DimensionScore"]] = relationship(back_populates="application")
+    assessment: Mapped["Assessment | None"] = relationship(
+        back_populates="application", uselist=False
+    )
 
 
 class Profile(Base):
@@ -185,12 +188,50 @@ class Profile(Base):
 
 
 # ---------- Stage 3: screening ----------
+class AssessmentStatus(str, enum.Enum):
+    pending = "pending"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class Assessment(Base):
+    """One run of the section agents over an application. A re-assessment reuses the row and
+    replaces the evidence and scores; the audit log keeps the history."""
+
+    __tablename__ = "assessments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    status: Mapped[AssessmentStatus] = mapped_column(
+        Enum(AssessmentStatus), default=AssessmentStatus.pending
+    )
+    rubric_id: Mapped[int] = mapped_column(ForeignKey("rubrics.id"))
+    rubric_version: Mapped[int] = mapped_column(Integer)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Weighted mean of the scored dimensions' levels, and the share of rubric weight that was
+    # scored. M6 refines both; neither is hidden when coverage is low.
+    overall_fit: Mapped[float | None] = mapped_column(Float, nullable=True)
+    coverage: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # [{"type", "detail", ...}]: signals for the recruiter, never automatic rejections
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    notes: Mapped[list] = mapped_column(JSON, default=list)
+
+    application: Mapped[Application] = relationship(back_populates="assessment")
+
+
 class EvidenceRecord(Base):
-    """One finding in the common form every agent and stage uses."""
+    """One finding in the common form every agent and stage uses.
+
+    M4 writes one record per CV claim, with the verdict from internal corroboration. Later stages
+    (M5) update the verdict and set `verified_by` to say who checked it.
+    """
 
     __tablename__ = "evidence_records"
     id: Mapped[int] = mapped_column(primary_key=True)
-    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
     claim: Mapped[str] = mapped_column(Text)
     source_type: Mapped[SourceType] = mapped_column(Enum(SourceType))
     source_ref: Mapped[str] = mapped_column(Text)
@@ -198,19 +239,39 @@ class EvidenceRecord(Base):
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     produced_by: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # added in M4
+    claim_id: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )  # "exp-0", "skill-python"
+    section: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(20), nullable=True)  # "cv" or "form"
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verified_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    refs: Mapped[list] = mapped_column(JSON, default=list)  # ids of related link claims
+    notes: Mapped[list] = mapped_column(JSON, default=list)
 
     application: Mapped[Application] = relationship(back_populates="evidence")
 
 
 class DimensionScore(Base):
+    """The level for one rubric dimension. `level` is 1 to 5, or null for "insufficient
+    evidence", which is not the same as level 1. `citations` are claim ids (EvidenceRecord.claim_id)
+    of the same application; a level is never stored without at least one."""
+
     __tablename__ = "dimension_scores"
     id: Mapped[int] = mapped_column(primary_key=True)
-    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
     rubric_id: Mapped[int] = mapped_column(ForeignKey("rubrics.id"))
-    dimension: Mapped[str] = mapped_column(String(200))
-    score: Mapped[float] = mapped_column(Float)  # 0 to 5
-    rationale: Mapped[str] = mapped_column(Text)
-    citations: Mapped[list] = mapped_column(JSON, default=list)  # evidence record ids
+    dimension: Mapped[str] = mapped_column(String(200))  # the rubric dimension key
+    name: Mapped[str] = mapped_column(String(200), default="")
+    weight: Mapped[float] = mapped_column(Float, default=0.0)
+    must_have: Mapped[bool] = mapped_column(Boolean, default=False)
+    level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    citations: Mapped[list] = mapped_column(JSON, default=list)
+    rationales: Mapped[dict] = mapped_column(JSON, default=dict)  # section -> short rationale
+    source: Mapped[str] = mapped_column(String(20), default="llm")  # "llm" or "fallback"
+    notes: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     application: Mapped[Application] = relationship(back_populates="scores")

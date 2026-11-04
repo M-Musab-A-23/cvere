@@ -148,6 +148,7 @@ def apply(
     )
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_upload_stores_profile_and_reuses_candidate(job_client):
     client, job_id, tmp_path = job_client
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
@@ -194,6 +195,7 @@ def audit_actions(application_id):
         return [(r.action, r.detail) for r in rows]
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_model_unreachable_keeps_application_as_partial(job_client):
     client, job_id, tmp_path = job_client  # the test config points the model client at a dead port
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
@@ -209,6 +211,7 @@ def test_model_unreachable_keeps_application_as_partial(job_client):
     assert actions[1][1]["error"] == body["parse_error"]
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_successful_parse_logs_cv_parsed_and_get_returns_profile(job_client, monkeypatch):
     client, job_id, tmp_path = job_client
     monkeypatch.setattr(
@@ -244,6 +247,7 @@ def test_unreadable_pdf_keeps_application_as_failed(job_client):
     ]
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_unexpected_parser_error_keeps_application_as_failed(job_client, monkeypatch):
     client, job_id, tmp_path = job_client
 
@@ -380,6 +384,7 @@ def _stale_application(client, job_id, tmp_path):
     return app_id
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_startup_recovery_fails_stale_parses_and_rubrics(job_client):
     from backend.app.db import SessionLocal
     from backend.app.models import AuditLog, Rubric, RubricStatus
@@ -415,6 +420,7 @@ def test_startup_recovery_fails_stale_parses_and_rubrics(job_client):
     assert [a for a, _ in audit_actions(app_id)].count("cv_parse_failed") == 2
 
 
+@pytest.mark.usefixtures("real_background_tasks")
 def test_reparse_reruns_failed_and_partial_but_not_parsed(job_client, monkeypatch):
     client, job_id, tmp_path = job_client
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
