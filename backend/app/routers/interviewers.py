@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 from .. import auth
 from ..audit import record
 from ..db import get_db
-from ..models import Job, JobInterviewer, User, UserRole
+from ..models import (
+    InterviewStage,
+    InterviewStageInterviewer,
+    Job,
+    JobInterviewer,
+    User,
+    UserRole,
+)
 
 router = APIRouter(prefix="/api/jobs", tags=["interviewers"])
 
@@ -81,6 +88,17 @@ def remove_interviewer(
     if link is None:
         raise HTTPException(status_code=404, detail="This interviewer is not assigned to the job")
     name = link.user.full_name
+    stages = db.scalars(
+        select(InterviewStage.name)
+        .join(InterviewStageInterviewer)
+        .where(InterviewStage.job_id == job.id, InterviewStageInterviewer.user_id == user_id)
+    ).all()
+    if stages:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{name} sits on the interview stage(s) {', '.join(stages)}; "
+            "take them off those stages first",
+        )
     job.interviewer_links.remove(link)
     record(
         db, user, "interviewer_removed", "job", job.id, {"user_id": user_id, "interviewer": name}

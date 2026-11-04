@@ -21,6 +21,7 @@ from .routers import (
     candidate,
     compare,
     dashboard,
+    interview_plan,
     interviewers,
     jobs,
     notes,
@@ -62,6 +63,7 @@ app.include_router(queue_router.router)  # before jobs: /api/jobs/queue is not a
 app.include_router(jobs.router)
 app.include_router(board.router)
 app.include_router(interviewers.router)
+app.include_router(interview_plan.router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)

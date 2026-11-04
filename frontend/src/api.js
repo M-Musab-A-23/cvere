@@ -159,6 +159,12 @@ export const api = {
     request(`/jobs/${jobId}/interviewers`, { method: "POST", json: { user_id: userId } }),
   removeInterviewer: (jobId, userId) =>
     request(`/jobs/${jobId}/interviewers/${userId}`, { method: "DELETE" }),
+  interviewPlan: (jobId) => request(`/jobs/${jobId}/interview-stages`),
+  createStage: (jobId, stage) =>
+    request(`/jobs/${jobId}/interview-stages`, { method: "POST", json: stage }),
+  updateStage: (stageId, stage) =>
+    request(`/interview-stages/${stageId}`, { method: "PUT", json: stage }),
+  deleteStage: (stageId) => request(`/interview-stages/${stageId}`, { method: "DELETE" }),
 
   // workspace
   dashboard: () => request("/dashboard"),
