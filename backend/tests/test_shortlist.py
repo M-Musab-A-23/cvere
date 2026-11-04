@@ -46,6 +46,7 @@ def audit(action, entity_id):
         return (
             db.query(AuditLog)
             .filter(AuditLog.action == action, AuditLog.entity_id == entity_id)
+            .order_by(AuditLog.id)
             .all()
         )
 
@@ -160,7 +161,12 @@ def test_reject_and_undo_are_audited_with_the_snapshot_id(client, job):
     assert audit("candidate_rejected", ids["unlikely"])[0].detail["snapshot_id"] == snapshot_id
     assert audit("shortlist_undone", ids["strong"])[0].detail["snapshot_id"] == snapshot_id
     with SessionLocal() as db:
-        rows = db.query(ShortlistDecision).filter_by(application_id=ids["strong"]).all()
+        rows = (
+            db.query(ShortlistDecision)
+            .filter_by(application_id=ids["strong"])
+            .order_by(ShortlistDecision.id)
+            .all()
+        )
     assert [r.decision for r in rows] == ["shortlist", "undo"]
 
 
@@ -266,7 +272,12 @@ def test_undo_reject_returns_to_screened_and_is_audited(client, job):
     assert entry.detail["reason"] == REASON
     assert entry.detail["from_stage"] == "rejected" and entry.detail["to_stage"] == "screened"
     with SessionLocal() as db:
-        rows = db.query(ShortlistDecision).filter_by(application_id=app_id).all()
+        rows = (
+            db.query(ShortlistDecision)
+            .filter_by(application_id=app_id)
+            .order_by(ShortlistDecision.id)
+            .all()
+        )
     assert [r.decision for r in rows] == ["reject", "undo_reject"]
     assert post(client, app_id, "shortlist", reason=REASON).status_code == 200
 
