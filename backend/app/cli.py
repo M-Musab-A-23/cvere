@@ -2,9 +2,9 @@
 
     python -m backend.app.cli create-user --email sara@example.com --name "Sara Khan" --role admin
 
-The password is asked for on the terminal; it is never taken as an argument, so it does not end up
-in the shell history or the process list. Nothing creates a user automatically: the first admin is
-made with this command.
+The password is asked for on the terminal (or read from piped input, for scripts); it is never
+taken as an argument, so it does not end up in the shell history or the process list. Nothing
+creates a user automatically: the first admin is made with this command.
 """
 
 import argparse
@@ -52,9 +52,18 @@ def create_user(email: str, name: str, role: str, password: str) -> User:
         return user
 
 
+def _secret(prompt: str) -> str:
+    """Ask on the terminal without echo. When input is piped (a script), read a line from it
+    instead; getpass cannot do that on Windows."""
+    if sys.stdin is not None and sys.stdin.isatty():
+        return getpass.getpass(prompt)
+    print(prompt, end="", file=sys.stderr, flush=True)
+    return sys.stdin.readline().rstrip("\r\n")
+
+
 def _ask_password() -> str:
-    first = getpass.getpass("Password: ")
-    if getpass.getpass("Repeat the password: ") != first:
+    first = _secret("Password: ")
+    if _secret("Repeat the password: ") != first:
         raise ValueError("The two passwords are not the same")
     return first
 

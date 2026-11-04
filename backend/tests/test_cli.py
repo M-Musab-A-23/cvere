@@ -10,7 +10,9 @@ from backend.app.models import AuditLog, User
 
 
 def answers(monkeypatch, *passwords):
+    """The terminal prompt, mocked: the answers come one by one."""
     queue = list(passwords)
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True, raising=False)
     monkeypatch.setattr(getpass, "getpass", lambda prompt="": queue.pop(0))
 
 
@@ -60,3 +62,15 @@ def test_a_short_password_a_mismatch_a_duplicate_and_a_bad_role_are_refused(monk
     answers(monkeypatch, "a long password", "a long password")
     with pytest.raises(SystemExit):
         cli.main(["create-user", "--email", "r@example.com", "--name", "R", "--role", "boss"])
+
+
+def test_piped_input_is_read_as_two_lines_when_there_is_no_terminal(monkeypatch, capsys):
+    import io
+
+    monkeypatch.setattr(cli.sys, "stdin", io.StringIO("a long password\na long password\n"))
+    code = cli.main(
+        ["create-user", "--email", "piped@example.com", "--name", "P", "--role", "admin"]
+    )
+    assert code == 0
+    assert auth.verify_password(stored("piped@example.com").password_hash, "a long password")
+    assert "a long password" not in capsys.readouterr().out
