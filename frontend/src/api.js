@@ -105,6 +105,26 @@ export const api = {
   publicJob: (id) => request(`/public/jobs/${id}`),
   applicationStatus: (token) =>
     request(`/public/applications/status/${encodeURIComponent(token)}`),
+  candidateSlots: (token, invitationId) =>
+    request(
+      `/public/applications/status/${encodeURIComponent(token)}/slots?invitation_id=${invitationId}`
+    ),
+  book: (token, invitationId, slotId) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/bookings`, {
+      method: "POST",
+      json: { invitation_id: invitationId, slot_id: slotId },
+    }),
+  candidateReschedule: (token, bookingId, slotId) =>
+    request(
+      `/public/applications/status/${encodeURIComponent(token)}/bookings/${bookingId}/reschedule`,
+      { method: "POST", json: { slot_id: slotId } }
+    ),
+  candidateCancel: (token, bookingId) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/bookings/${bookingId}/cancel`, {
+      method: "POST",
+    }),
+  candidateIcsUrl: (token, bookingId) =>
+    `/api/public/applications/status/${encodeURIComponent(token)}/bookings/${bookingId}/ics`,
   apply: (jobId, formData) =>
     request(`/jobs/${jobId}/applications`, { method: "POST", body: formData }),
 
@@ -165,6 +185,43 @@ export const api = {
   updateStage: (stageId, stage) =>
     request(`/interview-stages/${stageId}`, { method: "PUT", json: stage }),
   deleteStage: (stageId) => request(`/interview-stages/${stageId}`, { method: "DELETE" }),
+  applicationInterviews: (applicationId) => request(`/applications/${applicationId}/interviews`),
+  invite: (applicationId, stageId) =>
+    request(`/applications/${applicationId}/interview-invitations`, {
+      method: "POST",
+      json: { stage_id: stageId },
+    }),
+  invitationMessage: (invitationId) =>
+    request(`/interview-invitations/${invitationId}/message`, { method: "POST" }),
+  kit: (kitId) => request(`/interview-kits/${kitId}`),
+  regenerateKit: (applicationId, stageId) =>
+    request(`/applications/${applicationId}/interview-kits/${stageId}/regenerate`, { method: "POST" }),
+  saveKit: (kitId, dimensions) =>
+    request(`/interview-kits/${kitId}`, { method: "PUT", json: { dimensions } }),
+  slots: (filters = {}) => request(`/interview-slots${query(filters)}`),
+  publishSlots: (slot) => request("/interview-slots", { method: "POST", json: slot }),
+  deleteSlot: (slotId) => request(`/interview-slots/${slotId}`, { method: "DELETE" }),
+  cancelBooking: (bookingId, reason) =>
+    request(`/interview-bookings/${bookingId}/cancel`, { method: "POST", json: { reason } }),
+  rescheduleBooking: (bookingId, slotId, reason) =>
+    request(`/interview-bookings/${bookingId}/reschedule`, {
+      method: "POST",
+      json: { slot_id: slotId, reason },
+    }),
+  bookingIcsUrl: (bookingId) => `/api/interview-bookings/${bookingId}/ics`,
+  interview: (bookingId) => request(`/interview-bookings/${bookingId}`),
+  saveScorecard: (bookingId, scorecard) =>
+    request(`/interview-bookings/${bookingId}/scorecard`, { method: "PUT", json: scorecard }),
+  submitScorecard: (bookingId, { confirm = false, kitId } = {}) =>
+    request(`/interview-bookings/${bookingId}/scorecard/submit`, {
+      method: "POST",
+      json: { confirm, ...(kitId ? { kit_id: kitId } : {}) },
+    }),
+  bookingScorecards: (bookingId) => request(`/interview-bookings/${bookingId}/scorecards`),
+  unlockScorecard: (scorecardId, reason) =>
+    request(`/scorecards/${scorecardId}/unlock`, { method: "POST", json: { reason } }),
+  interviewResults: (applicationId) => request(`/applications/${applicationId}/interview-results`),
+  myInterviews: () => request("/my-interviews"),
 
   // workspace
   dashboard: () => request("/dashboard"),
