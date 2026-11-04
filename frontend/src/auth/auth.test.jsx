@@ -128,6 +128,15 @@ describe("login and redirects", () => {
     expect(await screen.findByRole("heading", { name: "Change your password" })).toBeInTheDocument();
   });
 
+  it("an interviewer has no dashboard: /recruiter goes to the jobs", async () => {
+    fakeServer({
+      "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
+      "GET /api/jobs": [],
+    });
+    renderAt("/recruiter");
+    expect(await screen.findByRole("heading", { name: "Jobs" })).toBeInTheDocument();
+  });
+
   it("an interviewer is told the page is not theirs", async () => {
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },

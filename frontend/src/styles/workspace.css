@@ -214,6 +214,7 @@
   padding: 0.6rem;
   cursor: grab;
   touch-action: none;
+  user-select: none;
 }
 .board-card--dragging {
   opacity: 0.35;
@@ -341,4 +342,16 @@ kbd {
   border-radius: 4px;
   padding: 0 0.4rem;
   background: #fff;
+}
+
+.topbar .queue-indicator {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.two-col > .card {
+  margin: 0;
+}
+.board-card__label {
+  white-space: nowrap;
 }

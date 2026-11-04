@@ -42,7 +42,11 @@ function CardBody({ card, columns, moves, onMove }) {
   return (
     <>
       <div className="board-card__top">
-        <Link to={`/recruiter/applications/${card.application_id}`} className="board-card__label">
+        <Link
+          to={`/recruiter/applications/${card.application_id}`}
+          className="board-card__label"
+          draggable={false}
+        >
           {card.label}
         </Link>
         {card.suggested && <span className="badge badge--info">Suggested</span>}

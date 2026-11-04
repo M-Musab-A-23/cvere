@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
 import Login from "./auth/Login.jsx";
-import { RequireAuth } from "./auth/AuthContext.jsx";
+import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
 import Layout from "./components/Layout.jsx";
 import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import Users from "./pages/admin/Users.jsx";
@@ -19,6 +19,12 @@ import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
 
 const STAFF = ["admin", "recruiter"];
+
+// /recruiter is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
+function Home() {
+  const { user } = useAuth();
+  return STAFF.includes(user.role) ? <Dashboard /> : <Navigate to="/recruiter/jobs" replace />;
+}
 
 export default function App() {
   return (
@@ -51,9 +57,9 @@ export default function App() {
           </RequireAuth>
         }
       >
+        <Route path="/recruiter" element={<Home />} />
         <Route path="/recruiter/jobs" element={<JobsList />} />
         <Route element={<RequireAuth roles={STAFF} />}>
-          <Route path="/recruiter" element={<Dashboard />} />
           <Route path="/recruiter/jobs/:jobId/board" element={<Board />} />
           <Route path="/recruiter/activity" element={<Activity />} />
           <Route path="/recruiter/jobs/new" element={<NewJob />} />
