@@ -480,6 +480,29 @@ class Decision(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+# ---------- recruiter notes ----------
+class NoteVisibility(str, enum.Enum):
+    team = "team"  # the only kind: notes are never shown to the candidate
+
+
+class Note(Base):
+    """A note a team member wrote about an application. Never shown to the candidate and never
+    part of anything sent to the model."""
+
+    __tablename__ = "notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str] = mapped_column(Text)  # at most 2000 characters, checked by the API
+    visibility: Mapped[NoteVisibility] = mapped_column(
+        enum_column(NoteVisibility), default=NoteVisibility.team
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    author: Mapped[User] = relationship()
+
+
 # ---------- every stage ----------
 class AuditLog(Base):
     __tablename__ = "audit_log"
