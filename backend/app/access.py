@@ -1,7 +1,8 @@
 """What each role may see of a job and its applications.
 
 Admins and recruiters see every job and every application. An interviewer sees only the jobs they
-are assigned to (`JobInterviewer`), and of those only the applications in the interview stages.
+are assigned to (`JobInterviewer`), and of those only the applications in the interview stages:
+shortlisted and invited to an interview stage, interview scheduled, interviewed, decided.
 Anything else looks like it does not exist to them, so a guessed id tells them nothing.
 """
 
@@ -12,8 +13,9 @@ from .models import Application, ApplicationStage, Job, User
 
 STAFF_ROLES = ("admin", "recruiter")
 
+# Stages that are interview stages for every candidate in them. A shortlisted candidate is in
+# the interviews once invited to a stage.
 INTERVIEWER_STAGES = (
-    ApplicationStage.shortlisted,
     ApplicationStage.scheduled,
     ApplicationStage.interviewed,
     ApplicationStage.decided,
@@ -29,6 +31,8 @@ def can_see_job(user: User, job: Job) -> bool:
 
 
 def in_interview_stage(application: Application) -> bool:
+    if application.stage == ApplicationStage.shortlisted:
+        return bool(application.invitations)
     return application.stage in INTERVIEWER_STAGES
 
 

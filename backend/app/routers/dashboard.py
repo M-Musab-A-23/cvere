@@ -13,6 +13,7 @@ from ..models import (
     ApplicationStage,
     Assessment,
     AssessmentStatus,
+    InterviewKit,
     Job,
     JobStatus,
     Profile,
@@ -182,6 +183,11 @@ def _failed_jobs(db: Session) -> list[dict]:
         elif job.kind == QueueKind.rubric:
             rubric = db.get(Rubric, job.target_id)
             job_id = rubric.job_id if rubric else None
+        elif job.kind == QueueKind.interview_kit:
+            kit = db.get(InterviewKit, job.target_id)
+            application_id = kit.application_id if kit else None
+            application = db.get(Application, application_id) if application_id else None
+            job_id = application.job_id if application else None
         else:
             job_id = job.target_id
         result.append(

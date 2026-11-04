@@ -89,3 +89,17 @@ def test_every_enum_column_is_non_native_with_room_for_longer_values():
     assert enums, "no enum columns found"
     assert all(e.native_enum is False and e.create_constraint and e.length == 32 for e in enums)
     assert enum_column(ApplicationStage).native_enum is False
+
+
+def test_the_check_constraints_allow_every_value_of_the_models_enums(fresh):
+    """A value added to a Python enum must also be added to its constraint by a migration."""
+    from sqlalchemy import Enum
+
+    upgrade_to_head(fresh)
+    found = inspect(fresh)
+    for table in Base.metadata.sorted_tables:
+        checks = " ".join(c["sqltext"] for c in found.get_check_constraints(table.name))
+        for column in table.columns:
+            if isinstance(column.type, Enum):
+                for value in column.type.enums:
+                    assert f"'{value}'" in checks, (table.name, column.name, value)

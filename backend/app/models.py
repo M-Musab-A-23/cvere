@@ -333,6 +333,9 @@ class Application(Base):
     verification: Mapped["Verification | None"] = relationship(
         back_populates="application", uselist=False
     )
+    invitations: Mapped[list["InterviewInvitation"]] = relationship(
+        back_populates="application", order_by="InterviewInvitation.id"
+    )
 
 
 class Profile(Base):
@@ -512,6 +515,68 @@ class ShortlistDecision(Base):
 
 
 # ---------- Stages 5 and 6: scheduling and interview ----------
+class InterviewInvitation(Base):
+    """A shortlisted candidate invited to one interview stage (M7). The candidate books a slot of
+    the stage from their status page. `token_hash` is the SHA-256 of the link in the latest
+    invitation message; the candidate's original status link works as well."""
+
+    __tablename__ = "interview_invitations"
+    __table_args__ = (
+        UniqueConstraint(
+            "application_id", "stage_id", name="uq_interview_invitations_application_id_stage_id"
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("interview_stages.id"), index=True)
+    invited_by: Mapped[str] = mapped_column(String(200))
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    # The candidate may reschedule once; recruiters any number of times.
+    candidate_reschedules: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    application: Mapped[Application] = relationship(back_populates="invitations")
+    stage: Mapped[InterviewStage] = relationship()
+
+
+class KitStatus(str, enum.Enum):
+    generating = "generating"
+    ready = "ready"
+    failed = "failed"
+
+
+class InterviewKit(Base):
+    """One version of the questions for one candidate and stage. A regeneration or an edit adds a
+    version; the scorecard records the version the interviewer used."""
+
+    __tablename__ = "interview_kits"
+    __table_args__ = (
+        UniqueConstraint(
+            "application_id",
+            "stage_id",
+            "version",
+            name="uq_interview_kits_application_id_stage_id_version",
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("interview_stages.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[KitStatus] = mapped_column(enum_column(KitStatus), default=KitStatus.generating)
+    source: Mapped[str | None] = mapped_column(String(20), nullable=True)  # llm|fallback|edited
+    # [{"key", "name", "anchors", "questions": [{"id", "text", "purpose", "claim_id",
+    #   "claim_text", "strong_answer", "source"}]}]
+    dimensions: Mapped[list] = mapped_column(JSON, default=list)
+    notes: Mapped[list] = mapped_column(JSON, default=list)
+    dropped: Mapped[list] = mapped_column(JSON, default=list)  # questions the lint removed
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class InterviewSlot(Base):
     __tablename__ = "interview_slots"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -592,6 +657,7 @@ class QueueKind(str, enum.Enum):
     verify = "verify"  # target: application id
     assess = "assess"  # target: application id
     rank = "rank"  # target: job id
+    interview_kit = "interview_kit"  # target: interview kit id
 
 
 class QueueStatus(str, enum.Enum):

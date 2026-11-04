@@ -103,6 +103,7 @@ def test_priorities_follow_the_rules():
     p = queue_service.PRIORITY
     assert p[K.rubric] > p[K.parse] and p[K.rank] > p[K.parse]
     assert p[K.parse] > p[K.verify] and p[K.parse] > p[K.assess]
+    assert p[K.rubric] > p[K.interview_kit] > p[K.parse]
 
 
 def test_each_lane_takes_only_its_own_kinds(clock):
@@ -111,7 +112,8 @@ def test_each_lane_takes_only_its_own_kinds(clock):
     log = []
     model = runner(recording(log), clock, kinds=queue_service.MODEL_LANE)
     other = runner(recording(log), clock, kinds=queue_service.OTHER_LANE)
-    assert model.drain() == 3 and {k for k, _ in log} == {"parse", "rubric", "assess"}
+    assert model.drain() == 4
+    assert {k for k, _ in log} == {"parse", "rubric", "assess", "interview_kit"}
     log.clear()
     assert other.drain() == 2 and {k for k, _ in log} == {"verify", "rank"}
 

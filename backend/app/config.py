@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     job_timeout_assess: float = 900
     job_timeout_verify: float = 300
     job_timeout_rank: float = 120
+    job_timeout_interview_kit: float = 900
 
     # Logins. The session cookie is Secure unless the request is to localhost; set this to true or
     # false to force it either way (the tests run over plain http on a made-up host name).
@@ -61,6 +62,9 @@ class Settings(BaseSettings):
     # Failed logins from one IP address in the window, whatever the email, before it is refused.
     login_max_failures_per_ip: int = 20
     login_window_minutes: float = 15
+
+    # Where candidates open the site; used in the status links of interview invitations.
+    public_base_url: str = "http://localhost:5173"
 
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]

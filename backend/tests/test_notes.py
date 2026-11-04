@@ -10,8 +10,10 @@ from backend.app.db import SessionLocal
 from backend.app.main import app
 from backend.app.models import AuditLog, Note
 from backend.tests.helpers import (
+    add_stage,
     application_job,
     assigned_interviewer,
+    invite_direct,
     login_as,
     make_user,
     new_open_job,
@@ -108,10 +110,12 @@ def test_a_note_belongs_to_its_application(client, application):
     assert client.post(url(999999), json={"body": "x"}).status_code == 404
 
 
-def test_interviewers_note_shortlisted_candidates_only(client, application):
+def test_interviewers_note_invited_candidates_only(client, application):
     job = application_job(application)
     screened = seed_assessed(job, "Cy Screened", [3, 3, 3, 3], stage="screened")
-    login_as(client, assigned_interviewer(job))
+    interviewer = assigned_interviewer(job)
+    invite_direct(application, add_stage(job, [interviewer["id"]]))
+    login_as(client, interviewer)
     assert client.post(url(application), json={"body": "Asked about testing."}).status_code == 201
     assert client.get(url(screened)).status_code == 404
     assert client.post(url(screened), json={"body": "x"}).status_code == 404

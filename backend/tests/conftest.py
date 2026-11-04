@@ -43,9 +43,10 @@ upgrade_to_head(engine)
 
 # The two background workers do not run in tests. Jobs are added to the real queue, and by default
 # only the jobs that finish at once and never wait on the model are run on the spot: rubric
-# generation and ranking. Request `real_background_tasks` to run parse jobs too, and
-# `real_assessment` to run verify and assess jobs (and so the whole chain). A job that is not run
-# stays queued, which is what the tests of queue positions and of the stubbed tasks rely on.
+# generation, ranking and interview kits (the model is unreachable, so these use their fallback).
+# Request `real_background_tasks` to run parse jobs too, and `real_assessment` to run verify and
+# assess jobs (and so the whole chain). A job that is not run stays queued, which is what the
+# tests of queue positions and of the stubbed tasks rely on.
 
 
 @pytest.fixture(autouse=True)
@@ -134,7 +135,7 @@ def _run_queue_inline(request, monkeypatch):
     from backend.app.models import QueueKind
     from backend.app.worker import JobRunner
 
-    kinds = [QueueKind.rubric, QueueKind.rank]
+    kinds = [QueueKind.rubric, QueueKind.rank, QueueKind.interview_kit]
     if "real_background_tasks" in request.fixturenames:
         kinds.append(QueueKind.parse)
     if "real_assessment" in request.fixturenames:
@@ -162,7 +163,7 @@ def _run_queue_inline(request, monkeypatch):
 
         return request
 
-    for module in ("applications", "rubrics", "ranking"):
+    for module in ("applications", "rubrics", "ranking", "interviews"):
         monkeypatch.setattr(f"backend.app.routers.{module}.wake_workers", wake)
     monkeypatch.setattr("backend.app.worker.wake_workers", wake)
     monkeypatch.setattr(TestClient, "request", after_request(TestClient.request))
