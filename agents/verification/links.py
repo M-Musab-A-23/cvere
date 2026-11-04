@@ -47,6 +47,15 @@ def is_github(url: str | None) -> bool:
     return bool(url) and urlsplit(full_url(url)).hostname in _GITHUB_HOSTS
 
 
+_PUBLICATION_HOSTS = ("doi.org", "dx.doi.org", "arxiv.org")
+
+
+def is_publication_link(url: str | None) -> bool:
+    """A DOI or arXiv link. The publication check looks these up in Crossref and arXiv, so the
+    page itself is not fetched."""
+    return bool(url) and host_of(url) in _PUBLICATION_HOSTS
+
+
 def github_target(url: str | None) -> tuple[str, str | None] | None:
     """("owner", None) for a profile link, ("owner", "repo") for a repository link, else None."""
     if not url or not is_github(url):

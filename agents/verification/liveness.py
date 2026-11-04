@@ -1,10 +1,12 @@
-"""Check that a portfolio or project link that is not on GitHub exists and is about the project."""
+"""Check that a portfolio or project link that is not on GitHub exists and is about the project.
+
+GitHub, LinkedIn and DOI or arXiv links are left to their own checks."""
 
 from agents.assessment.claims import Claim
 
 from .base import VerificationResult, VerifyContext, evidence_item, unverifiable
 from .http import FetchError
-from .links import claim_url, full_url, is_github, is_linkedin
+from .links import claim_url, full_url, is_github, is_linkedin, is_publication_link
 from .pages import FIRST_CHARS, excerpt, html_text, mentions
 
 
@@ -31,7 +33,7 @@ class LinkLivenessVerifier:
 
     def applies_to(self, claim: Claim) -> bool:
         url = claim_url(claim)
-        if not url or is_github(url) or is_linkedin(url):
+        if not url or is_github(url) or is_linkedin(url) or is_publication_link(url):
             return False
         return claim.kind in ("project", "link")
 
