@@ -74,4 +74,4 @@ What the numbers say, and do not say:
 - Most of the ranking gain over the first M4 approach comes from `fit_adjusted` (holistic goes from 0.59 to 0.86 pairwise when null counts as 0). The checklist adds the spread of levels (standard deviation 0.79 to 1.7) and halves the time; the evidence features lift within-1 accuracy over the target.
 - Exact accuracy stays near 0.4 in every mode: levels are usually right to within one step, rarely exactly.
 - Two dimensions per call ranks better than a whole section per call, mainly on `fit`, at twice the calls. On single probes, a whole section of eight dimensions in one call sometimes collapsed to the same answer for every dimension.
-- Twelve CVs written by the people who wrote the rubric and the feature rules is a small, friendly test. Treat the figures as a check that the modes separate clearly different candidates.
+- Twelve CVs written by the author of the rubric and the feature rules is a small, friendly test. Treat the figures as a check that the modes separate clearly different candidates.
