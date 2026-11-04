@@ -12,6 +12,8 @@ from .models import (
     Profile,
     Rubric,
     RubricStatus,
+    Verification,
+    VerificationStatus,
 )
 
 logger = logging.getLogger(__name__)
@@ -20,7 +22,7 @@ INTERRUPTED = "Interrupted by server restart"
 
 
 def recover_interrupted_jobs() -> None:
-    """Mark pending parses, generating rubrics and unfinished assessments as failed.
+    """Mark pending parses, generating rubrics, unfinished verifications and assessments as failed.
 
     They can only exist if the server stopped mid-task, since each runs in a background task.
     """
@@ -57,6 +59,25 @@ def recover_interrupted_jobs() -> None:
                 )
             )
             logger.warning("Rubric %s generation interrupted", rubric.id)
+
+        interrupted = db.scalars(
+            select(Verification).where(
+                Verification.status.in_([VerificationStatus.pending, VerificationStatus.running])
+            )
+        ).all()
+        for verification in interrupted:
+            verification.status = VerificationStatus.failed
+            verification.error = INTERRUPTED
+            db.add(
+                AuditLog(
+                    actor="system",
+                    action="verification_failed",
+                    entity_type="application",
+                    entity_id=verification.application_id,
+                    detail={"error": INTERRUPTED},
+                )
+            )
+            logger.warning("Verification %s interrupted", verification.id)
 
         stale = db.scalars(
             select(Assessment).where(

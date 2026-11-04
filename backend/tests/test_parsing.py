@@ -189,6 +189,7 @@ def audit_actions(application_id):
         rows = (
             db.query(AuditLog)
             .filter_by(entity_type="application", entity_id=application_id)
+            .filter(~AuditLog.action.like("verification_%"))  # covered by test_verification_api
             .order_by(AuditLog.id)
             .all()
         )

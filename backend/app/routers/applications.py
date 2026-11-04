@@ -11,6 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from agents.assessment.claims import extract_claims
 from agents.parsing.extract import extract_text_and_links
 from agents.parsing.links import merge_links, normalise_url
 from agents.parsing.schema import Link
@@ -36,6 +37,16 @@ from ..schemas import (
     AssessmentStarted,
     IdentityOut,
     SubmittedApplicationOut,
+    VerificationOut,
+    VerificationStarted,
+)
+from ..verification_service import (
+    IN_PROGRESS as VERIFICATION_IN_PROGRESS,
+)
+from ..verification_service import (
+    begin_verification,
+    request_log,
+    run_verification,
 )
 from .public import hash_token, is_accepting
 from .rubrics import current_rubric
@@ -45,7 +56,7 @@ router = APIRouter(prefix="/api/jobs", tags=["applications"])
 applications_router = APIRouter(prefix="/api/applications", tags=["applications"])
 
 MAX_CV_BYTES = 5 * 1024 * 1024
-CONSENT_VERSION = "v1"
+CONSENT_VERSION = "v2"  # v2 adds the sentence about checking the links the candidate gives
 PARSED_STATUSES = ("parsed", "partial")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # form field -> link kind
@@ -144,6 +155,23 @@ def auto_assess_in_background(application_id: int) -> None:
     assess_in_background(application_id)
 
 
+def verify_in_background(application_id: int) -> None:
+    """Verification, then assessment (which re-ranks the job). Neither raises.
+
+    Marks the verification pending first unless the caller already did (the re-verify endpoint)."""
+    with SessionLocal() as db:
+        application = db.get(Application, application_id)
+        if application is None:
+            return
+        if application.verification is None or (
+            application.verification.status not in VERIFICATION_IN_PROGRESS
+        ):
+            begin_verification(db, application, "system")
+            db.commit()
+    run_verification(application_id)
+    auto_assess_in_background(application_id)
+
+
 def parse_in_background(application_id: int, raw_text: str, uris: list[str]) -> None:
     """Run the slow model step with its own session; never raises."""
     with SessionLocal() as db:
@@ -155,7 +183,7 @@ def parse_in_background(application_id: int, raw_text: str, uris: list[str]) -> 
             profile, status, error = ProfileSchema(), "failed", f"{type(exc).__name__}: {exc}"
         _finish_parse(db, application_id, profile, raw_text, status, error)
     if status in PARSED_STATUSES:
-        auto_assess_in_background(application_id)
+        verify_in_background(application_id)
 
 
 def reparse_in_background(application_id: int, cv_path: str) -> None:
@@ -185,6 +213,7 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
     for application in applications:
         out = _to_out(application)
         assessment = application.assessment
+        verification = application.verification
         rows.append(
             {
                 "id": application.id,
@@ -199,6 +228,11 @@ def list_applications(job_id: int, db: Session = Depends(get_db)):
                 "coverage": assessment.coverage if assessment else None,
                 "fit_adjusted": assessment.fit_adjusted if assessment else None,
                 "flag_count": len(assessment.flags) if assessment else 0,
+                "verification_status": verification.status.value if verification else None,
+                "verification_mode": verification.mode if verification else None,
+                "externally_supported": (verification.counts or {}).get("externally_supported", 0)
+                if verification
+                else 0,
             }
         )
     return rows
@@ -491,3 +525,71 @@ def reveal_identity(application_id: int, db: Session = Depends(get_db)):
     db.commit()
     candidate = application.candidate
     return {"name": candidate.name, "email": candidate.email, "phone": application.phone}
+
+
+# ---------- verification ----------
+@applications_router.post(
+    "/{application_id}/verify", status_code=202, response_model=VerificationStarted
+)
+def verify_application(
+    application_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
+):
+    """Check the claims against public sources again, then re-assess (which re-ranks)."""
+    application = db.get(Application, application_id)
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    status = application.profile.data.get("parse_status") if application.profile else None
+    if status not in PARSED_STATUSES:
+        raise HTTPException(
+            status_code=409, detail="The CV has not been parsed yet; it cannot be verified"
+        )
+    if application.verification and application.verification.status in VERIFICATION_IN_PROGRESS:
+        raise HTTPException(status_code=409, detail="A verification is already in progress")
+    if application.assessment and application.assessment.status in IN_PROGRESS:
+        raise HTTPException(status_code=409, detail="An assessment is in progress; try again soon")
+    begin_verification(db, application, "recruiter")
+    db.commit()
+    background_tasks.add_task(verify_in_background, application_id)
+    return {"status": application.verification.status.value, "mode": application.verification.mode}
+
+
+@applications_router.get("/{application_id}/verification", response_model=VerificationOut)
+def get_verification(application_id: int, db: Session = Depends(get_db)):
+    application = db.get(Application, application_id)
+    if application is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    verification = application.verification
+    if verification is None:
+        return {"status": "none"}
+    results = verification.results or {}
+    final = {
+        e.claim_id: e.verdict.value
+        for e in db.scalars(
+            select(EvidenceRecord).where(EvidenceRecord.application_id == application_id)
+        )
+    }
+    claims = (
+        extract_claims(application.profile.data, application.profile.links)
+        if application.profile
+        else []
+    )
+    return {
+        "status": verification.status.value,
+        "mode": verification.mode,
+        "started_at": verification.started_at,
+        "finished_at": verification.finished_at,
+        "error": verification.error,
+        "counts": verification.counts or {},
+        "claims": [
+            {
+                "claim_id": c.id,
+                "kind": c.kind,
+                "section": c.section,
+                "text": c.text,
+                "verdict": final.get(c.id),
+                "results": results.get(c.id, []),
+            }
+            for c in claims
+        ],
+        "requests": request_log(db, application_id),
+    }
