@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     # Self-hosted model served by Ollama. No external AI service is used.
     llm_base_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:3b"
+    # Longest answer to ask for, in tokens. Stops a small model that starts to repeat itself.
+    llm_max_tokens: int = 1500
+    # Extra attempts when the model server answers with a 5xx error (its runner restarts now and
+    # then, for instance when memory is short).
+    llm_server_retries: int = 2
     # Cache model answers on disk, keyed by model, prompt and temperature. Off for the server;
     # the evaluation harness turns it on.
     llm_cache: bool = False
@@ -19,7 +24,6 @@ class Settings(BaseSettings):
 
     # How the section agents turn evidence into levels: "holistic", "checklist" or "hybrid".
     assessment_mode: str = "hybrid"
-
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
 

@@ -196,6 +196,8 @@ def test_model_calls_are_serialised_by_a_global_lock(monkeypatch):
     guard = threading.Lock()
 
     class Response:
+        status_code = 200
+
         def raise_for_status(self):
             pass
 

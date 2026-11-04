@@ -5,11 +5,16 @@ from backend.app.config import settings
 
 
 class FakeResponse:
-    def __init__(self, text):
+    def __init__(self, text, status_code=200):
         self._text = text
+        self.status_code = status_code
 
     def raise_for_status(self):
-        pass
+        if self.status_code >= 400:
+            request = llm.httpx.Request("POST", "http://x")
+            raise llm.httpx.HTTPStatusError(
+                "error", request=request, response=llm.httpx.Response(self.status_code)
+            )
 
     def json(self):
         return {"response": self._text}
@@ -74,3 +79,41 @@ def test_corrupt_cache_entry_is_ignored(served, tmp_path):
     assert llm.generate_json("hello", temperature=0.1) == '{"n": 1}'
     assert llm.generate_json("hello", temperature=0.1) == '{"n": 1}'
     assert len(served) == 1
+
+
+def test_a_server_error_is_retried_and_a_later_success_is_returned(monkeypatch):
+    monkeypatch.setattr(llm, "SERVER_RETRY_PAUSE", 0)
+    monkeypatch.setattr(settings, "llm_cache", False)
+    answers = iter([FakeResponse("", 500), FakeResponse("", 503), FakeResponse('{"ok": 1}')])
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: next(answers))
+    assert llm.generate_json("hello") == '{"ok": 1}'
+
+
+def test_a_persistent_server_error_is_raised_after_the_retries(monkeypatch):
+    monkeypatch.setattr(llm, "SERVER_RETRY_PAUSE", 0)
+    monkeypatch.setattr(settings, "llm_cache", False)
+    monkeypatch.setattr(settings, "llm_server_retries", 1)
+    calls = []
+
+    def post(*args, **kwargs):
+        calls.append(1)
+        return FakeResponse("", 500)
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    with pytest.raises(llm.httpx.HTTPStatusError):
+        llm.generate_json("hello")
+    assert len(calls) == 2
+
+
+def test_a_client_error_is_not_retried(monkeypatch):
+    monkeypatch.setattr(settings, "llm_cache", False)
+    calls = []
+
+    def post(*args, **kwargs):
+        calls.append(1)
+        return FakeResponse("", 404)
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    with pytest.raises(llm.httpx.HTTPStatusError):
+        llm.generate_json("hello")
+    assert len(calls) == 1
