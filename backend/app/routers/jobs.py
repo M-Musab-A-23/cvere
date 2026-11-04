@@ -7,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import auth
+from ..access import is_staff, visible_job
 from ..audit import record
 from ..db import get_db
-from ..models import Job, JobStatus, User
+from ..models import Job, JobInterviewer, JobStatus, User
 from ..schemas import JobCreate, JobOut
 from .rubrics import current_rubric
 
@@ -38,14 +39,18 @@ def create_job(payload: JobCreate, user: User = Depends(auth.staff), db: Session
     return job
 
 
-@router.get("", response_model=list[JobOut], dependencies=[Depends(auth.anyone)])
-def list_jobs(db: Session = Depends(get_db)):
-    return db.scalars(select(Job).order_by(Job.created_at.desc(), Job.id.desc())).all()
+@router.get("", response_model=list[JobOut])
+def list_jobs(user: User = Depends(auth.anyone), db: Session = Depends(get_db)):
+    """Every job for staff; for an interviewer, only the jobs they are assigned to."""
+    query = select(Job).order_by(Job.created_at.desc(), Job.id.desc())
+    if not is_staff(user):
+        query = query.join(JobInterviewer).where(JobInterviewer.user_id == user.id)
+    return db.scalars(query).all()
 
 
-@router.get("/{job_id}", response_model=JobOut, dependencies=[Depends(auth.anyone)])
-def get_job(job_id: int, db: Session = Depends(get_db)):
-    return _get_job(db, job_id)
+@router.get("/{job_id}", response_model=JobOut)
+def get_job(job_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)):
+    return visible_job(db, user, job_id)
 
 
 @router.put("/{job_id}", response_model=JobOut)

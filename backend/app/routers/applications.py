@@ -18,7 +18,7 @@ from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
 
 from .. import auth, queue_service
-from ..access import can_see, visible_application
+from ..access import can_see, visible_application, visible_job
 from ..assessment_service import IN_PROGRESS, begin_assessment
 from ..audit import record
 from ..config import settings
@@ -139,8 +139,7 @@ def _to_out(application: Application, job: dict | None = None) -> dict:
 def list_applications(
     job_id: int, user: User = Depends(auth.anyone), db: Session = Depends(get_db)
 ):
-    if db.get(Job, job_id) is None:
-        raise HTTPException(status_code=404, detail="Job not found")
+    visible_job(db, user, job_id)
     applications = db.scalars(
         select(Application)
         .where(Application.job_id == job_id)

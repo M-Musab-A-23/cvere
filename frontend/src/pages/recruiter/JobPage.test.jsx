@@ -38,10 +38,10 @@ describe("what each role sees of a job", () => {
     expect(api.rubrics).not.toHaveBeenCalled();
   });
 
-  it("a recruiter gets the rubric, applications and ranking tabs, the board link and job actions", async () => {
+  it("a recruiter gets the rubric, applications, ranking and interviews tabs, the board link and job actions", async () => {
     renderAs("recruiter", <JobPage />, "/recruiter/jobs/1");
     expect(await screen.findByRole("heading", { name: "Lecturer" })).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Job and rubric", "Applications", "Ranking"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Job and rubric", "Applications", "Ranking", "Interviews"]);
     expect(screen.getByRole("link", { name: "Pipeline board" })).toHaveAttribute("href", "/recruiter/jobs/1/board");
     expect(screen.getByRole("button", { name: "Close job" })).toBeInTheDocument();
   });

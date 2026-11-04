@@ -173,6 +173,13 @@ class Job(Base):
         back_populates="job", cascade="all, delete-orphan"
     )
     applications: Mapped[list["Application"]] = relationship(back_populates="job")
+    interviewer_links: Mapped[list["JobInterviewer"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
+
+    @property
+    def interviewer_ids(self) -> set[int]:
+        return {link.user_id for link in self.interviewer_links}
 
     @property
     def application_count(self) -> int:
@@ -181,6 +188,24 @@ class Job(Base):
     @property
     def shortlist_goal(self) -> int:
         return DEFAULT_SHORTLIST_TARGET if self.shortlist_target is None else self.shortlist_target
+
+
+class JobInterviewer(Base):
+    """An interviewer assigned to a job (M7). Interviewers see only the jobs they are assigned to,
+    and of those only the candidates in the interview stages."""
+
+    __tablename__ = "job_interviewers"
+    __table_args__ = (
+        UniqueConstraint("job_id", "user_id", name="uq_job_interviewers_job_id_user_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    assigned_by: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    job: Mapped[Job] = relationship(back_populates="interviewer_links")
+    user: Mapped[User] = relationship()
 
 
 class RubricStatus(str, enum.Enum):

@@ -9,7 +9,14 @@ from fastapi.testclient import TestClient
 from backend.app.db import SessionLocal
 from backend.app.main import app
 from backend.app.models import AuditLog, Note
-from backend.tests.helpers import login_as, make_user, new_open_job, seed_assessed
+from backend.tests.helpers import (
+    application_job,
+    assigned_interviewer,
+    login_as,
+    make_user,
+    new_open_job,
+    seed_assessed,
+)
 
 
 @pytest.fixture
@@ -102,8 +109,9 @@ def test_a_note_belongs_to_its_application(client, application):
 
 
 def test_interviewers_note_shortlisted_candidates_only(client, application):
-    screened = seed_assessed(new_open_job(client), "Cy Screened", [3, 3, 3, 3], stage="screened")
-    login_as(client, make_user("interviewer"))
+    job = application_job(application)
+    screened = seed_assessed(job, "Cy Screened", [3, 3, 3, 3], stage="screened")
+    login_as(client, assigned_interviewer(job))
     assert client.post(url(application), json={"body": "Asked about testing."}).status_code == 201
     assert client.get(url(screened)).status_code == 404
     assert client.post(url(screened), json={"body": "x"}).status_code == 404
