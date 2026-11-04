@@ -6,10 +6,14 @@ from datetime import date
 from .agents import SectionResult, run_section
 from .aggregate import Aggregate, Evidence, aggregate
 from .blind import Identity, blind_claims
+from .checklist import run_section_checklist
 from .claims import SECTIONS, Claim, extract_claims
 from .corroborate import Corroboration, corroborate
 
-MODES = ("holistic",)
+# holistic: the model picks a level per dimension. checklist: the model answers yes/no questions
+# about each anchor and code derives the level. hybrid: checklist, checked against features
+# counted from the claims.
+MODES = ("holistic", "checklist")
 DEFAULT_MODE = "holistic"
 
 
@@ -44,7 +48,12 @@ def assess_profile(
     sections, model_down = [], False
     for section in SECTIONS:
         in_section = [c for c in blinded if c.section == section]
-        result = run_section(section, in_section, verdicts, dimensions, model_down)
+        if mode == "holistic":
+            result = run_section(section, in_section, verdicts, dimensions, model_down)
+        else:
+            result = run_section_checklist(
+                section, in_section, verdicts, dimensions, model_down, today
+            )
         if result is None:
             continue
         model_down = model_down or result.model_down
