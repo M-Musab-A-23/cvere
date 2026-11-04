@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     # (evaluation/README.md), at about twice the number of calls.
     checklist_batch_size: int = 2
 
+    # Credential verification (M5): "off" checks nothing, "offline" runs only the checks that need
+    # no network, "online" also reads the public links the candidate gave and a few fixed public
+    # APIs. The .env file or environment sets it; tests run with "off".
+    verification_mode: Literal["off", "offline", "online"] = "online"
+    # Optional; raises GitHub's hourly request limit. Sent to api.github.com only.
+    github_token: str = ""
+    http_cache_dir: str = "data/cache/http"
+    # Minimum seconds between two requests to the same domain.
+    http_rate_interval: float = 1.0
+    # Refuse links whose host resolves to a private or local address.
+    verification_resolve_hosts: bool = True
+
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
 
