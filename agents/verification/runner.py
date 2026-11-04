@@ -25,8 +25,11 @@ MODES = ("off", "offline", "online")
 def default_verifiers() -> list[Verifier]:
     """In the order they run. Later verifiers may use what earlier ones put in `context.state`:
     the GitHub profile check runs before the repository and skill checks."""
+    from .certificate import CertificateVerifier
     from .github_profile import GitHubProfileVerifier
     from .github_repo import GitHubRepoVerifier
+    from .liveness import LinkLivenessVerifier
+    from .publication import PublicationVerifier
     from .skill_from_code import SkillFromCodeVerifier
 
     return [
@@ -35,6 +38,9 @@ def default_verifiers() -> list[Verifier]:
         GitHubProfileVerifier(),
         GitHubRepoVerifier(),
         SkillFromCodeVerifier(),
+        LinkLivenessVerifier(),
+        CertificateVerifier(),
+        PublicationVerifier(),
     ]
 
 
