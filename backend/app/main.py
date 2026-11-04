@@ -27,8 +27,10 @@ from .routers import (
     jobs,
     notes,
     public,
+    public_interviews,
     ranking,
     rubrics,
+    scheduling,
     users,
 )
 from .routers import queue as queue_router
@@ -66,6 +68,7 @@ app.include_router(board.router)
 app.include_router(interviewers.router)
 app.include_router(interview_plan.router)
 app.include_router(interviews.router)
+app.include_router(scheduling.router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)
@@ -76,6 +79,7 @@ app.include_router(ranking.applications_router)
 app.include_router(rubrics.router)
 app.include_router(rubrics.rubrics_router)
 app.include_router(public.router)
+app.include_router(public_interviews.router)
 
 
 @app.get("/api/health")

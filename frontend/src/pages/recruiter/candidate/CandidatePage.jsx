@@ -31,7 +31,7 @@ const STAGE_LABELS = {
   screened: "Screened",
   shortlisted: "Shortlisted",
   rejected: "Rejected",
-  scheduled: "Interview scheduled",
+  interview_scheduled: "Interview scheduled",
   interviewed: "Interviewed",
   decided: "Decided",
 };

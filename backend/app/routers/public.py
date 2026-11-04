@@ -20,11 +20,18 @@ STAGE_LABELS = {
     ApplicationStage.applied: "Received",
     ApplicationStage.screened: "Under review",
     ApplicationStage.shortlisted: "Under review",
-    ApplicationStage.scheduled: "Interview",
+    ApplicationStage.interview_scheduled: "Interview",
     ApplicationStage.interviewed: "Interview",
     ApplicationStage.decided: "Decision made",
     ApplicationStage.rejected: "Decision made",
 }
+
+
+def stage_label(application: Application) -> str:
+    """A shortlisted candidate who has been invited to an interview sees "Interview" too."""
+    if application.stage == ApplicationStage.shortlisted and application.invitations:
+        return "Interview"
+    return STAGE_LABELS[application.stage]
 
 
 def hash_token(token: str) -> str:
@@ -102,9 +109,12 @@ def application_by_token(db: Session, token: str) -> Application:
 
 @router.get("/applications/status/{token}")
 def application_status(token: str, db: Session = Depends(get_db)):
+    from .public_interviews import interviews_out
+
     application = application_by_token(db, token)
     return {
         "job_title": application.job.title,
         "submitted_at": application.created_at,
-        "stage_label": STAGE_LABELS[application.stage],
+        "stage_label": stage_label(application),
+        "interviews": interviews_out(db, application),
     }

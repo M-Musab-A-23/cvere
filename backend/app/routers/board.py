@@ -22,7 +22,7 @@ COLUMNS = [
     {
         "key": "interview",
         "label": "Interview",
-        "stages": ["scheduled", "interviewed"],
+        "stages": ["interview_scheduled", "interviewed"],
         "disabled": True,
         "note": "Coming in M7",
     },
