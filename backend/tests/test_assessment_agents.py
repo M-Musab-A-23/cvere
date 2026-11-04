@@ -321,6 +321,26 @@ def test_contradicted_claims_are_flagged():
     ]
 
 
+def test_unconfirmed_ownership_is_flagged_apart_from_contradictions_and_changes_no_level():
+    sections = [sec("e", res("a", 3, ["c"]))]
+    plain = agg([dim("a")], sections, {"c": Evidence("unverifiable", 0.3)})
+    owned = agg(
+        [dim("a")], sections, {"c": Evidence("unverifiable", 0.3, flags=["ownership_check"])}
+    )
+    kinds = [f["type"] for f in owned.flags]
+    assert "ownership_check" in kinds and "contradicted_claim" not in kinds
+    flag = next(f for f in owned.flags if f["type"] == "ownership_check")
+    assert flag["claim_id"] == "c" and "Check with candidate" in flag["detail"]
+    assert [(o.level, o.confidence) for o in owned.outcomes] == [
+        (o.level, o.confidence) for o in plain.outcomes
+    ]
+    assert not [f for f in plain.flags if f["type"] == "ownership_check"]
+    supported = agg(
+        [dim("a")], sections, {"c": Evidence("supported", 0.9, flags=["ownership_check"])}
+    )
+    assert not [f for f in supported.flags if f["type"] == "ownership_check"]
+
+
 def test_overall_fit_renormalises_over_scored_dimensions_and_reports_coverage():
     dims = [dim("a", weight=0.5), dim("b", weight=0.3), dim("c", weight=0.2)]
     sections = [sec("e", res("a", 4, ["s"]), res("b", 2, ["s"]), res("c", None, []))]

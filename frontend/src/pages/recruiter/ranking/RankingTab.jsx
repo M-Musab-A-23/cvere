@@ -86,6 +86,11 @@ function Explanation({ item, rankAbove }) {
           {e.contradicted_claims.map((f, i) => (
             <li key={`c${i}`}>{f.detail} (claim {f.claim_id})</li>
           ))}
+          {(e.ownership_checks ?? []).map((f, i) => (
+            <li key={`o${i}`}>
+              <span className="badge badge--warn">Check with candidate</span> {f.detail} (claim {f.claim_id})
+            </li>
+          ))}
           {item.suggestion_reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
@@ -342,7 +347,8 @@ export default function RankingTab({ jobId }) {
                           </td>
                           <td>
                             {hasFlag(item, "must_have_gap") && <span className="badge badge--warn">Must-have gap</span>}{" "}
-                            {hasFlag(item, "contradicted_claim") && <span className="badge badge--danger">Contradicted</span>}
+                            {hasFlag(item, "contradicted_claim") && <span className="badge badge--danger">Contradicted</span>}{" "}
+                            {hasFlag(item, "ownership_check") && <span className="badge badge--warn">Check with candidate</span>}
                           </td>
                           <td>{STAGES[item.stage] ?? item.stage}</td>
                           <td>

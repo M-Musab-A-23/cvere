@@ -47,7 +47,10 @@ const FIELD = [
   candidate(1, { tier: "strong_match", suggested: true }),
   candidate(2, { tie_group: 1 }),
   candidate(3, { tie_group: 1, flags: [{ type: "must_have_gap", detail: "Must-have 'SQL': level 1." }] }),
-  candidate(4, { stability: { min_rank: 2, max_rank: 7, label: "sensitive" } }),
+  candidate(4, {
+    stability: { min_rank: 2, max_rank: 7, label: "sensitive" },
+    flags: [{ type: "ownership_check", claim_id: "proj-0", detail: "Check with candidate: not listed." }],
+  }),
   candidate(5, { flags: [{ type: "contradicted_claim", claim_id: "exp-0", detail: "The CV contradicts itself." }] }),
 ];
 
@@ -113,6 +116,8 @@ describe("RankingTab", () => {
     expect(within(row("CV-000004")).getByText("sensitive")).toBeInTheDocument();
     expect(within(row("CV-000003")).getByText("Must-have gap")).toBeInTheDocument();
     expect(within(row("CV-000005")).getByText("Contradicted")).toBeInTheDocument();
+    expect(within(row("CV-000004")).getByText("Check with candidate")).toBeInTheDocument();
+    expect(within(row("CV-000004")).queryByText("Contradicted")).not.toBeInTheDocument();
     expect(within(row("CV-000001")).getByRole("img", { name: /plausible range/ })).toBeInTheDocument();
   });
 

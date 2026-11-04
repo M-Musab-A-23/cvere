@@ -81,7 +81,10 @@ function FlagList({ flags }) {
     <Alert variant="warning" title={`${flags.length} ${flags.length === 1 ? "flag" : "flags"} for review`}>
       <ul>
         {flags.map((flag, i) => (
-          <li key={`${flag.type}-${i}`}>{flag.detail}</li>
+          <li key={`${flag.type}-${i}`}>
+            {flag.type === "ownership_check" && <span className="badge badge--warn">Check with candidate</span>}{" "}
+            {flag.detail}
+          </li>
         ))}
       </ul>
       <p className="muted">Flags are signals for you to look at. They never reject a candidate.</p>

@@ -23,6 +23,10 @@ internal verdict stays; the reason and confidence of the winner are used otherwi
 So an external check that supports a claim beats the CV; one that contradicts it beats everything;
 and one that could not check anything never lowers an internal "supported" or "partly_supported".
 
+A result may also carry flags (for instance "ownership_check" from `github_repo`). Flags do not
+take part in the table: they are kept in `verifications` and the assessment turns them into
+recruiter flags, apart from the "contradicted_claim" flag.
+
 Every source stays on record: `verified_by` lists "cv_internal" and each verifier that ran, and
 `verifications` keeps each verifier's full result.
 """

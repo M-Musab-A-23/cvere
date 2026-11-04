@@ -3,8 +3,12 @@
 A verifier looks at one claim and reports a verdict with a reason. The rules every verifier
 follows:
 
-* "contradicted" needs positive evidence of a mismatch. A check that fails, is blocked, finds
-  nothing or hits a private page is "unverifiable", never "contradicted".
+* "contradicted" needs positive evidence that the claim itself is false (a DOI that belongs to a
+  clearly different work, a certificate naming someone else, impossible dates). A check that
+  fails, is blocked, finds nothing or hits a private page is "unverifiable", never
+  "contradicted". Not finding the candidate among a repository's owners and contributors proves
+  nothing about the claim (the work may sit under another account), so it is "unverifiable" with
+  the flag "ownership_check".
 * Only links the candidate supplied and the fixed public APIs named in the verifier are read.
 * Nothing about the candidate is sent in a request.
 """
@@ -43,6 +47,8 @@ class VerificationResult:
     verifier: str = ""
     needs_network: bool = False
     notes: list[str] = field(default_factory=list)
+    # Signals for the recruiter that are not a verdict, for instance "ownership_check".
+    flags: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.verdict not in VERDICTS:
@@ -59,6 +65,7 @@ class VerificationResult:
             "reason": self.reason,
             "evidence": self.evidence,
             "notes": self.notes,
+            "flags": self.flags,
             "checked_at": self.checked_at.isoformat(timespec="seconds"),
         }
 
@@ -73,6 +80,7 @@ class VerificationResult:
             verifier=data.get("verifier", ""),
             needs_network=data.get("needs_network", False),
             notes=data.get("notes", []),
+            flags=data.get("flags", []),
         )
 
 

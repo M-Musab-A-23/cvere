@@ -24,6 +24,7 @@ class Evidence:
     verdict: str
     confidence: float
     external: bool = False  # supported by a check that read an outside source
+    flags: list[str] = field(default_factory=list)  # verifier flags such as "ownership_check"
 
 
 @dataclass
@@ -183,6 +184,18 @@ def aggregate(
                     "type": "contradicted_claim",
                     "claim_id": claim_id,
                     "detail": "The CV contradicts itself on this entry.",
+                }
+            )
+
+        elif "ownership_check" in item.flags and item.verdict != "supported":
+            flags.append(
+                {
+                    "type": "ownership_check",
+                    "claim_id": claim_id,
+                    "detail": (
+                        "Check with candidate: the linked repository is not listed under their "
+                        "GitHub account. This does not mean the claim is false."
+                    ),
                 }
             )
 

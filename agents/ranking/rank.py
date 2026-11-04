@@ -277,6 +277,7 @@ def explain(candidate: CandidateInput, above: CandidateInput | None, config: dic
         "contradicted_claims": [
             f for f in candidate.flags if f.get("type") == "contradicted_claim"
         ],
+        "ownership_checks": [f for f in candidate.flags if f.get("type") == "ownership_check"],
         "coverage": candidate.coverage,
     }
 
@@ -300,6 +301,12 @@ def suggest(ordered: list[dict], target: int) -> None:
         if contradicted:
             item["suggestion_reasons"].append(
                 f"Check: the CV contradicts itself on {len(contradicted)} claim(s)"
+            )
+        ownership = item["explanation"]["ownership_checks"]
+        if ownership:
+            item["suggestion_reasons"].append(
+                f"Check with candidate: ownership of {len(ownership)} linked repository(ies) "
+                "is not confirmed"
             )
 
 
