@@ -24,6 +24,10 @@ class Settings(BaseSettings):
 
     # How the section agents turn evidence into levels: "holistic", "checklist" or "hybrid".
     assessment_mode: str = "hybrid"
+    # Dimensions per model call in checklist and hybrid mode; 0 puts a whole section in one call.
+    # A 3B model answers two at a time reliably and falls into one repeated answer at eight.
+    checklist_batch_size: int = 2
+
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
 
