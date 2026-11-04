@@ -5,6 +5,7 @@ import Button from "../../components/Button.jsx";
 import DimensionTable from "../../components/DimensionTable.jsx";
 import { Loading } from "../../components/Spinner.jsx";
 import VerdictBadge from "../../components/VerdictBadge.jsx";
+import VerificationTab from "./VerificationTab.jsx";
 import { api } from "../../api.js";
 import { formatElapsed, parseServerDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
@@ -36,6 +37,11 @@ function useElapsed(startedAt, active) {
   return seconds;
 }
 
+export function checkedBy(verifiedBy) {
+  const list = Array.isArray(verifiedBy) ? verifiedBy : verifiedBy ? [verifiedBy] : [];
+  return list.join(", ");
+}
+
 function EvidenceTab({ evidence }) {
   return (
     <div className="stack">
@@ -48,10 +54,10 @@ function EvidenceTab({ evidence }) {
             <ul className="evidence-list">
               {items.map((item) => (
                 <li key={item.claim_id}>
-                  <VerdictBadge verdict={item.verdict} /> <span>{item.text}</span>
+                  <VerdictBadge verdict={item.verdict} external={item.externally_supported} /> <span>{item.text}</span>
                   <div className="muted">
                     {item.reason}
-                    {item.verified_by && ` (checked by ${item.verified_by})`}
+                    {checkedBy(item.verified_by) && ` (checked by ${checkedBy(item.verified_by)})`}
                   </div>
                   {item.notes?.map((note) => (
                     <div key={note} className="muted">
@@ -143,6 +149,17 @@ export default function ApplicationPage() {
   const app = application.data;
   const canAssess = ["parsed", "partial"].includes(app?.parse_status) && !running;
   const fit = result?.overall_fit;
+  const hasScores = Boolean(result && result.dimensions.length > 0);
+  const parsed = ["parsed", "partial"].includes(app?.parse_status);
+  // Without scores (no rubric yet, or not assessed) the verification is still worth looking at.
+  const tabs = hasScores
+    ? [
+        ["scores", "Dimensions"],
+        ["evidence", "Evidence"],
+        ["verification", "Verification"],
+      ]
+    : [["verification", "Verification"]];
+  const activeTab = hasScores ? tab : "verification";
 
   return (
     <div className="stack">
@@ -195,7 +212,7 @@ export default function ApplicationPage() {
         <Alert variant="info">This application has not been assessed yet.</Alert>
       )}
 
-      {result && result.dimensions.length > 0 && (
+      {hasScores && (
         <>
           <section className="card summary" aria-label="Summary">
             <div>
@@ -231,40 +248,41 @@ export default function ApplicationPage() {
           </section>
 
           <FlagList flags={result.flags} />
+        </>
+      )}
 
+      {parsed && (
+        <>
           <div className="tabs" role="tablist">
-            {[
-              ["scores", "Dimensions"],
-              ["evidence", "Evidence"],
-            ].map(([id, label]) => (
+            {tabs.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
-                aria-selected={tab === id}
-                className={`tab ${tab === id ? "tab--on" : ""}`.trim()}
+                aria-selected={activeTab === id}
+                className={`tab ${activeTab === id ? "tab--on" : ""}`.trim()}
                 onClick={() => setTab(id)}
               >
                 {label}
               </button>
             ))}
           </div>
-          {tab === "scores" ? (
-            <DimensionTable dimensions={result.dimensions} />
-          ) : (
-            <EvidenceTab evidence={result.evidence} />
-          )}
-          {result.notes?.length > 0 && (
-            <details>
-              <summary>Assessment notes ({result.notes.length})</summary>
-              <ul className="muted">
-                {result.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            </details>
+          {activeTab === "scores" && <DimensionTable dimensions={result.dimensions} />}
+          {activeTab === "evidence" && <EvidenceTab evidence={result.evidence} />}
+          {activeTab === "verification" && (
+            <VerificationTab applicationId={applicationId} canVerify={!running} onTick={reloadAll} />
           )}
         </>
+      )}
+      {hasScores && result.notes?.length > 0 && (
+        <details>
+          <summary>Assessment notes ({result.notes.length})</summary>
+          <ul className="muted">
+            {result.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

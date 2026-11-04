@@ -316,6 +316,27 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+.badge--verified {
+  margin-left: 0.25rem;
+  background: transparent;
+  color: var(--ok);
+  border: 1px solid currentColor;
+  font-size: 0.75em;
+}
+.verification-claim {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+.verification-result {
+  margin: 0.4rem 0 0 1rem;
+}
+.verification-result a {
+  word-break: break-all;
+}
+.request-log {
+  font-size: 0.85em;
+  width: 100%;
+}
 .spinner {
   display: inline-block;
   width: 1.1em;

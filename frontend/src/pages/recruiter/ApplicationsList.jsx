@@ -30,7 +30,10 @@ export default function ApplicationsList({ jobId }) {
 
   // Parsing runs in the background; keep refreshing while any application is pending.
   const pending = rows?.some(
-    (r) => r.parse_status === "pending" || ["pending", "running"].includes(r.assessment_status)
+    (r) =>
+      r.parse_status === "pending" ||
+      ["pending", "running"].includes(r.assessment_status) ||
+      ["pending", "running"].includes(r.verification_status)
   );
   useEffect(() => {
     if (!pending) return undefined;
@@ -66,6 +69,7 @@ export default function ApplicationsList({ jobId }) {
                 <th scope="col">Name</th>
                 <th scope="col">Submitted</th>
                 <th scope="col">CV parsing</th>
+                <th scope="col">Verification</th>
                 <th scope="col">Assessment</th>
                 <th scope="col" title="Weighted level of every rubric dimension on a 0 to 100 scale; dimensions without evidence count as 0. The list is sorted by this.">
                   Fit (adjusted)
@@ -92,6 +96,18 @@ export default function ApplicationsList({ jobId }) {
                   <td>
                     <StatusBadge status={row.parse_status} />
                     {row.parse_error && <div className="muted">{row.parse_error}</div>}
+                  </td>
+                  <td>
+                    {row.verification_status ? (
+                      <>
+                        <StatusBadge status={row.verification_status} />
+                        {row.verification_status === "done" && (
+                          <div className="muted">{row.externally_supported ?? 0} confirmed</div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="muted">–</span>
+                    )}
                   </td>
                   <td>
                     {row.assessment_status ? (

@@ -7,7 +7,17 @@ const VERDICTS = {
   unchecked: { label: "Unchecked", tone: "" },
 };
 
-export default function VerdictBadge({ verdict }) {
+// `external` marks a verdict that a check against an outside source (not just the CV) supports.
+export default function VerdictBadge({ verdict, external = false }) {
   const { label, tone } = VERDICTS[verdict] ?? { label: verdict, tone: "" };
-  return <span className={`badge ${tone ? `badge--${tone}` : ""}`.trim()}>{label}</span>;
+  return (
+    <>
+      <span className={`badge ${tone ? `badge--${tone}` : ""}`.trim()}>{label}</span>
+      {external && (
+        <span className="badge badge--verified" title="Confirmed by a public source, not only by the CV">
+          <span aria-hidden="true">✓ </span>verified
+        </span>
+      )}
+    </>
+  );
 }

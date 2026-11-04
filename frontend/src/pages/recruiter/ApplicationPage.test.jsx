@@ -111,6 +111,55 @@ function renderPage() {
   );
 }
 
+describe("ApplicationPage verification", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(api, "application").mockResolvedValue({ id: 7, job_id: 1, parse_status: "parsed" });
+    vi.spyOn(api, "assessment").mockResolvedValue({
+      ...assessment,
+      evidence: [
+        {
+          ...evidence("proj-0", "supported", "Built Shop."),
+          verified_by: ["cv_internal", "github_repo"],
+          externally_supported: true,
+        },
+      ],
+    });
+    vi.spyOn(api, "verification").mockResolvedValue({
+      status: "done",
+      mode: "online",
+      counts: { checks: 1, supported: 1, partly_supported: 0, contradicted: 0, unverifiable: 0, externally_supported: 1 },
+      claims: [],
+      requests: [],
+    });
+  });
+
+  it("has a Verification tab, and the evidence tab marks externally verified claims", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <MemoryRouter initialEntries={["/recruiter/applications/7"]}>
+        <Routes>
+          <Route path="/recruiter/applications/:applicationId" element={<ApplicationPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await user.click(await screen.findByRole("tab", { name: "Evidence" }));
+    expect(container.querySelector(".badge--verified")).toHaveTextContent(/verified/);
+    expect(screen.getByText(/checked by cv_internal, github_repo/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Verification" }));
+    expect(await screen.findByTestId("verification-summary")).toHaveTextContent(/Online/);
+    expect(api.verification).toHaveBeenCalledWith("7");
+  });
+
+  it("offers the Verification tab even when nothing has been scored yet", async () => {
+    api.assessment.mockResolvedValue({ status: "none", flags: [], notes: [], dimensions: [], evidence: [] });
+    renderPage();
+    expect(await screen.findByRole("tab", { name: "Verification" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: "Dimensions" })).not.toBeInTheDocument();
+  });
+});
+
 describe("ApplicationPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
