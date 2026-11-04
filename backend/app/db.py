@@ -1,6 +1,10 @@
-"""Database engine, session factory and declarative base."""
+"""Database engine, session factory and declarative base.
 
-from sqlalchemy import create_engine, inspect, text
+The schema is created and changed only by Alembic migrations (backend/migrations); nothing here
+creates or alters tables. Run `alembic upgrade head` before starting the server.
+"""
+
+from sqlalchemy import MetaData, create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
@@ -9,9 +13,18 @@ _connect_args = {"check_same_thread": False} if settings.database_url.startswith
 engine = create_engine(settings.database_url, connect_args=_connect_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
+# Named constraints, so a migration can drop or change one on any database.
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
 
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 def get_db():
@@ -20,25 +33,3 @@ def get_db():
         yield db
     finally:
         db.close()
-
-
-def add_missing_columns(bind=engine) -> list[str]:
-    """Add columns that the models have but an existing table lacks (nullable ones only).
-
-    `create_all` creates missing tables but never alters existing ones, so a database made by an
-    earlier milestone would fail on a new column. Returns the "table.column" names added. To be
-    replaced by migrations once the schema settles."""
-    added = []
-    inspector = inspect(bind)
-    with bind.begin() as conn:
-        for table in Base.metadata.sorted_tables:
-            if not inspector.has_table(table.name):
-                continue
-            have = {c["name"] for c in inspector.get_columns(table.name)}
-            for column in table.columns:
-                if column.name in have or not column.nullable or column.primary_key:
-                    continue
-                kind = column.type.compile(dialect=bind.dialect)
-                conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN "{column.name}" {kind}'))
-                added.append(f"{table.name}.{column.name}")
-    return added

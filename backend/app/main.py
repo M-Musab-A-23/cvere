@@ -10,16 +10,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
-from .db import Base, add_missing_columns, engine
+from .db import engine
+from .migrate import check_schema_current
 from .recovery import recover_interrupted_jobs
 from .routers import applications, compare, jobs, public, ranking, rubrics
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Creates tables on first run. To be replaced by migrations once the schema settles.
-    Base.metadata.create_all(bind=engine)
-    add_missing_columns()
+    # The schema is made by `alembic upgrade head`, never here.
+    check_schema_current(engine)
     recover_interrupted_jobs()
     yield
 

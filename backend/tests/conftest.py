@@ -4,10 +4,17 @@ from pathlib import Path
 import httpx
 import pytest
 
-# Use a throwaway database for tests, and point the model client at a port with nothing on it.
-# The schema changes between milestones and create_all does not alter tables, so start clean.
-Path("test_cvere.db").unlink(missing_ok=True)
-os.environ["DATABASE_URL"] = "sqlite:///./test_cvere.db"
+# The tests run on a throwaway database that is built by the Alembic migrations, the same way a
+# real database is, so every run checks that the migrations produce the schema the models need
+# (and `alembic check` in CI checks that no model change is missing a migration). The default is a
+# SQLite file; TEST_DATABASE_URL points the run at another database, such as PostgreSQL in CI.
+# Whatever it is, it is emptied first, so its name must say it is for tests.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite:///./test_cvere.db")
+if TEST_DATABASE_URL.startswith("sqlite"):
+    Path("test_cvere.db").unlink(missing_ok=True)
+elif "test" not in TEST_DATABASE_URL.rsplit("/", 1)[-1].lower():
+    raise RuntimeError("TEST_DATABASE_URL must name a database with 'test' in its name")
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["LLM_BASE_URL"] = "http://127.0.0.1:1"
 # Most tests script the model with holistic-style answers; others select a mode themselves.
 os.environ["ASSESSMENT_MODE"] = "holistic"
@@ -17,6 +24,17 @@ os.environ["GITHUB_TOKEN"] = ""
 os.environ["HTTP_CACHE_DIR"] = "data/cache/test_http"
 os.environ["HTTP_RATE_INTERVAL"] = "0"
 os.environ["VERIFICATION_RESOLVE_HOSTS"] = "false"
+
+from sqlalchemy import text  # noqa: E402
+
+from backend.app.db import engine  # noqa: E402
+from backend.app.migrate import upgrade_to_head  # noqa: E402
+
+if engine.dialect.name != "sqlite":
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+upgrade_to_head(engine)
 
 # Background tasks that call the model are stubbed by default so a request never waits on the
 # model server. Request `real_background_tasks` for the real parse, `real_assessment` for the real

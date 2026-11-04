@@ -305,10 +305,8 @@ def test_claim_is_a_plain_dataclass_the_verifiers_can_read():
 
 # ---------- storage ----------
 def test_verified_by_reads_an_m4_plain_string_as_a_one_item_list():
-    from backend.app.db import Base, engine
     from backend.app.models import EvidenceRecord
 
-    Base.metadata.create_all(bind=engine)
     column = EvidenceRecord.__table__.c.verified_by.type
     assert column.process_result_value("cv_internal", None) == ["cv_internal"]
     assert column.process_result_value('["cv_internal", "github_repo"]', None) == [
