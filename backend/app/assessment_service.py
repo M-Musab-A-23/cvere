@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from agents.assessment.assess import assess_profile
 from agents.verification.base import VerificationResult
 
+from .audit import Actor, record
 from .config import settings
 from .db import SessionLocal
 from .models import (
@@ -16,7 +17,6 @@ from .models import (
     ApplicationStage,
     Assessment,
     AssessmentStatus,
-    AuditLog,
     DimensionScore,
     EvidenceRecord,
     Rubric,
@@ -34,19 +34,13 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def _audit(db: Session, action: str, application_id: int, actor: str, **detail) -> None:
-    db.add(
-        AuditLog(
-            actor=actor,
-            action=action,
-            entity_type="application",
-            entity_id=application_id,
-            detail=detail,
-        )
-    )
+def _audit(db: Session, action: str, application_id: int, actor: Actor | str, **detail) -> None:
+    record(db, actor, action, "application", application_id, detail)
 
 
-def begin_assessment(db: Session, application: Application, rubric: Rubric, actor: str) -> None:
+def begin_assessment(
+    db: Session, application: Application, rubric: Rubric, actor: Actor | str
+) -> None:
     """Create or reset the application's assessment as pending. The caller commits.
 
     A re-assessment keeps the previous evidence and scores until the new run finishes.

@@ -9,7 +9,7 @@ from backend.app.models import Application, ApplicationStage, AuditLog, Shortlis
 
 from .helpers import new_open_job, seed_assessed
 
-WHO = {"decided_by": "Sam Lee"}
+WHO = {}
 REASON = "Strong portfolio outside the rubric"
 
 
@@ -131,11 +131,18 @@ def test_rejecting_a_suggested_candidate_needs_a_reason(client, job):
     assert post(client, ids["strong"], "reject", reason=REASON).status_code == 200
 
 
-def test_decided_by_is_required(client, job):
+def test_the_decider_is_the_logged_in_user_whatever_the_body_says(client, job):
     _, ids = job
-    for body in ({}, {"decided_by": ""}, {"decided_by": "   "}):
+    for body in ({}, {"decided_by": ""}, {"decided_by": "Somebody Else"}):
         response = client.post(f"/api/applications/{ids['strong']}/shortlist", json=body)
-        assert response.status_code == 422
+        assert response.status_code == 200
+        client.post(f"/api/applications/{ids['strong']}/undo", json=body)
+    with SessionLocal() as db:
+        deciders = {
+            r.decided_by
+            for r in db.query(ShortlistDecision).filter_by(application_id=ids["strong"])
+        }
+    assert deciders == {"Test Admin"}
 
 
 # ---------- records and audit ----------
@@ -145,10 +152,10 @@ def test_decision_is_stored_with_the_snapshot_and_audited(client, job):
     post(client, ids["possible"], "shortlist", reason=f"  {REASON}  ")
     with SessionLocal() as db:
         (row,) = db.query(ShortlistDecision).filter_by(application_id=ids["possible"]).all()
-        assert (row.decision, row.decided_by, row.reason) == ("shortlist", "Sam Lee", REASON)
+        assert (row.decision, row.decided_by, row.reason) == ("shortlist", "Test Admin", REASON)
         assert row.snapshot_id == snapshot_id and row.suggested is False and row.job_id == job_id
     (entry,) = audit("candidate_shortlisted", ids["possible"])
-    assert entry.actor == "Sam Lee"
+    assert (entry.actor, entry.actor_email) == ("Test Admin", "test.admin@example.com")
     assert entry.detail["snapshot_id"] == snapshot_id and entry.detail["reason"] == REASON
 
 

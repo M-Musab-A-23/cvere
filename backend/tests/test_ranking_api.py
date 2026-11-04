@@ -74,7 +74,8 @@ def test_refresh_is_audited_with_the_snapshot_id(client):
     client.post(f"/api/jobs/{job_id}/ranking/refresh")
     snapshot_id = client.get(f"/api/jobs/{job_id}/ranking").json()["snapshot_id"]
     (entry,) = audit("ranking_refreshed", job_id)
-    assert entry.detail["snapshot_id"] == snapshot_id and entry.actor == "recruiter"
+    assert entry.detail["snapshot_id"] == snapshot_id and entry.actor == "Test Admin"
+    assert entry.actor_email == "test.admin@example.com" and entry.actor_user_id
     assert entry.detail["trigger"] == "on_demand"
 
 

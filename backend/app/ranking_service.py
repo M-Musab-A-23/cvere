@@ -5,11 +5,11 @@ from sqlalchemy.orm import Session
 
 from agents.ranking.rank import CONFIG, CandidateInput, DimInput, rank_candidates, summarise
 
+from .audit import Actor, record
 from .models import (
     Application,
     Assessment,
     AssessmentStatus,
-    AuditLog,
     DimensionScore,
     Job,
     RankingSnapshot,
@@ -68,7 +68,7 @@ def latest_snapshot(db: Session, job_id: int) -> RankingSnapshot | None:
 
 
 def refresh_ranking(
-    db: Session, job_id: int, trigger: str, actor: str = "system"
+    db: Session, job_id: int, trigger: str, actor: Actor | dict | str | None = None
 ) -> RankingSnapshot | None:
     """Rank the job's assessed candidates and store a new snapshot. The caller commits.
 
@@ -92,18 +92,17 @@ def refresh_ranking(
     )
     db.add(snapshot)
     db.flush()
-    db.add(
-        AuditLog(
-            actor=actor,
-            action="ranking_refreshed",
-            entity_type="job",
-            entity_id=job_id,
-            detail={
-                "snapshot_id": snapshot.id,
-                "trigger": trigger,
-                "candidates": len(items),
-                "suggested": len(snapshot.suggested_ids),
-            },
-        )
+    record(
+        db,
+        actor,
+        "ranking_refreshed",
+        "job",
+        job_id,
+        {
+            "snapshot_id": snapshot.id,
+            "trigger": trigger,
+            "candidates": len(items),
+            "suggested": len(snapshot.suggested_ids),
+        },
     )
     return snapshot

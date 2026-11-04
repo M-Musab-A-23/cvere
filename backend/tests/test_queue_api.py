@@ -17,7 +17,7 @@ from backend.app.models import (
     RubricStatus,
 )
 
-from .helpers import new_open_job
+from .helpers import DEFAULT_ADMIN_EMAIL, default_admin_id, new_open_job
 from .test_assessment_api import PARSED_PROFILE
 from .test_parsing import apply, make_pdf
 
@@ -148,7 +148,15 @@ def test_ranking_refresh_enqueues_one_rank_job_with_its_reason(client, monkeypat
     for _ in range(2):
         assert client.post(f"/api/jobs/{job_id}/ranking/refresh").status_code == 202
     (job,) = jobs_of(QueueKind.rank)
-    assert job.target_id == job_id and job.payload == {"trigger": "on_demand", "actor": "recruiter"}
+    assert job.target_id == job_id
+    assert job.payload == {
+        "trigger": "on_demand",
+        "actor": {
+            "name": "Test Admin",
+            "user_id": default_admin_id(),
+            "email": DEFAULT_ADMIN_EMAIL,
+        },
+    }
 
 
 # ---------- GET /api/jobs/queue ----------

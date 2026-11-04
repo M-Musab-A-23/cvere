@@ -5,8 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import auth
+from ..audit import record
 from ..db import get_db
-from ..models import Application, AssessmentStatus, AuditLog, DimensionScore, Job
+from ..models import Application, AssessmentStatus, DimensionScore, Job, User
 from ..ranking_service import latest_snapshot, reference
 
 router = APIRouter(prefix="/api/jobs", tags=["ranking"])
@@ -63,8 +64,14 @@ def _dimension_rows(wanted: list[int], scores: dict[int, dict[str, DimensionScor
     return rows
 
 
-@router.get("/{job_id}/compare", dependencies=[Depends(auth.staff)])
-def compare_candidates(job_id: int, ids: str, reveal: bool = False, db: Session = Depends(get_db)):
+@router.get("/{job_id}/compare")
+def compare_candidates(
+    job_id: int,
+    ids: str,
+    reveal: bool = False,
+    user: User = Depends(auth.staff),
+    db: Session = Depends(get_db),
+):
     """Dimension-by-dimension levels, confidence and cited evidence for 2 to 4 candidates."""
     if db.get(Job, job_id) is None:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -121,15 +128,7 @@ def compare_candidates(job_id: int, ids: str, reveal: bool = False, db: Session 
             }
         )
         if reveal:
-            db.add(
-                AuditLog(
-                    actor="recruiter",
-                    action="identity_revealed",
-                    entity_type="application",
-                    entity_id=i,
-                    detail={"via": "compare"},
-                )
-            )
+            record(db, user, "identity_revealed", "application", i, {"via": "compare"})
     if reveal:
         db.commit()
     return {

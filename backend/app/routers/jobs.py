@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import auth
+from ..audit import record
 from ..db import get_db
-from ..models import AuditLog, Job, JobStatus
+from ..models import Job, JobStatus, User
 from ..schemas import JobCreate, JobOut
 from .rubrics import current_rubric
 
@@ -22,16 +23,16 @@ def _get_job(db: Session, job_id: int) -> Job:
     return job
 
 
-def _audit(db: Session, action: str, job: Job) -> None:
-    db.add(AuditLog(actor="recruiter", action=action, entity_type="job", entity_id=job.id))
+def _audit(db: Session, action: str, job: Job, user: User) -> None:
+    record(db, user, action, "job", job.id)
 
 
-@router.post("", response_model=JobOut, status_code=201, dependencies=[Depends(auth.staff)])
-def create_job(payload: JobCreate, db: Session = Depends(get_db)):
+@router.post("", response_model=JobOut, status_code=201)
+def create_job(payload: JobCreate, user: User = Depends(auth.staff), db: Session = Depends(get_db)):
     job = Job(**payload.model_dump())
     db.add(job)
     db.flush()
-    _audit(db, "job_created", job)
+    _audit(db, "job_created", job, user)
     db.commit()
     db.refresh(job)
     return job
@@ -47,21 +48,23 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
     return _get_job(db, job_id)
 
 
-@router.put("/{job_id}", response_model=JobOut, dependencies=[Depends(auth.staff)])
-def update_job(job_id: int, payload: JobCreate, db: Session = Depends(get_db)):
+@router.put("/{job_id}", response_model=JobOut)
+def update_job(
+    job_id: int, payload: JobCreate, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
     job = _get_job(db, job_id)
     if job.status != JobStatus.draft:
         raise HTTPException(status_code=409, detail="Only a draft job can be edited")
     for field, value in payload.model_dump().items():
         setattr(job, field, value)
-    _audit(db, "job_updated", job)
+    _audit(db, "job_updated", job, user)
     db.commit()
     db.refresh(job)
     return job
 
 
-@router.post("/{job_id}/publish", response_model=JobOut, dependencies=[Depends(auth.staff)])
-def publish_job(job_id: int, db: Session = Depends(get_db)):
+@router.post("/{job_id}/publish", response_model=JobOut)
+def publish_job(job_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)):
     job = _get_job(db, job_id)
     if job.status != JobStatus.draft:
         raise HTTPException(
@@ -74,19 +77,19 @@ def publish_job(job_id: int, db: Session = Depends(get_db)):
         )
     job.status = JobStatus.open
     job.published_at = datetime.now(UTC).replace(tzinfo=None)
-    _audit(db, "job_published", job)
+    _audit(db, "job_published", job, user)
     db.commit()
     db.refresh(job)
     return job
 
 
-@router.post("/{job_id}/close", response_model=JobOut, dependencies=[Depends(auth.staff)])
-def close_job(job_id: int, db: Session = Depends(get_db)):
+@router.post("/{job_id}/close", response_model=JobOut)
+def close_job(job_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)):
     job = _get_job(db, job_id)
     if job.status != JobStatus.open:
         raise HTTPException(status_code=409, detail="Only an open job can be closed")
     job.status = JobStatus.closed
-    _audit(db, "job_closed", job)
+    _audit(db, "job_closed", job, user)
     db.commit()
     db.refresh(job)
     return job

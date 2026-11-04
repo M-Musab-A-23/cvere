@@ -20,6 +20,7 @@ from agents.assessment.claims import extract_claims
 from agents.verification.http import HttpClient, ResponseCache, shared_limiter
 from agents.verification.runner import count_results, make_context, run_verifiers
 
+from .audit import Actor, record
 from .config import settings
 from .db import SessionLocal
 from .models import Application, AuditLog, Verification, VerificationStatus
@@ -36,19 +37,11 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def _audit(db: Session, action: str, application_id: int, actor: str, **detail) -> None:
-    db.add(
-        AuditLog(
-            actor=actor,
-            action=action,
-            entity_type="application",
-            entity_id=application_id,
-            detail=detail,
-        )
-    )
+def _audit(db: Session, action: str, application_id: int, actor: Actor | str, **detail) -> None:
+    record(db, actor, action, "application", application_id, detail)
 
 
-def begin_verification(db: Session, application: Application, actor: str) -> Verification:
+def begin_verification(db: Session, application: Application, actor: Actor | str) -> Verification:
     """Create or reset the application's verification as pending. The caller commits.
 
     A re-verification keeps the previous results until the new run finishes."""
