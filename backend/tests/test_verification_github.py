@@ -235,7 +235,7 @@ def test_owner_without_counted_commits_is_partly_supported():
 
 
 @respx.mock
-def test_not_the_owner_and_not_a_contributor_of_a_complete_list_is_contradicted():
+def test_not_the_owner_and_not_a_contributor_of_a_complete_list_is_a_flag_not_a_contradiction():
     repo_facts(owner="pallets")
     respx.get(f"{API}/repos/pallets/shop").respond(
         200, json={"full_name": "pallets/shop", "private": False, "owner": {"login": "pallets"}}
@@ -243,8 +243,12 @@ def test_not_the_owner_and_not_a_contributor_of_a_complete_list_is_contradicted(
     contributors("pallets", [("alice", 100 - i) for i in range(1)] + [("bob", 5)])
     claims = {"projects": [{"name": "My project", "link": "https://github.com/pallets/shop"}]}
     result = repo_result(claims)
-    assert result.verdict == "contradicted"
-    assert "not among its 2 contributors" in result.reason
+    assert result.verdict == "unverifiable"
+    assert result.reason == (
+        "Ownership not confirmed: candidate is not listed as owner or contributor"
+    )
+    assert result.flags == ["ownership_check"]
+    assert "ada is not one of them" in result.evidence[0]["snippet"]
 
 
 @respx.mock

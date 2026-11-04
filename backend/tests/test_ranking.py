@@ -228,6 +228,16 @@ def test_explanation_lists_gaps_and_contradicted_claims():
     assert item["explanation"]["coverage"] == 1.0
 
 
+def test_ownership_checks_are_explained_and_do_not_change_the_tier():
+    flag = {"type": "ownership_check", "claim_id": "proj-0", "detail": "Check with candidate"}
+    plain = rank_candidates([make(1, lv(5, 5, 5, 5))])[0]
+    flagged = rank_candidates([make(1, lv(5, 5, 5, 5), flags=[flag])])[0]
+    assert flagged["tier"] == plain["tier"] and flagged["band"] == plain["band"]
+    assert len(flagged["explanation"]["ownership_checks"]) == 1
+    assert flagged["explanation"]["contradicted_claims"] == []
+    assert any("Check with candidate" in r for r in flagged["suggestion_reasons"])
+
+
 # ---------- suggested shortlist ----------
 def test_all_strong_matches_are_suggested_even_beyond_the_target():
     cands = [make(i, lv(5, 5, 5, 5)) for i in range(1, 5)]

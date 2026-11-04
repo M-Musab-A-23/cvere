@@ -7,6 +7,8 @@ from .github import Unavailable, api_get, language_shares
 from .links import claim_url, github_target
 
 NAME = "github_repo"
+OWNERSHIP_FLAG = "ownership_check"
+OWNERSHIP_REASON = "Ownership not confirmed: candidate is not listed as owner or contributor"
 CONTRIBUTORS_PAGE = 100  # one page; a full page means the list may be incomplete
 
 
@@ -16,11 +18,14 @@ class GitHubRepoVerifier:
     * supported: it exists and the candidate owns it or is among its contributors with at least
       one commit.
     * partly supported: the candidate owns it but no commit is counted under their account.
-    * contradicted: it exists, is public, the contributor list is complete (fewer than 100
-      contributors) and the candidate is neither its owner nor in the list, while the CV claims
-      it as their own project. This is the only contradiction the verifier makes.
+    * unverifiable with the flag "ownership_check": it exists, is public, the contributor list is
+      complete (fewer than 100 contributors) and the candidate is neither its owner nor in the
+      list. The work may sit under another account, so this is a question for the candidate, not
+      a contradiction.
     * unverifiable: not found, private, no GitHub username to compare, a contributor list that may
       be incomplete, or GitHub could not be asked.
+
+    The verifier never returns "contradicted".
     """
 
     name = NAME
@@ -101,10 +106,9 @@ class GitHubRepoVerifier:
             )
         if contributors and len(contributors) < CONTRIBUTORS_PAGE:
             return VerificationResult(
-                "contradicted",
-                0.8,
-                f"{username} does not own {full} and is not among its {len(contributors)} "
-                f"contributors, but the CV lists it as their own project.",
+                "unverifiable",
+                0.3,
+                OWNERSHIP_REASON,
                 [
                     evidence_item(
                         page,
@@ -113,6 +117,7 @@ class GitHubRepoVerifier:
                     )
                 ],
                 notes=note,
+                flags=[OWNERSHIP_FLAG],
             )
         why = (
             "the contributor list may be incomplete (100 or more contributors)"

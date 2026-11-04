@@ -69,7 +69,12 @@ def assess_profile(
         sections.append(result)
 
     evidence = {
-        cid: Evidence(c.verdict, c.confidence, c.externally_supported)
+        cid: Evidence(
+            c.verdict,
+            c.confidence,
+            c.externally_supported,
+            sorted({f for v in c.verifications for f in v.get("flags", [])}),
+        )
         for cid, c in corroboration.items()
     }
     features = compute_features(dimensions, blinded, verdicts, today) if mode == "hybrid" else None
