@@ -36,6 +36,20 @@ from .db import Base
 DEFAULT_SHORTLIST_TARGET = 5
 
 
+def enum_column(enum_class: type[enum.Enum]) -> Enum:
+    """A string column with a check constraint. Never a native database enum, so adding a value
+    later is a migration of a constraint at most, never an ALTER TYPE (which PostgreSQL cannot
+    always run inside a transaction). The length leaves room for longer values."""
+    return Enum(
+        enum_class,
+        native_enum=False,
+        create_constraint=True,
+        length=32,
+        name=enum_class.__name__.lower(),
+        validate_strings=True,
+    )
+
+
 class StringList(TypeDecorator):
     """A list of strings stored as JSON text. A plain string written before the column held a list
     (M4 stored "cv_internal") reads back as a one-item list."""
@@ -101,7 +115,7 @@ class Job(Base):
     department: Mapped[str | None] = mapped_column(String(200), nullable=True)
     location: Mapped[str | None] = mapped_column(String(200), nullable=True)
     employment_type: Mapped[str] = mapped_column(String(20), default="full_time")
-    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.draft)
+    status: Mapped[JobStatus] = mapped_column(enum_column(JobStatus), default=JobStatus.draft)
     closes_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -144,14 +158,14 @@ class Rubric(Base):
     """
 
     __tablename__ = "rubrics"
-    __table_args__ = (UniqueConstraint("job_id", "version"),)
+    __table_args__ = (UniqueConstraint("job_id", "version", name="uq_rubrics_job_id_version"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
     version: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[RubricStatus] = mapped_column(
-        Enum(RubricStatus), default=RubricStatus.generating
+        enum_column(RubricStatus), default=RubricStatus.generating
     )
-    source: Mapped[RubricSource | None] = mapped_column(Enum(RubricSource), nullable=True)
+    source: Mapped[RubricSource | None] = mapped_column(enum_column(RubricSource), nullable=True)
     # list of agents.rubric.schema.Dimension, as dicts
     dimensions: Mapped[list] = mapped_column(JSON, default=list)
     notes: Mapped[list] = mapped_column(JSON, default=list)
@@ -190,7 +204,7 @@ class Application(Base):
     # SHA-256 of the status token; the raw token is shown to the candidate once
     status_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     stage: Mapped[ApplicationStage] = mapped_column(
-        Enum(ApplicationStage), default=ApplicationStage.applied
+        enum_column(ApplicationStage), default=ApplicationStage.applied
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -238,7 +252,7 @@ class Assessment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
     status: Mapped[AssessmentStatus] = mapped_column(
-        Enum(AssessmentStatus), default=AssessmentStatus.pending
+        enum_column(AssessmentStatus), default=AssessmentStatus.pending
     )
     rubric_id: Mapped[int] = mapped_column(ForeignKey("rubrics.id"))
     rubric_version: Mapped[int] = mapped_column(Integer)
@@ -278,7 +292,7 @@ class Verification(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
     status: Mapped[VerificationStatus] = mapped_column(
-        Enum(VerificationStatus), default=VerificationStatus.pending
+        enum_column(VerificationStatus), default=VerificationStatus.pending
     )
     mode: Mapped[str | None] = mapped_column(String(20), nullable=True)  # off | offline | online
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -303,9 +317,9 @@ class EvidenceRecord(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
     claim: Mapped[str] = mapped_column(Text)
-    source_type: Mapped[SourceType] = mapped_column(Enum(SourceType))
+    source_type: Mapped[SourceType] = mapped_column(enum_column(SourceType))
     source_ref: Mapped[str] = mapped_column(Text)
-    verdict: Mapped[Verdict] = mapped_column(Enum(Verdict), default=Verdict.unchecked)
+    verdict: Mapped[Verdict] = mapped_column(enum_column(Verdict), default=Verdict.unchecked)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     produced_by: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -414,7 +428,7 @@ class Decision(Base):
     __tablename__ = "decisions"
     id: Mapped[int] = mapped_column(primary_key=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
-    outcome: Mapped[Outcome] = mapped_column(Enum(Outcome))
+    outcome: Mapped[Outcome] = mapped_column(enum_column(Outcome))
     decided_by: Mapped[str] = mapped_column(String(200))
     rationale: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
