@@ -2,8 +2,9 @@
 
 from .models import AuditLog
 
-# Entries that are bookkeeping, not history: one per outside request of a verification run.
-HIDDEN_ACTIONS = ("verification_request",)
+# Entries that are bookkeeping, not history: one per outside request of a verification run, and
+# every autosave of a scorecard draft.
+HIDDEN_ACTIONS = ("verification_request", "scorecard_draft_saved")
 
 
 def _by(entry: AuditLog) -> str:
@@ -67,4 +68,36 @@ def describe(entry: AuditLog) -> str:
         return f"Note edited{_by(entry)}"
     if action == "note_deleted":
         return f"Note deleted{_by(entry)}"
+    if action == "interview_invited":
+        return f"Invited to the {detail.get('stage')} interview{_by(entry)}"
+    if action == "interview_invitation_message":
+        return f"Invitation message copied again{_by(entry)}"
+    if action == "interview_kit_requested":
+        return f"Interview kit v{detail.get('version')} requested{_by(entry)}"
+    if action == "interview_kit_generated":
+        return f"Interview kit v{detail.get('version')} ready ({detail.get('source')})"
+    if action == "interview_kit_failed":
+        return f"Interview kit could not be made: {detail.get('error') or 'unknown error'}"
+    if action == "interview_kit_edited":
+        return f"Interview kit edited into v{detail.get('version')}{_by(entry)}"
+    if action == "interview_booked":
+        return f"{detail.get('stage')} interview booked for {detail.get('starts_at')}{_by(entry)}"
+    if action == "interview_rescheduled":
+        return (
+            f"{detail.get('stage')} interview moved to {detail.get('starts_at')}"
+            f"{_by(entry)}{_reason(entry)}"
+        )
+    if action == "interview_cancelled":
+        return f"{detail.get('stage')} interview cancelled{_by(entry)}{_reason(entry)}"
+    if action == "stage_changed":
+        return f"Stage changed to {str(detail.get('to_stage', '')).replace('_', ' ')}"
+    if action == "scorecard_started":
+        return f"Scorecard started{_by(entry)}"
+    if action == "scorecard_lint_warning":
+        return f"Scorecard bias check asked for a revision{_by(entry)}"
+    if action == "scorecard_submitted":
+        warned = " despite a bias-check warning" if detail.get("submitted_despite_warnings") else ""
+        return f"Scorecard submitted{warned}{_by(entry)}"
+    if action == "scorecard_unlocked":
+        return f"Scorecard unlocked{_by(entry)}{_reason(entry)}"
     return action.replace("_", " ").capitalize() + _by(entry)

@@ -429,9 +429,10 @@ def cancel(
 
 # ---------- stage ----------
 def booking_complete(db: Session, booking: InterviewBooking) -> bool:
-    """Every interviewer on the booking's panel has submitted a scorecard. There are no
-    scorecards yet, so no booking is complete."""
-    return False
+    """Every interviewer on the booking's panel has submitted a scorecard."""
+    from .scorecard_service import submitted_by  # scorecards are built on bookings
+
+    return bool(booking.panel_ids) and set(booking.panel_ids) <= submitted_by(db, booking.id)
 
 
 def target_stage(db: Session, application: Application) -> ApplicationStage:

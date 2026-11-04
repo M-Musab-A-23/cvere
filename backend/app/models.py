@@ -4,8 +4,9 @@ Stage 1 Job posting        -> Job, Rubric
 Stage 2 Application        -> Candidate, Application, Profile
 Stage 3 Screening          -> EvidenceRecord, DimensionScore
 Stage 4 Shortlisting       -> RankingSnapshot, ShortlistDecision, Application.stage
-Stage 5 Scheduling         -> InterviewSlot
-Stage 6 Interview          -> Scorecard
+Stage 5 Scheduling         -> JobInterviewer, InterviewStage, InterviewInvitation, InterviewSlot,
+                              InterviewBooking
+Stage 6 Interview          -> InterviewKit, Scorecard
 Stage 7 Decision and offer -> Decision
 Every stage                -> AuditLog
 """
@@ -640,16 +641,52 @@ class InterviewBooking(Base):
         return self.status == BookingStatus.booked
 
 
+class ScorecardStatus(str, enum.Enum):
+    draft = "draft"
+    submitted = "submitted"
+
+
+RECOMMENDATIONS = ("strong_no", "no", "yes", "strong_yes")
+
+
 class Scorecard(Base):
+    """One interviewer's independent assessment of one booked interview (M7). Kept beside the
+    CV-based assessment and never merged into it.
+
+    `ratings` maps each dimension the stage covers to {"level": 1-5 or null, "not_assessed":
+    bool, "notes": str}. A submitted scorecard is locked; an admin can unlock it with a reason."""
+
     __tablename__ = "scorecards"
+    __table_args__ = (
+        UniqueConstraint(
+            "booking_id", "interviewer_id", name="uq_scorecards_booking_id_interviewer_id"
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
-    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"))
-    interviewer: Mapped[str] = mapped_column(String(200))
-    overall: Mapped[float | None] = mapped_column(Float, nullable=True)
-    notes: Mapped[str] = mapped_column(Text, default="")
-    # {"<evidence_record_id>": "confirmed" | "refuted" | "not_discussed"}
-    claim_verdicts: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    booking_id: Mapped[int] = mapped_column(ForeignKey("interview_bookings.id"), index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("interview_stages.id"))
+    interviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[ScorecardStatus] = mapped_column(
+        enum_column(ScorecardStatus), default=ScorecardStatus.draft
+    )
+    ratings: Mapped[dict] = mapped_column(JSON, default=dict)
+    recommendation: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    # the kit version the interviewer had open when they submitted
+    kit_id: Mapped[int | None] = mapped_column(ForeignKey("interview_kits.id"), nullable=True)
+    kit_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # protected-attribute terms found in the notes or summary at submission
+    lint_warnings: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    unlocked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    unlocked_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    unlock_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    interviewer: Mapped[User] = relationship()
+    booking: Mapped[InterviewBooking] = relationship()
 
 
 # ---------- Stage 7: decision ----------
