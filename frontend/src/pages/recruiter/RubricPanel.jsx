@@ -3,6 +3,7 @@ import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
 import Field from "../../components/Field.jsx";
 import Spinner, { Loading } from "../../components/Spinner.jsx";
+import { queueLabel } from "../../components/QueueIndicator.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import { api } from "../../api.js";
 import { formatDate, formatElapsed, parseServerDate } from "../../utils/format.js";
@@ -151,6 +152,7 @@ export default function RubricPanel({ jobId, jobStatus, onVersions }) {
           <p>
             <Spinner /> Generating rubric version {rubric.version}. This can take several minutes.
             Elapsed: <Elapsed since={rubric.created_at} />
+            {rubric.job_status === "queued" && <span> · {queueLabel(rubric)}</span>}
           </p>
         </Alert>
       )}

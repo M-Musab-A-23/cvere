@@ -94,3 +94,35 @@ describe("ApplicationsList", () => {
     expect(within(rows[2]).getByText("Cara")).toBeInTheDocument();
   });
 });
+
+describe("ApplicationsList queue position", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("shows where a pending CV waits in the queue", async () => {
+    vi.spyOn(api, "jobApplications").mockResolvedValue([
+      row(1, "Alice", {
+        parse_status: "pending",
+        assessment_status: null,
+        job_status: "queued",
+        job_kind: "parse",
+        queue_position: 4,
+      }),
+      row(2, "Bob", {
+        parse_status: "pending",
+        assessment_status: null,
+        job_status: "running",
+        job_kind: "parse",
+        queue_position: null,
+      }),
+      row(3, "Cara", { assessment_status: "done" }),
+    ]);
+    render(
+      <MemoryRouter>
+        <ApplicationsList jobId={1} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("Queued, position 4")).toBeInTheDocument();
+    expect(screen.getByText("Running")).toBeInTheDocument();
+    expect(screen.queryAllByText(/Queued, position/)).toHaveLength(1);
+  });
+});

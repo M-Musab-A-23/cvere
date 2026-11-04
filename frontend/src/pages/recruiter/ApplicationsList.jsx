@@ -4,6 +4,7 @@ import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import { Loading } from "../../components/Spinner.jsx";
+import { queueLabel } from "../../components/QueueIndicator.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import { api } from "../../api.js";
 import { formatDate } from "../../utils/format.js";
@@ -95,12 +96,18 @@ export default function ApplicationsList({ jobId }) {
                   <td>{formatDate(row.created_at)}</td>
                   <td>
                     <StatusBadge status={row.parse_status} />
+                    {row.parse_status === "pending" && queueLabel(row, "parse") && (
+                      <div className="muted">{queueLabel(row, "parse")}</div>
+                    )}
                     {row.parse_error && <div className="muted">{row.parse_error}</div>}
                   </td>
                   <td>
                     {row.verification_status ? (
                       <>
                         <StatusBadge status={row.verification_status} />
+                        {row.verification_status === "pending" && queueLabel(row, "verify") && (
+                          <div className="muted">{queueLabel(row, "verify")}</div>
+                        )}
                         {row.verification_status === "done" && (
                           <div className="muted">{row.externally_supported ?? 0} confirmed</div>
                         )}
@@ -111,7 +118,12 @@ export default function ApplicationsList({ jobId }) {
                   </td>
                   <td>
                     {row.assessment_status ? (
-                      <StatusBadge status={row.assessment_status} />
+                      <>
+                        <StatusBadge status={row.assessment_status} />
+                        {row.assessment_status === "pending" && queueLabel(row, "assess") && (
+                          <div className="muted">{queueLabel(row, "assess")}</div>
+                        )}
+                      </>
                     ) : (
                       <span className="muted">–</span>
                     )}
