@@ -218,8 +218,19 @@ def test_checklist_pipeline_end_to_end(monkeypatch):
     patch_model(monkeypatch, fake)
     result = assess_profile(PROFILE, [PYTHON], mode="checklist", today=TODAY)
     outcome = result.aggregate.outcomes[0]
-    assert outcome.level == 5
+    assert outcome.level == 5 and outcome.features is None
     assert result.aggregate.fit_adjusted == 100.0
+
+
+def test_hybrid_pipeline_moves_a_low_checklist_level_one_step(monkeypatch):
+    # The model shows only level 2, but the job is 54 months long and mentions Python:
+    # the features say 4, two levels away, so the level moves one step to 3.
+    patch_model(monkeypatch, lambda p, **k: answer(python_proficiency=levels(2)))
+    result = assess_profile(PROFILE, [PYTHON], mode="hybrid", today=TODAY)
+    outcome = result.aggregate.outcomes[0]
+    assert outcome.level == 3
+    assert outcome.features["months"] == 54
+    assert any(n.startswith("hybrid: checklist level 2 moved to 3") for n in outcome.notes)
 
 
 def test_unknown_mode_is_rejected():

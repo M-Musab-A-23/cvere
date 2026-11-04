@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from .agents import SectionResult
 from .fallback import FALLBACK_CONFIDENCE_CAP
+from .features import HYBRID_AGREEMENT_BONUS, Features, hybrid_level
 
 CONTRADICTED_CAP = 2
 UNVERIFIABLE_PENALTY = 0.2
@@ -32,6 +33,7 @@ class DimensionOutcome:
     rationales: dict[str, str] = field(default_factory=dict)  # section -> rationale
     source: str = "llm"
     notes: list[str] = field(default_factory=list)
+    features: dict | None = None  # evidence features, in hybrid mode
 
 
 @dataclass
@@ -112,12 +114,40 @@ def fit_adjusted(outcomes: list[DimensionOutcome]) -> float:
     return round(points / total / MAX_LEVEL * 100, 1)
 
 
+def apply_features(outcome: DimensionOutcome, features: Features) -> None:
+    """Hybrid mode: move the checklist level at most one step toward the feature level when the
+    two are two or more apart, and raise confidence when they agree."""
+    outcome.features = features.to_dict()
+    # Levels from keyword fallback or from contradicted claims are not the model's to adjust.
+    if outcome.source == "fallback" or BACKED_ONLY_BY_CONTRADICTED in outcome.notes:
+        return
+    before = outcome.level
+    level, relation = hybrid_level(before, features.level)
+    if relation == "adjusted":
+        outcome.level = level
+        outcome.notes.append(
+            f"hybrid: checklist level {before} moved to {level}; evidence features say "
+            f"{features.level} ({'; '.join(features.reasons)})"
+        )
+    elif relation == "agree" and outcome.confidence is not None:
+        outcome.confidence = round(min(1.0, outcome.confidence + HYBRID_AGREEMENT_BONUS), 3)
+        outcome.notes.append(f"hybrid: evidence features agree (level {features.level})")
+    elif relation == "close":
+        outcome.notes.append(f"hybrid: evidence features say {features.level}; kept {before}")
+
+
 def aggregate(
     dimensions: list[dict],
     sections: list[SectionResult],
     evidence: dict[str, Evidence],
+    features: dict[str, Features] | None = None,
 ) -> Aggregate:
     outcomes = [aggregate_dimension(d, sections, evidence) for d in dimensions]
+    if features is not None:
+        for outcome in outcomes:
+            if outcome.dimension_key in features:
+                apply_features(outcome, features[outcome.dimension_key])
+
     flags = []
     for section in sections:
         flags.extend(section.flags)

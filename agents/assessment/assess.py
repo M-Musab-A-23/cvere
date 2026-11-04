@@ -9,11 +9,12 @@ from .blind import Identity, blind_claims
 from .checklist import run_section_checklist
 from .claims import SECTIONS, Claim, extract_claims
 from .corroborate import Corroboration, corroborate
+from .features import compute_features
 
 # holistic: the model picks a level per dimension. checklist: the model answers yes/no questions
 # about each anchor and code derives the level. hybrid: checklist, checked against features
 # counted from the claims.
-MODES = ("holistic", "checklist")
+MODES = ("holistic", "checklist", "hybrid")
 DEFAULT_MODE = "holistic"
 
 
@@ -60,6 +61,7 @@ def assess_profile(
         sections.append(result)
 
     evidence = {cid: Evidence(c.verdict, c.confidence) for cid, c in corroboration.items()}
+    features = compute_features(dimensions, blinded, verdicts, today) if mode == "hybrid" else None
     return AssessmentResult(
-        claims, corroboration, sections, aggregate(dimensions, sections, evidence)
+        claims, corroboration, sections, aggregate(dimensions, sections, evidence, features)
     )
