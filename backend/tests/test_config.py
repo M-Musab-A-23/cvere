@@ -12,3 +12,18 @@ def test_assessment_mode_setting_defaults_to_hybrid_and_rejects_unknown_values(m
     monkeypatch.setenv("ASSESSMENT_MODE", "vibes")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_job_timeouts_default_and_come_from_the_settings(monkeypatch):
+    from backend.app import worker
+    from backend.app.models import QueueKind
+
+    assert worker.default_timeouts() == {
+        QueueKind.parse: 900,
+        QueueKind.rubric: 900,
+        QueueKind.assess: 900,
+        QueueKind.verify: 300,
+        QueueKind.rank: 120,
+    }
+    monkeypatch.setattr(worker.settings, "job_timeout_verify", 45)
+    assert worker.default_timeouts()[QueueKind.verify] == 45

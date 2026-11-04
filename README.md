@@ -96,7 +96,7 @@ A worker takes the queued job with the highest priority, oldest first: `rubric` 
 
 - The pipeline is a chain: parse, then verify, then assess, then rank. A finished job adds the next one in the same database transaction that marks it done.
 - A job has 2 attempts. A failure or a timeout puts it back in the queue; the second failure fails it for good and records the failure on the application or rubric. A verification that fails for good still leads to the assessment.
-- The timeout counts only the time a job is running (parse 10 minutes, rubric 10, assess 30, verify 15, rank 2), never the time it waited. Python cannot stop a running thread, so the check is made before each model call and each verification step.
+- The timeout counts only the time a job is running, never the time it waited. The defaults are parse 15 minutes, rubric 15, assess 15, verify 5 and rank 2, and `JOB_TIMEOUT_PARSE`, `JOB_TIMEOUT_RUBRIC`, `JOB_TIMEOUT_ASSESS`, `JOB_TIMEOUT_VERIFY` and `JOB_TIMEOUT_RANK` (seconds) change them. Python cannot stop a running thread, so the check is made before each model call and each verification step.
 - At start-up, jobs left "running" by a stop go back to the queue if they have attempts left, otherwise they fail with "Interrupted by server restart".
 - Adding a job whose kind and target is already queued or running returns the existing job.
 - `GET /api/jobs/queue` (recruiter) gives counts by status and by kind, the running jobs with their elapsed seconds, and `model` (`busy`, `queued`, `running`). Application and rubric responses have `job_status` (`queued` or `running`) and `queue_position` (1 is next, within the worker that will take it); the recruiter header shows "Model busy: 3 jobs queued" and a pending CV shows "Queued, position 4".

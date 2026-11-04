@@ -30,19 +30,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import queue_service
+from .config import settings
 from .db import SessionLocal
 from .models import QueueJob, QueueKind, QueueStatus
 
 logger = logging.getLogger(__name__)
 
-# Seconds a job may spend running (not queued), per kind.
-DEFAULT_TIMEOUTS = {
-    QueueKind.parse: 600.0,
-    QueueKind.rubric: 600.0,
-    QueueKind.assess: 1800.0,
-    QueueKind.verify: 900.0,
-    QueueKind.rank: 120.0,
-}
+
+def default_timeouts() -> dict[QueueKind, float]:
+    """Seconds a job may spend running (not queued), per kind, from the settings."""
+    return {
+        QueueKind.parse: float(settings.job_timeout_parse),
+        QueueKind.rubric: float(settings.job_timeout_rubric),
+        QueueKind.assess: float(settings.job_timeout_assess),
+        QueueKind.verify: float(settings.job_timeout_verify),
+        QueueKind.rank: float(settings.job_timeout_rank),
+    }
+
+
 IDLE_WAIT_SECONDS = 2.0  # how long an idle worker sleeps before looking at the queue again
 
 
@@ -137,7 +142,7 @@ class JobRunner:
         self.session_factory = session_factory
         self.clock = clock
         self.now = now
-        self.timeouts = {**DEFAULT_TIMEOUTS, **(timeouts or {})}
+        self.timeouts = {**default_timeouts(), **(timeouts or {})}
         self.idle_wait = idle_wait
         self.name = name
         self._stop = threading.Event()

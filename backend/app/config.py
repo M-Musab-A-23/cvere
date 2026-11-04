@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     # Start the two background workers with the app. The tests turn this off and run the queue
     # themselves.
     job_workers: bool = True
+    # Seconds a job may spend running (not queued), per kind of job.
+    job_timeout_parse: float = 900
+    job_timeout_rubric: float = 900
+    job_timeout_assess: float = 900
+    job_timeout_verify: float = 300
+    job_timeout_rank: float = 120
 
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
