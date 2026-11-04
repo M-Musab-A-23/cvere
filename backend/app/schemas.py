@@ -138,7 +138,7 @@ class DecisionBody(BaseModel):
 
 class BulkDecisionBody(DecisionBody):
     application_ids: list[int] = Field(min_length=1, max_length=500)
-    decision: Literal["shortlist", "reject", "undo"]
+    decision: Literal["shortlist", "reject", "undo", "undo_reject"]
 
 
 class DecisionOut(BaseModel):

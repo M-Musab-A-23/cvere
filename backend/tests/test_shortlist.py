@@ -241,3 +241,54 @@ def test_bulk_ignores_duplicate_ids(client, job):
     job_id, ids = job
     response = bulk(client, job_id, [ids["strong"], ids["strong"]], "shortlist")
     assert response.status_code == 200 and len(response.json()["decided"]) == 1
+
+
+# ---------- undo a rejection ----------
+def test_undo_reject_needs_a_reason_of_at_least_ten_characters(client, job):
+    _, ids = job
+    app_id = ids["unlikely"]
+    post(client, app_id, "reject")
+    assert post(client, app_id, "undo-reject").status_code == 422
+    assert post(client, app_id, "undo-reject", reason="too short").status_code == 422
+    assert post(client, app_id, "undo-reject", reason="   ").status_code == 422
+    assert stage(app_id) == "rejected"
+
+
+def test_undo_reject_returns_to_screened_and_is_audited(client, job):
+    job_id, ids = job
+    app_id = ids["unlikely"]
+    post(client, app_id, "reject")
+    undone = post(client, app_id, "undo-reject", reason=REASON)
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["stage"] == "screened" and undone.json()["decision"] == "undo_reject"
+    assert stage(app_id) == "screened"
+    entry = audit("rejection_undone", app_id)[0]
+    assert entry.detail["reason"] == REASON
+    assert entry.detail["from_stage"] == "rejected" and entry.detail["to_stage"] == "screened"
+    with SessionLocal() as db:
+        rows = db.query(ShortlistDecision).filter_by(application_id=app_id).all()
+    assert [r.decision for r in rows] == ["reject", "undo_reject"]
+    assert post(client, app_id, "shortlist", reason=REASON).status_code == 200
+
+
+def test_undo_reject_only_applies_to_rejected_applications(client, job):
+    _, ids = job
+    assert post(client, ids["strong"], "undo-reject", reason=REASON).status_code == 409
+
+
+def test_undone_rejection_shows_the_candidate_as_under_review():
+    from backend.app.routers.public import STAGE_LABELS
+
+    assert STAGE_LABELS[ApplicationStage.screened] == "Under review"
+
+
+def test_bulk_undo_reject_is_all_or_nothing(client, job):
+    job_id, ids = job
+    post(client, ids["unlikely"], "reject")
+    body = {"application_ids": [ids["unlikely"], ids["possible"]], "decision": "undo_reject", **WHO}
+    assert client.post(f"/api/jobs/{job_id}/shortlist/bulk", json=body).status_code == 409
+    body["application_ids"] = [ids["unlikely"]]
+    assert client.post(f"/api/jobs/{job_id}/shortlist/bulk", json=body).status_code == 422
+    body["reason"] = REASON
+    assert client.post(f"/api/jobs/{job_id}/shortlist/bulk", json=body).status_code == 200
+    assert stage(ids["unlikely"]) == "screened"
