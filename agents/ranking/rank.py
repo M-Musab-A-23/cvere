@@ -36,9 +36,12 @@ Weight sensitivity
     label: stable (spread <= 1), moderate (<= 3), sensitive (more).
 
 Suggested shortlist
-    Every strong_match, then possible_match candidates in rank order until `shortlist_target`
-    people are suggested. A suggested candidate with a contradicted-claim flag carries that flag
-    as a reason to check.
+    Every strong_match, then possible_match candidates without a must_have_gap flag in rank order
+    until `shortlist_target` people are suggested. A candidate with a must-have gap is never
+    suggested automatically. If the target is still not met, possible_match candidates with a gap
+    fill the remaining places in a separate group, "Consider, with gaps" (`consider_with_gaps`),
+    each with the gap named. A suggested candidate with a contradicted-claim flag carries that
+    flag as a reason to check.
 """
 
 from __future__ import annotations
@@ -261,6 +264,8 @@ def explain(candidate: CandidateInput, above: CandidateInput | None, config: dic
                     "weighted_difference": round(delta, 3),
                 }
             )
+    gaps = [f for f in candidate.flags if f.get("type") == "must_have_gap"]
+    names = {d.key: d.name for d in candidate.dimensions}
     return {
         "top_contributors": [
             {
@@ -273,7 +278,11 @@ def explain(candidate: CandidateInput, above: CandidateInput | None, config: dic
             for d in top
         ],
         "separating_dimensions": separating,
-        "must_have_gaps": [f for f in candidate.flags if f.get("type") == "must_have_gap"],
+        "must_have_gaps": gaps,
+        "gap_dimensions": [
+            names.get(f.get("dimension_key")) or f.get("dimension_key") or "a must-have"
+            for f in gaps
+        ],
         "contradicted_claims": [
             f for f in candidate.flags if f.get("type") == "contradicted_claim"
         ],
@@ -283,11 +292,15 @@ def explain(candidate: CandidateInput, above: CandidateInput | None, config: dic
 
 
 def suggest(ordered: list[dict], target: int) -> None:
-    """Set `suggested` and `suggestion_reasons` on each ordered item."""
+    """Set `suggested`, `suggestion_reasons`, `consider_with_gaps` and `gaps` on each item."""
     suggested = 0
     for item in ordered:
         item["suggested"] = False
         item["suggestion_reasons"] = []
+        item["consider_with_gaps"] = False
+        item["gaps"] = item["explanation"]["gap_dimensions"]
+        if item["gaps"]:
+            continue
         pick = item["tier"] == STRONG or (item["tier"] == POSSIBLE and suggested < target)
         if not pick:
             continue
@@ -307,6 +320,15 @@ def suggest(ordered: list[dict], target: int) -> None:
             item["suggestion_reasons"].append(
                 f"Check with candidate: ownership of {len(ownership)} linked repository(ies) "
                 "is not confirmed"
+            )
+    for item in ordered:
+        if suggested >= target:
+            break
+        if item["gaps"] and item["tier"] == POSSIBLE:
+            item["consider_with_gaps"] = True
+            suggested += 1
+            item["suggestion_reasons"].append(
+                "Consider, with gaps: must-have gap on " + ", ".join(item["gaps"])
             )
 
 

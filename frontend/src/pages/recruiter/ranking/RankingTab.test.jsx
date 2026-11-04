@@ -298,4 +298,23 @@ describe("RankingTab", () => {
       expect(panel.getByRole("link", { name: "CV-000002" })).toHaveAttribute("href", "/recruiter/applications/2");
     });
   });
+  it("lists gap candidates in a separate group below the suggestions, with the gap named", async () => {
+    api.ranking.mockResolvedValue(
+      ranking([
+        candidate(1, { tier: "strong_match", suggested: true }),
+        candidate(2, { consider_with_gaps: true, gaps: ["SQL"], flags: [{ type: "must_have_gap", detail: "gap" }] }),
+      ])
+    );
+    renderTab();
+    const group = await screen.findByRole("region", { name: "Consider, with gaps" });
+    expect(within(group).getByRole("link", { name: "CV-000002" })).toBeInTheDocument();
+    expect(within(group).getByText("Must-have gap: SQL")).toBeInTheDocument();
+    expect(within(group).queryByText("CV-000001")).not.toBeInTheDocument();
+  });
+
+  it("shows no gap group when nobody is in it", async () => {
+    renderTab();
+    await screen.findByText("CV-000001");
+    expect(screen.queryByRole("region", { name: "Consider, with gaps" })).not.toBeInTheDocument();
+  });
 });

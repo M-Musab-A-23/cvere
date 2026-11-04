@@ -98,6 +98,9 @@ def evaluate(candidates: dict[str, CandidateInput], labels: dict, top: int, targ
         "precision": hits / len(suggested) if suggested else None,
         "recall": hits / len(relevant) if relevant else None,
     }
+    result["consider_with_gaps"] = [
+        slug_of[i["application_id"]] for i in ranked if i.get("consider_with_gaps")
+    ]
     result["tiers"] = dict(Counter(i["tier"] for i in ranked))
     result["relevant_insufficient"] = sorted(
         slug_of[i["application_id"]]
@@ -153,7 +156,9 @@ def render(result: dict, run: str) -> str:
         "",
         f"Suggested shortlist (target {result['shortlist_target']}): {s['count']} candidates, "
         f"precision {_pct(s['precision'])}, recall {_pct(s['recall'])}. "
-        f"Suggested: {', '.join(s['slugs']) or 'none'}.",
+        f"Suggested: {', '.join(s['slugs']) or 'none'}. "
+        "Candidates with a must-have gap are never suggested; "
+        f"consider, with gaps: {', '.join(result['consider_with_gaps']) or 'none'}.",
         "",
         "## Tier distribution",
         "",
