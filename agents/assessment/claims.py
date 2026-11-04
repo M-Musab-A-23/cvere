@@ -111,6 +111,7 @@ def _project(index: int, item: dict) -> Claim:
         section="projects",
         text=text,
         meta={
+            "name": name,
             "link": item.get("link"),
             "description": _clean(item.get("description")),
             "technologies": tech,
@@ -127,7 +128,7 @@ def _publication(index: int, item: dict) -> Claim:
         kind="publication",
         section="credentials",
         text=text,
-        meta={"link": item.get("link")},
+        meta={"link": item.get("link"), "title": title, "venue": venue, "year": year},
     )
 
 
@@ -140,7 +141,12 @@ def _certification(index: int, item: dict) -> Claim:
         kind="certification",
         section="credentials",
         text=text,
-        meta={"link": item.get("link"), "credential_id": _clean(item.get("credential_id"))},
+        meta={
+            "link": item.get("link"),
+            "name": name,
+            "issuer": issuer,
+            "credential_id": _clean(item.get("credential_id")),
+        },
     )
 
 
