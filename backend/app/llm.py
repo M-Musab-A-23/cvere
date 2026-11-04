@@ -32,6 +32,8 @@ class CallStats:
         return CallStats(*(getattr(self, k) - getattr(earlier, k) for k in vars(self)))
 
 
+SERVER_RETRY_PAUSE = 3.0  # seconds before trying a 5xx answer again
+
 stats = CallStats()
 _stats_lock = threading.Lock()
 
@@ -82,6 +84,22 @@ def _write_cache(path: Path | None, model: str, response: str, seconds: float) -
         pass  # a cache that cannot be written must never break a run
 
 
+def _post_with_retry(payload: dict, timeout: float) -> str:
+    """POST to the model server. A 5xx answer (the server restarts its model runner now and then,
+    for instance when memory is short) is tried again a few times; anything else is raised."""
+    attempts = 1 + max(0, settings.llm_server_retries)
+    for attempt in range(1, attempts + 1):
+        with LLM_LOCK:
+            response = httpx.post(
+                f"{settings.llm_base_url}/api/generate", json=payload, timeout=timeout
+            )
+        if response.status_code < 500 or attempt == attempts:
+            response.raise_for_status()
+            return response.json()["response"]
+        time.sleep(SERVER_RETRY_PAUSE)
+    raise AssertionError("unreachable")
+
+
 def generate_json(
     prompt: str, system: str | None = None, temperature: float = 0.1, timeout: float = 180.0
 ) -> str:
@@ -104,17 +122,12 @@ def generate_json(
         "prompt": prompt,
         "stream": False,
         "format": "json",
-        "options": {"temperature": temperature},
+        "options": {"temperature": temperature, "num_predict": settings.llm_max_tokens},
     }
     if system:
         payload["system"] = system
     started = time.perf_counter()
-    with LLM_LOCK:
-        response = httpx.post(
-            f"{settings.llm_base_url}/api/generate", json=payload, timeout=timeout
-        )
-    response.raise_for_status()
-    text = response.json()["response"]
+    text = _post_with_retry(payload, timeout)
     elapsed = time.perf_counter() - started
     with _stats_lock:
         stats.calls += 1
