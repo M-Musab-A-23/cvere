@@ -12,7 +12,7 @@ import StatusPage from "./pages/candidate/StatusPage.jsx";
 import Submitted from "./pages/candidate/Submitted.jsx";
 import Board from "./pages/recruiter/board/Board.jsx";
 import Dashboard from "./pages/recruiter/Dashboard.jsx";
-import ApplicationPage from "./pages/recruiter/ApplicationPage.jsx";
+import CandidatePage from "./pages/recruiter/candidate/CandidatePage.jsx";
 import JobPage from "./pages/recruiter/JobPage.jsx";
 import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
@@ -57,7 +57,7 @@ export default function App() {
           <Route path="/recruiter/jobs/new" element={<NewJob />} />
         </Route>
         <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
-        <Route path="/recruiter/applications/:applicationId" element={<ApplicationPage />} />
+        <Route path="/recruiter/applications/:applicationId" element={<CandidatePage />} />
         <Route element={<RequireAuth roles={["admin"]} />}>
           <Route path="/recruiter/users" element={<Users />} />
         </Route>
