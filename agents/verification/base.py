@@ -93,6 +93,7 @@ class VerifyContext:
     github_token: str = ""
     # Shared between verifiers in one run, for instance the repositories found on a profile.
     state: dict = field(default_factory=dict)
+    current_verifier: str = ""  # set by the runner, so request logs can say who asked
 
 
 class Verifier(Protocol):

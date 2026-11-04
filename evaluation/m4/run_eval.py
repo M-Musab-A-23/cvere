@@ -16,7 +16,9 @@ import traceback
 from pathlib import Path
 
 from agents.assessment.assess import DEFAULT_MODE, MODES, assess_profile
+from agents.assessment.claims import extract_claims
 from agents.parsing.parse import parse_cv
+from agents.verification.runner import make_context, run_verifiers
 from backend.app import llm
 from backend.app.config import settings
 
@@ -39,6 +41,9 @@ def evaluate_cv(pdf: Path, dimensions: list[dict], mode: str) -> dict:
         profile, _ = parse_cv(str(pdf))
         parse_delta = llm.stats.since(before)
         data = profile.model_dump()
+        # The labelled set has no real links, so only the checks that need no network apply.
+        claims = extract_claims(data, data["links"])
+        offline = run_verifiers(claims, make_context(claims), "offline")
         result = assess_profile(
             data,
             dimensions,
@@ -47,6 +52,7 @@ def evaluate_cv(pdf: Path, dimensions: list[dict], mode: str) -> dict:
             account_email=profile.email,
             phone=profile.phone,
             mode=mode,
+            verifications=offline,
         )
         agg = result.aggregate
         record.update(

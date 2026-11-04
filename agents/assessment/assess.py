@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import date
 
+from agents.verification.merge import merge
+
 from .agents import SectionResult, run_section
 from .aggregate import Aggregate, Evidence, aggregate
 from .blind import Identity, blind_claims
@@ -35,11 +37,17 @@ def assess_profile(
     phone: str | None = None,
     today: date | None = None,
     mode: str = DEFAULT_MODE,
+    verifications: dict | None = None,
 ) -> AssessmentResult:
+    """`verifications` maps claim id to the verifier results (agents.verification); each claim's
+    CV-only verdict is merged with them before anything is scored. None means no verification."""
     if mode not in MODES:
         raise ValueError(f"Unknown assessment mode '{mode}'; expected one of {', '.join(MODES)}")
     claims = extract_claims(profile, links)
     corroboration = corroborate(claims, today)
+    for claim_id, results in (verifications or {}).items():
+        if claim_id in corroboration:
+            corroboration[claim_id] = merge(corroboration[claim_id], results)
     verdicts = {claim_id: c.verdict for claim_id, c in corroboration.items()}
 
     identity = Identity.from_profile(profile, account_name, account_email, phone)
@@ -60,7 +68,10 @@ def assess_profile(
         model_down = model_down or result.model_down
         sections.append(result)
 
-    evidence = {cid: Evidence(c.verdict, c.confidence) for cid, c in corroboration.items()}
+    evidence = {
+        cid: Evidence(c.verdict, c.confidence, c.externally_supported)
+        for cid, c in corroboration.items()
+    }
     features = compute_features(dimensions, blinded, verdicts, today) if mode == "hybrid" else None
     return AssessmentResult(
         claims, corroboration, sections, aggregate(dimensions, sections, evidence, features)

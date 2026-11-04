@@ -172,7 +172,9 @@ class EvidenceOut(BaseModel):
     verdict: str
     confidence: float | None
     reason: str | None
-    verified_by: str | None
+    verified_by: list[str] = []
+    verifications: list[dict] = []
+    externally_supported: bool = False
     notes: list[str] = Field(default_factory=list)
 
 

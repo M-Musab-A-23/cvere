@@ -8,7 +8,10 @@ from agents.assessment.blind import (
     protected_mentions,
 )
 from agents.assessment.claims import extract_claims
-from agents.assessment.corroborate import corroborate, override, parse_moment
+from agents.assessment.corroborate import corroborate
+from agents.verification.dates import parse_moment
+from agents.verification.merge import merge
+from agents.verification.runner import make_context, run_verifiers
 
 TODAY = date(2026, 11, 4)
 
@@ -102,7 +105,17 @@ def test_empty_profile_has_no_claims():
 
 # ---------- corroboration ----------
 def verdicts(profile, today=TODAY):
-    return {k: v for k, v in corroborate(extract_claims(profile), today).items()}
+    """What the assessment stores: the CV-only verdict merged with the checks that need no
+    network (the date checks), which run in every verification mode except "off"."""
+    claims = extract_claims(profile)
+    internal = corroborate(claims, today)
+    checked = run_verifiers(claims, make_context(claims, today), "offline")
+    return {k: merge(v, checked.get(k, [])) for k, v in internal.items()}
+
+
+def test_dates_are_not_checked_by_the_cv_only_rules():
+    claims = extract_claims({"experience": [{"title": "Dev", "start": "2022", "end": "2020"}]})
+    assert corroborate(claims, TODAY)["exp-0"].verdict == "unverifiable"
 
 
 def test_skill_supported_when_mentioned_otherwise_unverifiable():
@@ -182,13 +195,6 @@ def test_parse_moment_formats():
     assert parse_moment("2022-03") == (2022, 3)
     assert parse_moment("Present") == "ongoing"
     assert parse_moment("sometime") is None and parse_moment(None) is None
-
-
-def test_override_keeps_a_trail_for_later_stages():
-    original = verdicts(PROFILE)["cert-0"]
-    updated = override(original, "supported", 0.9, "Issuer confirmed", "issuer_api")
-    assert updated.verdict == "supported" and updated.verified_by == "issuer_api"
-    assert "Previously unverifiable" in updated.notes
 
 
 # ---------- blinding ----------
