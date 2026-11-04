@@ -1,0 +1,270 @@
+{
+  "job": "Junior Backend Engineer",
+  "dimensions": [
+    {
+      "key": "python_proficiency",
+      "name": "Python proficiency",
+      "description": "Proficiency in Python, including familiarity with FastAPI and Docker.",
+      "weight": 0.25,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "code_repos",
+        "links"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "Python to build software appears only in a skills list; no work or project using it is described."
+        },
+        {
+          "level": 2,
+          "description": "Has used Python to build software beyond listing it, in any amount: coursework, a placement, a small project or a job."
+        },
+        {
+          "level": 3,
+          "description": "Has used Python to build software for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use)."
+        },
+        {
+          "level": 4,
+          "description": "Has used Python to build software for 18 or more months in jobs, or built at least two substantial projects with it."
+        },
+        {
+          "level": 5,
+          "description": "Has used Python to build software for 36 or more months in jobs and built at least two substantial projects with it."
+        }
+      ]
+    },
+    {
+      "key": "api_experience",
+      "name": "API experience",
+      "description": "Experience building and maintaining REST APIs in Python with FastAPI.",
+      "weight": 0.188,
+      "must_have": true,
+      "evidence_sources": [
+        "cv",
+        "code_repos"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "REST API development (building endpoints, not only calling them) appears only in a skills list; no work or project using it is described."
+        },
+        {
+          "level": 2,
+          "description": "Has used REST API development (building endpoints, not only calling them) beyond listing it, in any amount: coursework, a placement, a small project or a job."
+        },
+        {
+          "level": 3,
+          "description": "Has used REST API development (building endpoints, not only calling them) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use)."
+        },
+        {
+          "level": 4,
+          "description": "Has used REST API development (building endpoints, not only calling them) for 18 or more months in jobs, or built at least two substantial projects with it."
+        },
+        {
+          "level": 5,
+          "description": "Has used REST API development (building endpoints, not only calling them) for 36 or more months in jobs and built at least two substantial projects with it."
+        }
+      ]
+    },
+    {
+      "key": "postgresql_experience",
+      "name": "PostgreSQL experience",
+      "description": "Experience modeling data in PostgreSQL.",
+      "weight": 0.125,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "code_repos"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "PostgreSQL (schemas, queries, migrations) appears only in a skills list; no work or project using it is described."
+        },
+        {
+          "level": 2,
+          "description": "Has used PostgreSQL (schemas, queries, migrations) beyond listing it, in any amount: coursework, a placement, a small project or a job."
+        },
+        {
+          "level": 3,
+          "description": "Has used PostgreSQL (schemas, queries, migrations) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use)."
+        },
+        {
+          "level": 4,
+          "description": "Has used PostgreSQL (schemas, queries, migrations) for 18 or more months in jobs, or built at least two substantial projects with it."
+        },
+        {
+          "level": 5,
+          "description": "Has used PostgreSQL (schemas, queries, migrations) for 36 or more months in jobs and built at least two substantial projects with it."
+        }
+      ]
+    },
+    {
+      "key": "git_experience",
+      "name": "Git experience",
+      "description": "Experience using Git for version control.",
+      "weight": 0.125,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "code_repos"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "Git (commits, branches, pull requests) appears only in a skills list; no work or project using it is described."
+        },
+        {
+          "level": 2,
+          "description": "Has committed to Git repositories beyond listing it, in any amount: coursework, a small solo project, a placement or a job."
+        },
+        {
+          "level": 3,
+          "description": "Has used Git (commits, branches, pull requests) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use)."
+        },
+        {
+          "level": 4,
+          "description": "Has used Git (commits, branches, pull requests) for 18 or more months in jobs, or built at least two substantial projects with it."
+        },
+        {
+          "level": 5,
+          "description": "Has used Git (commits, branches, pull requests) for 36 or more months in jobs and built at least two substantial projects with it."
+        }
+      ]
+    },
+    {
+      "key": "docker_experience",
+      "name": "Docker experience",
+      "description": "Experience using Docker for containerization.",
+      "weight": 0.125,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "code_repos"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "Docker (building images and running containers) appears only in a skills list; no work or project using it is described."
+        },
+        {
+          "level": 2,
+          "description": "Has used Docker (building images and running containers) beyond listing it, in any amount: coursework, a placement, a small project or a job."
+        },
+        {
+          "level": 3,
+          "description": "Has used Docker (building images and running containers) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use)."
+        },
+        {
+          "level": 4,
+          "description": "Has used Docker (building images and running containers) for 18 or more months in jobs, or built at least two substantial projects with it."
+        },
+        {
+          "level": 5,
+          "description": "Has used Docker (building images and running containers) for 36 or more months in jobs and built at least two substantial projects with it."
+        }
+      ]
+    },
+    {
+      "key": "cloud_experience",
+      "name": "Cloud experience",
+      "description": "Experience deploying and running services on a cloud platform.",
+      "weight": 0.062,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "links"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "a cloud platform such as AWS, GCP or Azure (deploying or running services) appears only in a skills list; no work or project using it is described."
+        },
+        {
+          "level": 2,
+          "description": "Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) beyond listing it, in any amount: coursework, a placement, a small project or a job."
+        },
+        {
+          "level": 3,
+          "description": "Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use)."
+        },
+        {
+          "level": 4,
+          "description": "Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) for 18 or more months in jobs, or built at least two substantial projects with it."
+        },
+        {
+          "level": 5,
+          "description": "Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) for 36 or more months in jobs and built at least two substantial projects with it."
+        }
+      ]
+    },
+    {
+      "key": "teamwork",
+      "name": "Teamwork",
+      "description": "Working with other engineers on shared code.",
+      "weight": 0.062,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "interview"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "Teamwork is only claimed in a skills list or summary; no team setting is described."
+        },
+        {
+          "level": 2,
+          "description": "Has worked with others on shared work in any setting: a group or bootcamp project, a placement or a job."
+        },
+        {
+          "level": 3,
+          "description": "Worked in a professional team for 6 or more months (shared code, sprints, pull requests)."
+        },
+        {
+          "level": 4,
+          "description": "Worked in a professional team for 18 or more months, including code review of teammates' work."
+        },
+        {
+          "level": 5,
+          "description": "Worked in a professional team for 36 or more months and mentored or led others (juniors, interns or a squad)."
+        }
+      ]
+    },
+    {
+      "key": "communication",
+      "name": "Communication",
+      "description": "Written and spoken communication of technical work.",
+      "weight": 0.063,
+      "must_have": false,
+      "evidence_sources": [
+        "cv",
+        "interview"
+      ],
+      "anchors": [
+        {
+          "level": 1,
+          "description": "Communication is only claimed in a skills list or summary; no written or spoken work is described."
+        },
+        {
+          "level": 2,
+          "description": "Has written documentation (such as a README) or given a presentation, in any setting."
+        },
+        {
+          "level": 3,
+          "description": "Wrote technical documentation used by teammates or users, or demonstrated work to an audience outside the team."
+        },
+        {
+          "level": 4,
+          "description": "For 18 or more months, regularly wrote design documents or runbooks and presented technical work to stakeholders."
+        },
+        {
+          "level": 5,
+          "description": "For 36 or more months, documented and presented technical decisions to stakeholders, and gave conference talks or published technical articles."
+        }
+      ]
+    }
+  ]
+}

@@ -9,6 +9,9 @@ from .blind import Identity, blind_claims
 from .claims import SECTIONS, Claim, extract_claims
 from .corroborate import Corroboration, corroborate
 
+MODES = ("holistic",)
+DEFAULT_MODE = "holistic"
+
 
 @dataclass
 class AssessmentResult:
@@ -26,7 +29,10 @@ def assess_profile(
     account_email: str | None = None,
     phone: str | None = None,
     today: date | None = None,
+    mode: str = DEFAULT_MODE,
 ) -> AssessmentResult:
+    if mode not in MODES:
+        raise ValueError(f"Unknown assessment mode '{mode}'; expected one of {', '.join(MODES)}")
     claims = extract_claims(profile, links)
     corroboration = corroborate(claims, today)
     verdicts = {claim_id: c.verdict for claim_id, c in corroboration.items()}
@@ -34,6 +40,7 @@ def assess_profile(
     identity = Identity.from_profile(profile, account_name, account_email, phone)
     blinded = blind_claims(claims, identity)
 
+    today = today or date.today()
     sections, model_down = [], False
     for section in SECTIONS:
         in_section = [c for c in blinded if c.section == section]

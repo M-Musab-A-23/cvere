@@ -38,8 +38,9 @@ class DimensionOutcome:
 class Aggregate:
     outcomes: list[DimensionOutcome]
     flags: list[dict]
-    overall_fit: float | None
-    coverage: float
+    overall_fit: float | None  # weighted mean of the scored dimensions
+    coverage: float  # share of rubric weight that was scored
+    fit_adjusted: float = 0.0  # 0-100; unscored dimensions count as level 0
 
 
 def _confidence(cited: list[str], evidence: dict[str, Evidence], source: str) -> float:
@@ -98,11 +99,25 @@ def aggregate_dimension(
     return outcome
 
 
+MAX_LEVEL = 5
+
+
+def fit_adjusted(outcomes: list[DimensionOutcome]) -> float:
+    """Coverage-adjusted fit on a 0-100 scale: sum(weight x level) / 5 x 100, with an unscored
+    dimension counting as 0. Unlike `overall_fit` it rewards evidence instead of ignoring gaps."""
+    total = sum(o.weight for o in outcomes)
+    if not total:
+        return 0.0
+    points = sum(o.weight * (o.level or 0) for o in outcomes)
+    return round(points / total / MAX_LEVEL * 100, 1)
+
+
 def aggregate(
-    dimensions: list[dict], sections: list[SectionResult], evidence: dict[str, Evidence]
+    dimensions: list[dict],
+    sections: list[SectionResult],
+    evidence: dict[str, Evidence],
 ) -> Aggregate:
     outcomes = [aggregate_dimension(d, sections, evidence) for d in dimensions]
-
     flags = []
     for section in sections:
         flags.extend(section.flags)
@@ -138,4 +153,4 @@ def aggregate(
         round(sum(o.weight * o.level for o in scored) / scored_weight, 3) if scored_weight else None
     )
     coverage = round(scored_weight / total, 3) if total else 0.0
-    return Aggregate(outcomes, flags, overall, coverage)
+    return Aggregate(outcomes, flags, overall, coverage, fit_adjusted(outcomes))
