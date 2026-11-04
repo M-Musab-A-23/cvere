@@ -29,7 +29,6 @@ export default function RubricPanel({ jobId, jobStatus, onVersions }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(null); // "generate" | "save" | "approve" | "revise"
   const [approving, setApproving] = useState(false);
-  const [approver, setApprover] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(
@@ -95,10 +94,9 @@ export default function RubricPanel({ jobId, jobStatus, onVersions }) {
     );
   const approve = (event) => {
     event.preventDefault();
-    if (!approver.trim()) return;
     act(
       "approve",
-      () => api.approveRubric(rubric.id, approver.trim()),
+      () => api.approveRubric(rubric.id),
       () => {
         setApproving(false);
         return load(rubric.version);
@@ -190,13 +188,8 @@ export default function RubricPanel({ jobId, jobStatus, onVersions }) {
             <div className="section">
               {approving ? (
                 <form className="inline-form" onSubmit={approve}>
-                  <Field
-                    label="Approver name"
-                    value={approver}
-                    onChange={(e) => setApprover(e.target.value)}
-                    autoFocus
-                  />
-                  <Button type="submit" busy={busy === "approve"} disabled={!approver.trim()}>
+                  <p>Approve this version under your name? It cannot be changed afterwards.</p>
+                  <Button type="submit" busy={busy === "approve"}>
                     Confirm approval
                   </Button>
                   <Button variant="secondary" onClick={() => setApproving(false)}>

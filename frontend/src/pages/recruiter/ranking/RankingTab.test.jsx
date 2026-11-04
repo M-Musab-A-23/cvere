@@ -166,7 +166,7 @@ describe("RankingTab", () => {
       const user = userEvent.setup();
       renderTab();
       const dialog = await selectAndOpen(user, ["CV-000001"], "Shortlist");
-      expect(within(dialog).getByLabelText(/Decided by/)).toBeInTheDocument();
+      expect(within(dialog).queryByLabelText(/Decided by/)).not.toBeInTheDocument();
       expect(within(dialog).queryByLabelText(/Reason/)).not.toBeInTheDocument();
     });
 
@@ -189,12 +189,11 @@ describe("RankingTab", () => {
       expect(within(dialog).queryByLabelText(/Reason/)).not.toBeInTheDocument();
     });
 
-    it("will not send a short reason, then sends the decision with who and why", async () => {
+    it("will not send a short reason, then sends the decision with the reason and no name", async () => {
       const user = userEvent.setup();
       vi.spyOn(api, "bulkDecision").mockResolvedValue({ decided: [] });
       renderTab();
       const dialog = await selectAndOpen(user, ["CV-000002"], "Shortlist");
-      await user.type(within(dialog).getByLabelText(/Decided by/), "Sam Lee");
       await user.type(within(dialog).getByLabelText(/Reason/), "short");
       await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
       expect(api.bulkDecision).not.toHaveBeenCalled();
@@ -203,7 +202,7 @@ describe("RankingTab", () => {
       await user.type(within(dialog).getByLabelText(/Reason/), " but now a proper reason");
       await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
       await waitFor(() => expect(api.bulkDecision).toHaveBeenCalledTimes(1));
-      expect(api.bulkDecision).toHaveBeenCalledWith("1", [2], "shortlist", "Sam Lee", "short but now a proper reason");
+      expect(api.bulkDecision).toHaveBeenCalledWith("1", [2], "shortlist", "short but now a proper reason");
       expect(await screen.findByText(/Recorded: shortlist for 1 candidate/)).toBeInTheDocument();
     });
 
@@ -212,7 +211,6 @@ describe("RankingTab", () => {
       vi.spyOn(api, "bulkDecision").mockRejectedValue(new ApiError("Application 4 is 'rejected'", 409));
       renderTab();
       const dialog = await selectAndOpen(user, ["CV-000004"], "Reject");
-      await user.type(within(dialog).getByLabelText(/Decided by/), "Sam Lee");
       await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
       expect(await within(dialog).findByText("Application 4 is 'rejected'")).toBeInTheDocument();
     });

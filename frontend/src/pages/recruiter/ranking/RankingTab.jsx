@@ -107,7 +107,6 @@ export default function RankingTab({ jobId }) {
   const [selected, setSelected] = useState(() => new Set());
   const [expanded, setExpanded] = useState(() => new Set());
   const [pendingDecision, setPendingDecision] = useState(null);
-  const [decidedBy, setDecidedBy] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -138,7 +137,7 @@ export default function RankingTab({ jobId }) {
     }
   }
 
-  async function confirm(by, reason) {
+  async function confirm(reason) {
     setBusy(true);
     setActionError(null);
     try {
@@ -146,7 +145,6 @@ export default function RankingTab({ jobId }) {
         jobId,
         chosen.map((i) => i.application_id),
         pendingDecision,
-        by,
         reason
       );
       setNotice(`Recorded: ${pendingDecision} for ${chosen.length} candidate(s).`);
@@ -386,8 +384,6 @@ export default function RankingTab({ jobId }) {
           items={chosen}
           busy={busy}
           error={actionError}
-          decidedBy={decidedBy}
-          onDecidedBy={setDecidedBy}
           onCancel={() => setPendingDecision(null)}
           onConfirm={confirm}
         />

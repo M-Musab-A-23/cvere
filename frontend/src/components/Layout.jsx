@@ -1,8 +1,7 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import QueueIndicator from "./QueueIndicator.jsx";
+import { Link, NavLink, Outlet } from "react-router-dom";
 
+// The public careers site: its own header, no login.
 export default function Layout() {
-  const recruiter = useLocation().pathname.startsWith("/recruiter");
   return (
     <>
       <header className="site-header">
@@ -12,15 +11,9 @@ export default function Layout() {
           </Link>
           <nav className="site-nav" aria-label="Main">
             <NavLink to="/careers">Careers</NavLink>
-            <NavLink to="/recruiter/jobs">Recruiter</NavLink>
+            <NavLink to="/recruiter">Staff sign in</NavLink>
           </nav>
         </div>
-        {recruiter && (
-          <div className="demo-note" role="note">
-            Demo mode: no login
-            <QueueIndicator />
-          </div>
-        )}
       </header>
       <main className="page">
         <Outlet />
