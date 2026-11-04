@@ -11,6 +11,12 @@ os.environ["DATABASE_URL"] = "sqlite:///./test_cvere.db"
 os.environ["LLM_BASE_URL"] = "http://127.0.0.1:1"
 # Most tests script the model with holistic-style answers; others select a mode themselves.
 os.environ["ASSESSMENT_MODE"] = "holistic"
+# Verification is off unless a test turns it on, and never reaches the network or the real cache.
+os.environ["VERIFICATION_MODE"] = "off"
+os.environ["GITHUB_TOKEN"] = ""
+os.environ["HTTP_CACHE_DIR"] = "data/cache/test_http"
+os.environ["HTTP_RATE_INTERVAL"] = "0"
+os.environ["VERIFICATION_RESOLVE_HOSTS"] = "false"
 
 # Background tasks that call the model are stubbed by default so a request never waits on the
 # model server. Request `real_background_tasks` for the real parse, `real_assessment` for the real
