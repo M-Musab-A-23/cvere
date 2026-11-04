@@ -669,3 +669,7 @@ table.compare tr.differs td {
 .level--best {
   color: var(--ok);
 }
+
+.nowrap {
+  white-space: nowrap;
+}
