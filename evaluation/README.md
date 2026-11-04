@@ -91,6 +91,7 @@ Ranks the cached hybrid run (`data/eval/m4_hybrid_3b/`, two dimensions per call)
 | Precision@3 / recall@3 | 100% / 60% |
 | Precision@5 / recall@5 | 100% / 100% |
 | Suggested shortlist (target 5) | 5 candidates, precision 100%, recall 100% |
+| Consider, with gaps | none (the target is filled without gap candidates) |
 | Tiers | 1 strong, 7 possible, 0 insufficient evidence, 4 unlikely |
 | Intended-top candidates in insufficient evidence | 0 |
 | Stability | 9 stable, 3 moderate, 0 sensitive |
@@ -101,6 +102,7 @@ What the numbers say, and do not say:
 - The order is good, but the system itself does not claim it is that sharp. Ranks 2 to 8 form one tie group: their uncertainty bands overlap. Only the top candidate is a strong match. Precision@3 and @5 are measured on the order of `fit_adjusted`; both cut-offs (3 and 5) fall inside that tie group, so the places within it are not meaningfully different by the ranking's own rule.
 - The bands are wide because the 3B model reports low confidence: 66 of the 76 scored dimensions (87%) have confidence below 0.5, and each of those counts as +/-1 level. A model or confidence calibration that separates sure from unsure answers would narrow the bands; the thresholds in `CONFIG` were not tuned on these twelve CVs.
 - The weak, contradiction and sparse CVs end up in the unlikely tier or, for one with a must-have gap (Fatima Al-Mansouri), possible but low; none of the weak group is suggested.
+- A candidate with a must-have gap is never suggested automatically. Gap candidates in the possible tier are listed in a separate "Consider, with gaps" group only when the candidates without gaps do not fill the target. Here five gap-free candidates fill the target of 5, so the group is empty and the figures above are unchanged by that rule (re-run on 2026-11-04).
 - Stability is high here: changing every weight by up to 15% moves most candidates by at most one place. That tests the weights only, not the model's own error.
 - As in M4, the labelled set was written by the people who built the system (issue #18). These figures show the ranking logic behaves sensibly on clearly different candidates, not how it performs on real applicants.
 

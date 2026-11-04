@@ -15,6 +15,7 @@ import { Loading } from "../../../components/Spinner.jsx";
 import { api } from "../../../api.js";
 import useLoad from "../../../utils/useLoad.js";
 import DecisionModal from "../ranking/DecisionModal.jsx";
+import { ConsiderWithGaps } from "../ranking/RankingTab.jsx";
 import { TIERS } from "../ranking/helpers.js";
 import {
   FLAG_LABELS,
@@ -327,6 +328,7 @@ export function BoardView({ jobId, data, error, loading }) {
             />
           ))}
         </div>
+        <ConsiderWithGaps items={cards} />
         <DragOverlay>
           {dragging ? (
             <div className="board-card board-card--overlay" data-testid="drag-overlay">

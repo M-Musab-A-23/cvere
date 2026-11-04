@@ -90,6 +90,8 @@ def get_board(job_id: int, db: Session = Depends(get_db)):
                 ),
                 "flags": sorted({f.get("type") for f in flags if f.get("type")}),
                 "suggested": application.id in suggested,
+                "consider_with_gaps": bool((item or {}).get("consider_with_gaps")),
+                "gaps": (item or {}).get("gaps", []),
                 "note_count": note_counts.get(application.id, 0),
                 "assessment_status": assessment.status.value if assessment else None,
             }

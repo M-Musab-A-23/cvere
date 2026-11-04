@@ -100,6 +100,30 @@ export function Explanation({ item, rankAbove }) {
   );
 }
 
+// Candidates with a must-have gap are never suggested; when the suggestions do not reach the
+// target, the ranking lists them here instead, each with the gap named.
+export function ConsiderWithGaps({ items, nameOf = (i) => i.label }) {
+  const group = items.filter((i) => i.consider_with_gaps);
+  if (group.length === 0) return null;
+  return (
+    <section className="card stack consider-gaps" aria-labelledby="consider-gaps-heading">
+      <h3 id="consider-gaps-heading">Consider, with gaps</h3>
+      <p className="muted">
+        The suggestions do not reach the shortlist target. These candidates are possible matches but have a must-have gap,
+        so they are not suggested automatically.
+      </p>
+      <ul>
+        {group.map((i) => (
+          <li key={i.application_id}>
+            <Link to={`/recruiter/applications/${i.application_id}`}>{nameOf(i)}</Link>{" "}
+            <span className="badge badge--warn">Must-have gap: {(i.gaps ?? []).join(", ")}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function RankingTab({ jobId }) {
   const [reveal, setReveal] = useState(false);
   const { data, error, loading, reload } = useLoad(() => api.ranking(jobId, reveal), [jobId, reveal]);
@@ -378,6 +402,7 @@ export default function RankingTab({ jobId }) {
               </table>
             </div>
           )}
+          <ConsiderWithGaps items={items} nameOf={(i) => i.name ?? i.label} />
         </>
       )}
 

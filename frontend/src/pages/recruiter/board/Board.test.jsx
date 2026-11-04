@@ -292,3 +292,13 @@ describe("Board", () => {
     });
   });
 });
+
+describe("Consider, with gaps", () => {
+  it("lists gap candidates below the columns with the gap named", async () => {
+    api.board.mockResolvedValue(board([...CARDS, card(6, { consider_with_gaps: true, gaps: ["Python"], flags: ["must_have_gap"] })]));
+    renderBoard();
+    const group = await screen.findByRole("region", { name: "Consider, with gaps" });
+    expect(within(group).getByRole("link", { name: "CV-000006" })).toBeInTheDocument();
+    expect(within(group).getByText("Must-have gap: Python")).toBeInTheDocument();
+  });
+});

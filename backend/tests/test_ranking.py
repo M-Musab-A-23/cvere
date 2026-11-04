@@ -269,6 +269,39 @@ def test_contradicted_flag_is_given_as_a_reason_to_check():
     assert not any(s.startswith("Check:") for s in clean["suggestion_reasons"])
 
 
+GAP = [{"type": "must_have_gap", "dimension_key": "b", "detail": "Must-have 'B': level 1"}]
+
+
+def test_a_candidate_with_a_must_have_gap_is_never_suggested():
+    # possible match with a gap, alone: the target is not met, so they go to the consider group
+    gap = make(1, lv(4, 1, 4, 4), flags=GAP)
+    ranked = rank_candidates([gap], shortlist_target=3)
+    assert ranked[0]["tier"] == POSSIBLE
+    assert ranked[0]["suggested"] is False
+    assert ranked[0]["consider_with_gaps"] is True
+    assert ranked[0]["gaps"] == ["B"]
+    assert any("Consider, with gaps" in r and "B" in r for r in ranked[0]["suggestion_reasons"])
+
+
+def test_gap_candidates_are_not_listed_when_the_target_is_met_without_them():
+    cands = [make(1, lv(4, 1, 4, 4), flags=GAP)] + [make(i, lv(3, 3, 3, 3)) for i in (2, 3)]
+    ranked = rank_candidates(cands, shortlist_target=2)
+    by_id = {r["application_id"]: r for r in ranked}
+    assert [i for i, r in by_id.items() if r["suggested"]] == [2, 3]
+    assert not by_id[1]["consider_with_gaps"] and not by_id[1]["suggested"]
+
+
+def test_gap_candidates_fill_only_the_shortfall_in_rank_order():
+    gap_cands = [make(i, lv(5 - i % 2, 1, 4, 4), flags=GAP) for i in (1, 2, 3)]
+    ranked = rank_candidates([make(9, lv(3, 3, 3, 3)), *gap_cands], shortlist_target=3)
+    suggested = [r["application_id"] for r in ranked if r["suggested"]]
+    consider = [r["application_id"] for r in ranked if r["consider_with_gaps"]]
+    assert suggested == [9]
+    assert len(consider) == 2
+    order = [r["application_id"] for r in ranked if r["application_id"] != 9]
+    assert consider == order[:2]
+
+
 def test_empty_input_gives_empty_ranking():
     assert rank_candidates([]) == []
 
