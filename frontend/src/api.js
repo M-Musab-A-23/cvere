@@ -78,6 +78,22 @@ export const api = {
   assess: (id) => request(`/applications/${id}/assess`, { method: "POST" }),
   revealIdentity: (id) => request(`/applications/${id}/identity`, { method: "POST" }),
 
+  ranking: (jobId, reveal = false) =>
+    request(`/jobs/${jobId}/ranking${reveal ? "?reveal=true" : ""}`),
+  refreshRanking: (jobId) => request(`/jobs/${jobId}/ranking/refresh`, { method: "POST" }),
+  bulkDecision: (jobId, applicationIds, decision, decidedBy, reason) =>
+    request(`/jobs/${jobId}/shortlist/bulk`, {
+      method: "POST",
+      json: {
+        application_ids: applicationIds,
+        decision,
+        decided_by: decidedBy,
+        ...(reason ? { reason } : {}),
+      },
+    }),
+  compare: (jobId, ids, reveal = false) =>
+    request(`/jobs/${jobId}/compare?ids=${ids.join(",")}${reveal ? "&reveal=true" : ""}`),
+
   rubrics: (jobId) => request(`/jobs/${jobId}/rubrics`),
   rubric: (jobId, version) =>
     request(`/jobs/${jobId}/rubric${version ? `?version=${version}` : ""}`),
