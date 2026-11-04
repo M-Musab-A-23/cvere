@@ -296,6 +296,20 @@ def test_a_board_for_a_job_without_a_ranking_still_lists_its_applications(client
     assert client.get("/api/jobs/999999/board").status_code == 404
 
 
+def test_consider_with_gaps_and_the_gaps_are_on_the_cards(client):
+    job_id = new_open_job(client, title="Gap Board", shortlist_target=3)
+    gap = [{"type": "must_have_gap", "dimension_key": "python", "detail": "gap"}]
+    plain = seed_assessed(job_id, "Plain One", [3, 3, 3, 3])
+    gapped = seed_assessed(job_id, "Gap One", [1, 5, 5, 5], flags=gap)
+    refresh(client, job_id)
+    cards = {
+        c["application_id"]: c for c in client.get(f"/api/jobs/{job_id}/board").json()["cards"]
+    }
+    assert cards[plain]["suggested"] and not cards[plain]["consider_with_gaps"]
+    assert not cards[gapped]["suggested"]
+    assert cards[gapped]["consider_with_gaps"] and cards[gapped]["gaps"] == ["Python"]
+
+
 def test_interviewers_cannot_open_the_board(client, board_job):
     job_id, _ = board_job
     login_as(client, make_user("interviewer"))
