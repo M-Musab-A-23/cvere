@@ -24,7 +24,9 @@ def test_both_platforms_have_setup_and_dev_scripts():
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
 @pytest.mark.parametrize("script", SHELL, ids=lambda p: p.name)
 def test_shell_scripts_parse(script):
-    result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
+    result = subprocess.run(
+        ["bash", "-n", script.name], cwd=script.parent, capture_output=True, text=True
+    )
     assert result.returncode == 0, result.stderr
 
 
