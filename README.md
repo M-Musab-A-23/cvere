@@ -16,6 +16,18 @@ evaluation/   baselines B1 to B3 and the experiment harness
 docs/         SRS, SDS, test plan
 ```
 
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Software Requirements Specification](docs/srs.md) | Scope, users, operating environment and constraints; 75 functional and 32 non-functional requirements with acceptance criteria; interfaces and data requirements (ISO/IEC/IEEE 29148 structure) |
+| [Software Design Specification](docs/sds.md) | Context, composition, logical, information (entity relationship model), interaction, state, algorithm and deployment views, and the design decisions (IEEE 1016 viewpoints) |
+| [Test plan](docs/test-plan.md) | Test levels, environments, entry and exit criteria, the current test counts, risks and known limitations (IEEE 829 structure) |
+| [Traceability matrix](docs/traceability.md) | Every requirement mapped to its module, files and verifying tests |
+| [Fairness monitoring](docs/fairness.md) | What is collected, who is counted, every formula and how to read a flag |
+| [Evaluation](evaluation/README.md) | The labelled set, the scoring modes compared, ranking, verification, queue and counterfactual results |
+| [Agents](agents/README.md) | The agent packages and their modules |
+
 ## Getting started (Windows, PowerShell)
 
 Requirements: Python 3.11 or newer, Node 20 or newer, and [Ollama](https://ollama.com) for the local model.
