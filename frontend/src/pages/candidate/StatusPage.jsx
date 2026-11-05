@@ -7,6 +7,7 @@ import useLoad from "../../utils/useLoad.js";
 import BookInterview from "./BookInterview.jsx";
 import { FeedbackCard, ReviewCard } from "./DecisionCards.jsx";
 import OfferCard from "./OfferCard.jsx";
+import SelfIdCard from "./SelfIdCard.jsx";
 
 // The last step is the outcome: the answer to an offer. A candidate who was not selected stops at
 // "Decision".
@@ -70,6 +71,7 @@ export default function StatusPage() {
       <FeedbackCard feedback={data.feedback} />
       <BookInterview token={token} interviews={data.interviews} onChanged={reload} />
       <ReviewCard token={token} review={data.review} onChanged={reload} />
+      <SelfIdCard token={token} />
     </div>
   );
 }
