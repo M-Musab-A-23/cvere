@@ -402,3 +402,344 @@ make no request. They hold the rules that decide scores, rankings and statistics
 | `generate(...)`, `lint_feedback(...)` | `agents/decision/feedback.py` | Packet and anchors to candidate feedback |
 | `selection_rate`, `impact_ratio`, `fisher_exact`, `compare`, `conditional_bands` | `backend/app/fairness/metrics.py` | Records to the fairness tables |
 | `lint_rubric`, `lint_posting`, `find_terms` | `agents/rubric/lint.py` | Text to protected and pedigree term warnings |
+
+---
+
+## 5. Information viewpoint
+
+### 5.1 Entity relationship model
+
+The model below is generated from `backend/app/models.py` (SQLAlchemy metadata) and lists all
+29 tables. Every table shows its primary key (PK), foreign keys (FK), single column unique keys
+(UK) and the columns that carry its state or its main values; the remaining columns are listed
+in the model file. For readability the model is drawn in three diagrams; a table that belongs to
+one diagram but is referenced in another appears there by name only.
+
+**Diagram A: users, jobs, rubrics, applications, screening and shortlisting**
+
+```mermaid
+erDiagram
+    users {
+        int id PK
+        string email UK
+        enum role
+    }
+    sessions {
+        int id PK
+        string token_hash UK
+        int user_id FK
+    }
+    jobs {
+        int id PK
+        string title
+        enum status
+    }
+    rubrics {
+        int id PK
+        int job_id FK
+        int version
+        enum status
+        enum source
+    }
+    candidates {
+        int id PK
+        string name
+    }
+    applications {
+        int id PK
+        int job_id FK
+        int candidate_id FK
+        string status_token_hash UK
+        enum stage
+    }
+    profiles {
+        int id PK
+        int application_id FK, UK
+    }
+    assessments {
+        int id PK
+        int application_id FK, UK
+        enum status
+        int rubric_id FK
+        string mode
+        float overall_fit
+        float coverage
+        float fit_adjusted
+    }
+    verifications {
+        int id PK
+        int application_id FK, UK
+        enum status
+        string mode
+    }
+    evidence_records {
+        int id PK
+        int application_id FK
+        enum verdict
+        float confidence
+        string claim_id
+        string source
+    }
+    dimension_scores {
+        int id PK
+        int application_id FK
+        int rubric_id FK
+        string dimension
+        string name
+        float weight
+        bool must_have
+        int level
+        float confidence
+        string source
+    }
+    ranking_snapshots {
+        int id PK
+        int job_id FK
+        string mode
+    }
+    shortlist_decisions {
+        int id PK
+        int application_id FK
+        int job_id FK
+        string decision
+        int snapshot_id FK
+    }
+
+    users ||--o{ sessions : "user_id"
+
+    jobs ||--o{ rubrics : "job_id"
+
+    jobs ||--o{ applications : "job_id"
+    candidates ||--o{ applications : "candidate_id"
+    applications ||--o| profiles : "application_id"
+    applications ||--o| assessments : "application_id"
+    rubrics ||--o{ assessments : "rubric_id"
+    applications ||--o| verifications : "application_id"
+    applications ||--o{ evidence_records : "application_id"
+    applications ||--o{ dimension_scores : "application_id"
+    rubrics ||--o{ dimension_scores : "rubric_id"
+    jobs ||--o{ ranking_snapshots : "job_id"
+    applications ||--o{ shortlist_decisions : "application_id"
+    jobs ||--o{ shortlist_decisions : "job_id"
+    ranking_snapshots ||--o{ shortlist_decisions : "snapshot_id"
+```
+
+**Diagram B: interviews and decisions**
+
+```mermaid
+erDiagram
+    job_interviewers {
+        int id PK
+        int job_id FK
+        int user_id FK
+    }
+    interview_stages {
+        int id PK
+        int job_id FK
+        string name
+    }
+    interview_stage_interviewers {
+        int id PK
+        int stage_id FK
+        int user_id FK
+    }
+    interview_invitations {
+        int id PK
+        int application_id FK
+        int stage_id FK
+        string token_hash UK
+    }
+    interview_kits {
+        int id PK
+        int application_id FK
+        int stage_id FK
+        int version
+        enum status
+        string source
+    }
+    interview_slots {
+        int id PK
+        int stage_id FK
+        int interviewer_id FK
+        datetime starts_at
+        datetime ends_at
+    }
+    interview_bookings {
+        int id PK
+        int application_id FK
+        int stage_id FK
+        int invitation_id FK
+        int slot_id FK
+        int active_slot_id FK, UK
+        string active_key UK
+        enum status
+        datetime starts_at
+        datetime ends_at
+    }
+    scorecards {
+        int id PK
+        int booking_id FK
+        int application_id FK
+        int stage_id FK
+        int interviewer_id FK
+        enum status
+        string recommendation
+        int kit_id FK
+    }
+    decisions {
+        int id PK
+        int application_id FK
+        enum outcome
+        int proposed_by_id FK
+        enum status
+        bool against_panel
+        int approved_by_id FK
+    }
+    offers {
+        int id PK
+        int application_id FK
+        int decision_id FK, UK
+        datetime response_deadline
+        enum status
+        string token_hash UK
+    }
+    candidate_feedback {
+        int id PK
+        int application_id FK, UK
+        int decision_id FK
+        enum status
+    }
+    review_requests {
+        int id PK
+        int application_id FK, UK
+        enum status
+        int resolved_by_id FK
+        enum outcome
+    }
+    jobs ||--o{ job_interviewers : "job_id"
+    users ||--o{ job_interviewers : "user_id"
+    jobs ||--o{ interview_stages : "job_id"
+    interview_stages ||--o{ interview_stage_interviewers : "stage_id"
+    users ||--o{ interview_stage_interviewers : "user_id"
+    applications ||--o{ interview_invitations : "application_id"
+    interview_stages ||--o{ interview_invitations : "stage_id"
+    applications ||--o{ interview_kits : "application_id"
+    interview_stages ||--o{ interview_kits : "stage_id"
+    interview_stages ||--o{ interview_slots : "stage_id"
+    users ||--o{ interview_slots : "interviewer_id"
+    applications ||--o{ interview_bookings : "application_id"
+    interview_stages ||--o{ interview_bookings : "stage_id"
+    interview_invitations ||--o{ interview_bookings : "invitation_id"
+    interview_slots ||--o{ interview_bookings : "slot_id"
+    interview_slots ||--o| interview_bookings : "active_slot_id"
+    interview_bookings ||--o{ scorecards : "booking_id"
+    applications ||--o{ scorecards : "application_id"
+    interview_stages ||--o{ scorecards : "stage_id"
+    users ||--o{ scorecards : "interviewer_id"
+    interview_kits ||--o{ scorecards : "kit_id"
+    applications ||--o{ decisions : "application_id"
+    users ||--o{ decisions : "proposed_by_id"
+    users ||--o{ decisions : "approved_by_id"
+    applications ||--o{ offers : "application_id"
+    decisions ||--o| offers : "decision_id"
+    applications ||--o| candidate_feedback : "application_id"
+    decisions ||--o{ candidate_feedback : "decision_id"
+    applications ||--o| review_requests : "application_id"
+    users ||--o{ review_requests : "resolved_by_id"
+```
+
+**Diagram C: fairness, notes, audit and queue**
+
+```mermaid
+erDiagram
+    demographic_responses {
+        int id PK
+        int application_id FK, UK
+    }
+    notes {
+        int id PK
+        int application_id FK
+        int author_id FK
+    }
+    audit_log {
+        int id PK
+        int actor_user_id FK
+        string action
+        string entity_type
+        int entity_id
+    }
+    queue_jobs {
+        int id PK
+        enum kind
+        int target_id
+        enum status
+        int priority
+        int attempts
+    }
+    applications ||--o| demographic_responses : "application_id"
+    applications ||--o{ notes : "application_id"
+    users ||--o{ notes : "author_id"
+    users ||--o{ audit_log : "actor_user_id"
+
+```
+
+Composite unique constraints, which the diagrams cannot show:
+
+| Table | Unique columns | Meaning |
+|---|---|---|
+| `rubrics` | `job_id`, `version` | One row per version of a job's rubric |
+| `job_interviewers` | `job_id`, `user_id` | An interviewer is assigned to a job once |
+| `interview_stage_interviewers` | `stage_id`, `user_id` | An interviewer sits on a stage once |
+| `interview_invitations` | `application_id`, `stage_id` | One invitation per candidate and stage |
+| `interview_kits` | `application_id`, `stage_id`, `version` | Kit versions per candidate and stage |
+| `scorecards` | `booking_id`, `interviewer_id` | One scorecard per interviewer and interview |
+
+Columns that reference another table without a foreign key: `interview_kits.assessment_id`
+(the assessment the kit was written from, kept even if the assessment row is reused) and
+`interview_bookings.replaced_by_id` (the booking that replaced a rescheduled one).
+
+### 5.2 Tables by stage
+
+| Stage | Table | Role and key rules |
+|---|---|---|
+| Users | `users` | Staff accounts; email stored in lower case and unique; `role` is `admin`, `recruiter` or `interviewer`; `password_hash` is argon2 |
+| | `sessions` | One login; only `token_hash` (SHA-256) is stored; `expires_at` moves with each request |
+| 1 Job posting | `jobs` | `status` `draft`, `open`, `closed`; `shortlist_target` (null reads as 5) |
+| | `rubrics` | Versions per job; `status` `generating`, `draft`, `approved`, `failed`; `source` `llm`, `fallback`, `manual`; `dimensions` as JSON; approved rows never change |
+| 2 Application | `candidates` | Name and email of a person |
+| | `applications` | One per candidate and job; `stage` (Section 7.1); consent fields; `status_token_hash` |
+| | `profiles` | The parsed profile (`data`, including `parse_status`) and its `links` |
+| 3 Screening | `verifications` | One per application; `status`, `mode`, `counts`, `results` by claim id |
+| | `evidence_records` | One per claim: `claim_id`, `section`, `verdict`, `confidence`, `verified_by` (list), `verifications` (each verifier result) |
+| | `assessments` | One per application; `status`, `mode`, `rubric_version`, `overall_fit`, `coverage`, `fit_adjusted`, `flags` |
+| | `dimension_scores` | One per dimension: `level` (1 to 5 or null), `confidence`, `citations` (claim ids), `rationales`, `source` |
+| 4 Shortlisting | `ranking_snapshots` | Ranked `items` and `suggested_ids` of a job at one moment, with the `config` used; the latest is current |
+| | `shortlist_decisions` | `shortlist`, `reject`, `undo`, `undo_reject` with the reason, the snapshot and whether the candidate was suggested |
+| 5 Scheduling | `job_interviewers`, `interview_stages`, `interview_stage_interviewers` | The interview plan |
+| | `interview_invitations` | A candidate invited to a stage; `token_hash` of the latest message link; `candidate_reschedules` |
+| | `interview_slots` | Interviewer availability in naive UTC |
+| | `interview_bookings` | Never deleted; `active_slot_id` and `active_key` are unique and null once the booking ends, so the database allows one live booking per slot and per candidate and stage |
+| 6 Interview | `interview_kits` | Versions per candidate and stage; questions as JSON; `dropped` questions; sources of the assessment and verification used |
+| | `scorecards` | `ratings` per dimension, `recommendation`, `summary`, `kit_version`, `lint_warnings`, lock and unlock fields |
+| 7 Decision | `decisions` | `outcome` `offer`, `reject`, `hold`; `status` `proposed`, `approved`, `returned`, `final`; `packet` snapshot; `against_panel`; proposer and approver ids |
+| | `offers` | One per approved offer decision; terms, `letter_text`, `letter_path`, `status` `sent`, `accepted`, `declined`, `withdrawn`, `expired` |
+| | `candidate_feedback` | Two strengths and two development areas; `status` `draft` or `approved` |
+| | `review_requests` | One per application; `status` `open` or `resolved`; `outcome` `upheld` or `changed` |
+| Fairness | `demographic_responses` | One per application; four answers defaulting to `prefer_not`; read only by `backend/app/fairness/` |
+| Workspace | `notes` | Team notes; `visibility` is always `team` |
+| | `audit_log` | Every action: `actor`, `actor_user_id`, `actor_email`, `action`, `entity_type`, `entity_id`, `detail` |
+| Platform | `queue_jobs` | `kind`, `target_id`, `status`, `priority`, `attempts`, `max_attempts`, `last_error`, `payload`; index on status, priority and id |
+
+### 5.3 Storage rules
+
+1. Every enumerated column is a string column with a check constraint (`enum_column` in
+   `models.py`, `native_enum=False`), so adding a value changes a constraint in a migration and
+   never needs `ALTER TYPE`.
+2. Lists of strings that older rows stored as a plain string (`evidence_records.verified_by`) use
+   the `StringList` type, which reads a plain string as a one item list.
+3. Times are naive UTC. Interview times are converted from and to the viewer's zone at the edges.
+4. Files live outside the database: CVs in `data/uploads/`, offer letters in `data/offers/`,
+   HTTP and model answer caches in `data/cache/`.
+5. The schema is created and changed only by the migrations in `backend/migrations/versions/`;
+   `backend/app/migrate.py` (`check_schema_current`) stops the server when the database is not at
+   the newest revision.
