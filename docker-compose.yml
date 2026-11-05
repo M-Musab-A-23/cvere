@@ -1,0 +1,88 @@
+# CVere with Docker: PostgreSQL 16, Ollama, the API and the web app. See docs/docker.md.
+#
+#   docker compose up -d --build                          # start everything (CPU only)
+#   docker compose exec ollama ollama pull qwen2.5:3b     # once: download the model
+#   open http://localhost:8080
+#
+# Settings can be overridden from the shell or from a .env file next to this one (Compose reads
+# it for the ${...} values below; the containers never see the rest of it).
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cvere
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cvere}
+      POSTGRES_DB: cvere
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cvere -d cvere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    volumes:
+      # The downloaded models; they survive `docker compose down` (not `down -v`).
+      - ollama-models:/root/.ollama
+    ports:
+      # Optional: lets the host's own tools reach this Ollama. Remove it if 11434 is taken.
+      - "127.0.0.1:11434:11434"
+    restart: unless-stopped
+    # GPU (NVIDIA): install the NVIDIA Container Toolkit on the host, then uncomment this block.
+    # Without it Ollama runs on the CPU, which works but is several times slower.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: cvere-backend:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://cvere:${POSTGRES_PASSWORD:-cvere}@postgres:5432/cvere
+      # The ollama service above; or http://host.docker.internal:11434 for an Ollama installed on
+      # the host (see docs/docker.md).
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      VERIFICATION_MODE: ${VERIFICATION_MODE:-online}
+      ASSESSMENT_MODE: ${ASSESSMENT_MODE:-hybrid}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      # The app is served over plain http on port 8080, so the login cookie cannot be Secure.
+      # Set COOKIE_SECURE=true when you put HTTPS in front of it.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    volumes:
+      # Uploaded CVs, offer letters, caches and demo_credentials.txt
+      - cvere-data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: cvere-frontend:local
+    ports:
+      - "${CVERE_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  ollama-models:
+  cvere-data:

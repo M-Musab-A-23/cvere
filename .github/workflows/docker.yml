@@ -1,0 +1,48 @@
+name: Docker
+
+# Builds the backend and frontend images on every pull request, then starts PostgreSQL, the
+# backend (which migrates on start) and the frontend with docker compose and checks that the API
+# answers through nginx. The ollama service is not started: it is a large image and the API works
+# without the model.
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-build:
+    name: docker-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Build the backend image
+        run: docker build -f Dockerfile.backend -t cvere-backend:local .
+
+      - name: Build the frontend image
+        run: docker build -f Dockerfile.frontend -t cvere-frontend:local .
+
+      - name: Start postgres, backend and frontend
+        run: docker compose up -d --no-build --wait --wait-timeout 180 postgres backend frontend
+
+      - name: The API answers through nginx
+        run: |
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:8080/recruiter/jobs | grep -q '<div id="root">'
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop
+        if: always()
+        run: docker compose down -v
