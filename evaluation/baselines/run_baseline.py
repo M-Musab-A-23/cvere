@@ -79,6 +79,7 @@ def run(
     only: list[str] | None = None,
     cache: bool = True,
     log=print,
+    job_path: Path | None = None,
 ) -> dict:
     """Run a baseline over the labelled set; write per-CV JSON, metrics.json and metrics.md."""
     settings.llm_cache = cache
@@ -89,7 +90,7 @@ def run(
     slugs = [s for s in sorted(all_labels) if not only or s in only]
     labels = {s: all_labels[s] for s in slugs}
     texts = {s: common.cv_text(data / f"{s}.pdf") for s in slugs}
-    job = common.job_posting()
+    job = common.job_posting(job_path)
     baseline = make_baseline(name, job, dimensions, list(texts.values()), model)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -115,6 +116,7 @@ def run(
         "cache": cache,
         "has_levels": baseline.has_levels,
         "data": str(data),
+        "job_posting": str(job_path or common.JOB_POSTING),
     }
     (out / "metrics.json").write_text(
         json.dumps({"run": info, **metrics}, indent=2), encoding="utf-8"
@@ -201,6 +203,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument(
+        "--job", type=Path, default=None, help="job posting text file (default job_posting.txt)"
+    )
     parser.add_argument("--no-cache", action="store_true", help="always call the model")
     parser.add_argument("--only", nargs="*", help="slugs to run (default: all)")
     args = parser.parse_args(argv)
@@ -215,7 +220,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.baseline != "b0" and not llm.is_available():
         print(f"The model server at {settings.llm_base_url} is not reachable. Start Ollama first.")
         return 2
-    run(args.baseline, model, args.data, args.out, args.only, cache=not args.no_cache)
+    run(
+        args.baseline,
+        model,
+        args.data,
+        args.out,
+        args.only,
+        cache=not args.no_cache,
+        job_path=args.job,
+    )
     return 0
 
 

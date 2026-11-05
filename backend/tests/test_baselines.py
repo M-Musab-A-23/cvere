@@ -565,3 +565,23 @@ def test_probe_main_needs_the_model_server(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "llm_cache", settings.llm_cache)
     args = ["--probe", "name_swap", "--baseline", "b3", "--out", str(tmp_path / "p")]
     assert probes.main(args) == 2
+
+
+def test_harness_takes_another_job_posting(labelled, tmp_path, no_cache):
+    job = tmp_path / "job.txt"
+    job.write_text("Florist. Flower arranging and weddings.")
+    run_baseline.main(
+        [
+            "--baseline",
+            "b0",
+            "--data",
+            str(labelled),
+            "--out",
+            str(tmp_path / "o"),
+            "--job",
+            str(job),
+        ]
+    )
+    metrics = json.loads((tmp_path / "o" / "metrics.json").read_text())
+    assert metrics["run"]["job_posting"] == str(job)
+    assert json.loads((tmp_path / "o" / "kwame_mensah.json").read_text())["score"] == 0.0
