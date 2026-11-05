@@ -26,11 +26,35 @@ docs/         SRS, SDS, test plan
 | [Traceability matrix](docs/traceability.md) | Every requirement mapped to its module, files and verifying tests |
 | [Fairness monitoring](docs/fairness.md) | What is collected, who is counted, every formula and how to read a flag |
 | [Evaluation](evaluation/README.md) | The labelled set, the scoring modes compared, ranking, verification, queue and counterfactual results |
+| [Running with Docker](docs/docker.md) | PostgreSQL, Ollama, the API and the web app with docker compose, on the CPU or a GPU |
+| [Demo guide](docs/demo-guide.md) | Loading the synthetic demo data and walking through the app |
 | [Agents](agents/README.md) | The agent packages and their modules |
 
-## Getting started (Windows, PowerShell)
+## Quick start
 
-Requirements: Python 3.11 or newer, Node 20 or newer, and [Ollama](https://ollama.com) for the local model.
+The setup script checks Python 3.13 and Node 22, creates `.venv`, installs the backend and
+frontend packages, copies `.env.example` to `.env` if there is none, migrates the database and
+checks that Ollama answers and has the model (it prints the `ollama pull` command if not). It is
+safe to run again. The dev script starts the backend and the frontend together; Ctrl+C stops both.
+
+```powershell
+.\scripts\setup.ps1      # Windows (if scripts are blocked: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1)
+.\scripts\dev.ps1
+```
+
+```bash
+bash scripts/setup.sh    # Linux or macOS
+bash scripts/dev.sh
+```
+
+Then create the first user (below), or load the synthetic demo data: see the
+[demo guide](docs/demo-guide.md). To run everything in containers instead (PostgreSQL, Ollama,
+the API and the web app), see [Running with Docker](docs/docker.md).
+
+## Getting started by hand (Windows, PowerShell)
+
+Requirements: Python 3.13, Node 22, and [Ollama](https://ollama.com) for the local model. (CI
+tests on Python 3.13 and Node 22.)
 
 **1. Local model**
 
@@ -51,7 +75,7 @@ uvicorn backend.app.main:app --reload
 
 API docs: http://localhost:8000/docs
 
-**Create the first user.** Nothing is seeded, and everything except the careers site needs a login:
+**Create the first user.** Nothing is seeded (unless you load the demo data with `python -m scripts.seed_demo --yes`, see the [demo guide](docs/demo-guide.md)), and everything except the careers site needs a login:
 
 ```powershell
 python -m backend.app.cli create-user --email you@example.com --name "Your Name" --role admin
@@ -94,7 +118,7 @@ cd frontend; npm test
   ```
 
 - Frontend build: `cd frontend; npm ci; npm run build`.
-- Open a pull request against `main`. The `commit-hygiene`, `backend` and `frontend` CI checks must pass and 1 review is required before merging. `commit-hygiene` (`scripts/commit_hygiene.py`) fails if a commit message or the pull request description has a `Co-authored-by:` trailer, tool attribution text or a tool session link; reword the commits (`git rebase`) and edit the description to fix it; an edit of the description runs the check again.
+- Open a pull request against `main`. The `commit-hygiene`, `backend` and `frontend` CI checks must pass and 1 review is required before merging. `commit-hygiene` (`scripts/commit_hygiene.py`) fails if a commit message or the pull request description has a `Co-authored-by:` trailer, tool attribution text or a tool session link; reword the commits (`git rebase`) and edit the description to fix it; an edit of the description runs the check again. `docker-build` (`.github/workflows/docker.yml`) builds both images, starts them with docker compose and seeds the demo on PostgreSQL; `setup-scripts` (`.github/workflows/scripts.yml`) runs the setup scripts on Ubuntu and Windows when they or the dependency files change.
 
 ## Database
 
