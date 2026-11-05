@@ -235,3 +235,107 @@ def test_the_fallback_asks_about_at_most_two_claims_per_dimension():
     result = fallback_kit(data)
     claims = [x for x in questions(result, "python") if x["purpose"] == "verify a claim"]
     assert [x["claim_id"] for x in claims] == ["c0", "c1"]
+
+
+# ---------- third person strong answers and the mix of purposes ----------
+def test_the_prompt_asks_for_third_person_evidence_and_a_mix_of_purposes():
+    assert (
+        "third person" in SYSTEM_PROMPT and "Describes a specific API they built" in SYSTEM_PROMPT
+    )
+    assert 'at least one "verify a claim"' in SYSTEM_PROMPT
+    assert 'at least one "fill a gap"' in SYSTEM_PROMPT
+
+
+def test_a_strong_answer_in_the_candidates_voice_is_replaced_and_noted():
+    answer = {
+        "dimensions": [
+            {
+                "key": "python",
+                "questions": [
+                    q("Tell me about the payments API.", "verify a claim", "proj-0", "I built it"),
+                    q("How did you test it?", "probe depth", None, "Describes the tests they ran."),
+                ],
+            },
+            GOOD["dimensions"][1],
+        ]
+    }
+    result = generate_kit(kit_input(), call=scripted(answer))
+    python = questions(result, "python")
+    assert python[0]["strong_answer"].startswith("Shows ")
+    assert " I " not in f" {python[0]['strong_answer']} "
+    assert python[1]["strong_answer"] == "Describes the tests they ran."
+    assert any("candidate's voice" in n for n in result.notes)
+
+
+def test_a_missing_verify_a_claim_question_is_added_from_a_template_and_noted():
+    answer = {
+        "dimensions": [
+            {
+                "key": "python",
+                "questions": [q("How do you test Python code?"), q("What do you use for typing?")],
+            },
+            GOOD["dimensions"][1],
+        ]
+    }
+    result = generate_kit(kit_input(), call=scripted(answer))
+    python = questions(result, "python")
+    verify = [x for x in python if x["purpose"] == "verify a claim"]
+    assert len(verify) == 1 and verify[0]["claim_id"] == "proj-0"
+    assert verify[0]["source"] == "fallback"
+    assert any('Python: no "verify a claim" question' in n for n in result.notes)
+    assert len(python) <= MAX_QUESTIONS
+
+
+def test_a_full_dimension_gives_up_a_surplus_question_for_the_missing_purpose():
+    answer = {
+        "dimensions": [
+            {
+                "key": "python",
+                "questions": [q(f"Question number {i} about Python?") for i in range(3)],
+            },
+            GOOD["dimensions"][1],
+        ]
+    }
+    result = generate_kit(kit_input(), call=scripted(answer))
+    python = questions(result, "python")
+    assert len(python) == MAX_QUESTIONS
+    assert [x["purpose"] for x in python].count("verify a claim") == 1
+
+
+def test_a_dimension_with_a_gap_gets_a_fill_a_gap_question_if_the_model_gave_none():
+    answer = {
+        "dimensions": [
+            GOOD["dimensions"][0],
+            {
+                "key": "sql",
+                "questions": [
+                    q("Describe a schema you designed."),
+                    q("When would you denormalise?"),
+                ],
+            },
+        ]
+    }
+    result = generate_kit(kit_input(), call=scripted(answer))
+    sql = questions(result, "sql")
+    assert any(x["purpose"] == "fill a gap" for x in sql)
+    assert any('SQL: no "fill a gap" question' in n for n in result.notes)
+
+
+def test_a_dimension_without_claims_or_gaps_needs_no_particular_purpose():
+    data = kit_input()
+    data.dimensions[0].to_check = []
+    answer = {
+        "dimensions": [
+            {"key": "python", "questions": [q("How do you test Python code?"), q("Why FastAPI?")]},
+            GOOD["dimensions"][1],
+        ]
+    }
+    result = generate_kit(data, call=scripted(answer))
+    assert not any("Python: no" in n for n in result.notes)
+    assert all(x["purpose"] == "probe depth" for x in questions(result, "python"))
+
+
+def test_the_fallback_kit_covers_the_required_purposes():
+    result = fallback_kit(kit_input())
+    assert any(x["purpose"] == "verify a claim" for x in questions(result, "python"))
+    assert any(x["purpose"] == "fill a gap" for x in questions(result, "sql"))
