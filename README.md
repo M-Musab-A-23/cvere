@@ -100,6 +100,8 @@ pytest backend
 cd frontend; npm test
 ```
 
+The end-to-end suite (Playwright, the whole pipeline in a browser against the backend and a fake model server) is `cd frontend; npm run e2e`; [frontend/e2e/README.md](frontend/e2e/README.md) explains it.
+
 ## Development workflow
 
 - Branch from an up-to-date `main` and name branches `feature/<topic>`, `fix/<topic>` or `chore/<topic>`.
@@ -118,7 +120,7 @@ cd frontend; npm test
   ```
 
 - Frontend build: `cd frontend; npm ci; npm run build`.
-- Open a pull request against `main`. The `commit-hygiene`, `backend` and `frontend` CI checks must pass and 1 review is required before merging. `commit-hygiene` (`scripts/commit_hygiene.py`) fails if a commit message or the pull request description has a `Co-authored-by:` trailer, tool attribution text or a tool session link; reword the commits (`git rebase`) and edit the description to fix it; an edit of the description runs the check again. `docker-build` (`.github/workflows/docker.yml`) builds both images, starts them with docker compose and seeds the demo on PostgreSQL; `setup-scripts` (`.github/workflows/scripts.yml`) runs the setup scripts on Ubuntu and Windows when they or the dependency files change.
+- Open a pull request against `main`. The `commit-hygiene`, `backend`, `frontend` and `e2e` CI checks must pass and 1 review is required before merging. `commit-hygiene` (`scripts/commit_hygiene.py`) fails if a commit message or the pull request description has a `Co-authored-by:` trailer, tool attribution text or a tool session link; reword the commits (`git rebase`) and edit the description to fix it; an edit of the description runs the check again. `docker-build` (`.github/workflows/docker.yml`) builds both images, starts them with docker compose and seeds the demo on PostgreSQL; `setup-scripts` (`.github/workflows/scripts.yml`) runs the setup scripts on Ubuntu and Windows when they or the dependency files change.
 
 ## Database
 
