@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api.js";
 import StatusPage from "./StatusPage.jsx";
 
@@ -42,6 +42,14 @@ function renderPage() {
   );
 }
 
+beforeEach(() => {
+  vi.spyOn(api, "demographics").mockResolvedValue({
+    answers: null,
+    submitted_at: null,
+    editable: true,
+    options: {},
+  });
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe("the progress indicator", () => {
@@ -229,5 +237,13 @@ describe("the human review", () => {
     await user.click(await screen.findByRole("button", { name: "Ask for a human review of this decision" }));
     await user.click(screen.getByRole("button", { name: "Send my request" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("already been requested");
+  });
+});
+
+describe("the self-identification section", () => {
+  it("is on the status page", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(status());
+    renderPage();
+    expect(await screen.findByRole("region", { name: "Help us check our process is fair" })).toBeInTheDocument();
   });
 });

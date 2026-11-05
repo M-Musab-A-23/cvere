@@ -132,6 +132,17 @@ export const api = {
       method: "POST",
       json: reason ? { reason } : {},
     }),
+  demographics: (token) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/demographics`),
+  saveDemographics: (token, answers) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/demographics`, {
+      method: "POST",
+      json: answers,
+    }),
+  deleteDemographics: (token) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/demographics`, {
+      method: "DELETE",
+    }),
   requestReview: (token, message) =>
     request(`/public/applications/status/${encodeURIComponent(token)}/review`, {
       method: "POST",
