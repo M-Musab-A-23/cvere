@@ -1,0 +1,77 @@
+# End-to-end suite
+
+Playwright tests that run the whole hiring pipeline in a real browser (Chromium), against the real backend and a fake model server. No model is needed and nothing leaves the machine.
+
+## What runs
+
+`npx playwright test` (from `frontend/`) starts `tests/e2e_stack.py` first, which:
+
+1. makes a fresh working directory, `frontend/e2e/.stack/`, with an empty SQLite database brought up with `alembic upgrade head`;
+2. creates the accounts in `e2e/users.json` with the CLI (`python -m backend.app.cli create-user`): two admins, a recruiter and two interviewers;
+3. starts the fake model server, `tests/fake_ollama/server.py`, on port 11435;
+4. starts the backend on port 8765 with `LLM_BASE_URL` pointing to the fake server and `VERIFICATION_MODE=off`;
+5. starts the Vite dev server on port 5174, forwarding `/api` to that backend.
+
+When the run ends, Playwright stops the script and the script stops every server it started. Your own `.env`, database and dev servers on 8000 and 5173 are not touched.
+
+The fake model server recognises each agent from its system prompt and answers from the fixtures in `tests/fake_ollama/fixtures/`: the rubric, a CV profile per candidate name, the checklist and holistic levels, and the interview kit questions.
+
+## Scenarios
+
+The files run in order, one at a time, and share one job and two candidates (`.stack/state.json` carries ids and status links from one file to the next), so run the whole suite rather than one file.
+
+| File | Scenario |
+|---|---|
+| `01-recruiter` | log in, create a job, generate the rubric, edit a weight, approve, publish |
+| `02-candidate` | careers list, the job's assessment criteria, the apply form's validation errors, apply with a generated PDF, the status link |
+| `03-self-id` | the status page's self-ID section saves, updates and removes answers |
+| `04-pipeline` | parse, assessment and ranking through the queue; tiers in the Ranking tab; shortlisting, with a reason for the candidate who was not suggested; the board and the candidate page |
+| `05-interviews` | assign interviewers, define a stage, invite, publish availability, the candidates book on the status page, two independent scorecards, the disagreement flag |
+| `06-decision` | propose an offer, the proposer cannot approve it, another admin approves, the offer is sent and accepted; a rejection with feedback, a human review request and its resolution |
+| `07-permissions` | an interviewer cannot open recruiter pages or their data; logging out returns to `/login` |
+| `08-fairness-report` | the admin's fairness monitor |
+
+Every main page (careers, job, apply, status, login, dashboard, ranking, board, candidate page, interviews, decision tab, approvals, review requests, fairness) is checked with [axe](https://github.com/dequelabs/axe-core) for WCAG 2.1 A and AA; a serious or critical violation fails the test. All violations, of any impact, are attached to the HTML report.
+
+## Run it on Windows (PowerShell)
+
+Requirements: Python 3.11 or newer and Node 20 or newer, as for development. Ollama is not needed.
+
+From the repository root, once:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r backend\requirements.txt
+cd frontend
+npm install
+npx playwright install chromium
+```
+
+Then, from `frontend\` with the virtual environment active:
+
+```powershell
+npm run e2e
+```
+
+The `python` on the path must be the one with the backend's packages (the active virtual environment). To use another one, set it first: `$env:E2E_PYTHON = "C:\path\to\python.exe"`.
+
+Useful variants:
+
+```powershell
+npx playwright test --headed        # watch the browser
+npx playwright test --ui            # Playwright's UI mode
+npx playwright show-report          # the HTML report of the last run
+```
+
+If a port is taken, set `E2E_WEB_PORT`, `E2E_API_PORT` or `E2E_FAKE_PORT` before running. To start the stack on its own, for instance to look around in a browser at http://localhost:5174, run `python tests\e2e_stack.py` from the repository root and stop it with Ctrl+C; the accounts are in `e2e\users.json`.
+
+On Linux and macOS the same commands work (`source .venv/bin/activate`; the default interpreter there is `python3`).
+
+## When a test fails
+
+- `frontend/test-results/` has a trace (`npx playwright show-trace <path>\trace.zip`), a screenshot and the page's accessibility tree for each failed test.
+- `frontend/playwright-report/` is the HTML report.
+- `frontend/e2e/.stack/` has `backend.log`, `fake_ollama.log` and `vite.log`.
+
+In CI (`.github/workflows/e2e.yml`, job `e2e`) the same three are uploaded as the `e2e-results` artifact when the suite fails.
