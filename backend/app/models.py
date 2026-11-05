@@ -84,8 +84,14 @@ class ApplicationStage(str, enum.Enum):
     shortlisted = "shortlisted"
     interview_scheduled = "interview_scheduled"  # at least one interview booked (M7)
     interviewed = "interviewed"  # every scorecard of every invited stage submitted (M7)
-    decided = "decided"
-    rejected = "rejected"  # set by the recruiter at shortlisting (M6)
+    decided = "decided"  # not used since M8; kept so older rows stay valid
+    rejected = "rejected"  # at shortlisting (M6), or after the interviews (M8)
+    # M8: the decision after the interviews
+    decision_pending = "decision_pending"  # an offer is proposed and waits for an admin
+    offered = "offered"  # the offer is approved
+    hired = "hired"  # the candidate accepted
+    offer_declined = "offer_declined"
+    on_hold = "on_hold"
 
 
 class Verdict(str, enum.Enum):
@@ -103,9 +109,17 @@ class SourceType(str, enum.Enum):
     scorecard = "scorecard"
 
 
-class Outcome(str, enum.Enum):
-    hire = "hire"
+class DecisionOutcome(str, enum.Enum):
+    offer = "offer"
     reject = "reject"
+    hold = "hold"
+
+
+class DecisionStatus(str, enum.Enum):
+    proposed = "proposed"  # an offer waiting for an admin's approval
+    approved = "approved"  # an offer an admin approved
+    returned = "returned"  # an offer an admin sent back
+    final = "final"  # a rejection or a hold
 
 
 # ---------- users and sessions ----------
@@ -337,6 +351,7 @@ class Application(Base):
     invitations: Mapped[list["InterviewInvitation"]] = relationship(
         back_populates="application", order_by="InterviewInvitation.id"
     )
+    decisions: Mapped[list["Decision"]] = relationship(viewonly=True, order_by="Decision.id")
 
 
 class Profile(Base):
@@ -696,13 +711,28 @@ class Scorecard(Base):
 
 # ---------- Stage 7: decision ----------
 class Decision(Base):
+    """A decision on an interviewed candidate (M8). A rejection or a hold is final at once; an
+    offer is proposed by one person and approved or returned by an admin who is another person.
+    An application can have several over time (a hold, then an offer; a returned offer, then a
+    new one); the latest decides what the stage is. `packet` is the decision packet as the
+    decider saw it."""
+
     __tablename__ = "decisions"
     id: Mapped[int] = mapped_column(primary_key=True)
-    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
-    outcome: Mapped[Outcome] = mapped_column(enum_column(Outcome))
-    decided_by: Mapped[str] = mapped_column(String(200))
-    rationale: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    outcome: Mapped[DecisionOutcome] = mapped_column(enum_column(DecisionOutcome))
+    reason: Mapped[str] = mapped_column(Text)
+    proposed_by: Mapped[str] = mapped_column(String(200))
+    proposed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    proposed_at: Mapped[datetime] = mapped_column(DateTime)
+    packet: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[DecisionStatus] = mapped_column(enum_column(DecisionStatus))
+    # the decision goes against what most interviewers recommended
+    against_panel: Mapped[bool] = mapped_column(Boolean, default=False)
+    approved_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 # ---------- recruiter notes ----------

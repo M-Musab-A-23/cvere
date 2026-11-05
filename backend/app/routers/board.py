@@ -13,7 +13,8 @@ from ..shortlist_service import ALWAYS_NEEDS_REASON, MIN_REASON, TRANSITIONS
 router = APIRouter(prefix="/api/jobs", tags=["board"], dependencies=[Depends(auth.staff)])
 
 # The columns, left to right. A column holds the applications in any of its stages. Nothing is
-# dragged into Interview: a booking moves the candidate there (M7). Decision comes with M8.
+# dragged into Interview: a booking moves the candidate there (M7); Decision is filled by the
+# decision flow (M8).
 COLUMNS = [
     {"key": "applied", "label": "Applied", "stages": ["applied"], "disabled": False},
     {"key": "screened", "label": "Screened", "stages": ["screened"], "disabled": False},
@@ -32,9 +33,17 @@ COLUMNS = [
     {
         "key": "decision",
         "label": "Decision",
-        "stages": ["decided"],
-        "disabled": True,
-        "note": "Coming in M8",
+        "stages": ["decision_pending", "offered", "hired", "offer_declined", "on_hold"],
+        "disabled": False,
+        "droppable": False,
+        "sub_labels": {
+            "decision_pending": "Pending approval",
+            "offered": "Offered",
+            "hired": "Hired",
+            "offer_declined": "Declined",
+            "on_hold": "On hold",
+        },
+        "note": "Candidates move here when a decision is recorded",
     },
 ]
 

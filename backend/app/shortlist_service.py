@@ -46,6 +46,12 @@ def check_decision(
 ) -> Problem | None:
     """Why this decision cannot be made, or None if it can."""
     required, _, _ = TRANSITIONS[decision]
+    if decision == "undo_reject" and application.decisions:
+        return Problem(
+            409,
+            f"Application {application.id} was rejected after its interviews; "
+            "that decision is changed through a review request, not undone here",
+        )
     if application.stage != required:
         return Problem(
             409,

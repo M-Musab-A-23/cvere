@@ -111,6 +111,12 @@ MATRIX = {
     ("POST", "/api/applications/{application_id}/reject"): STAFF,
     ("POST", "/api/applications/{application_id}/undo"): STAFF,
     ("POST", "/api/applications/{application_id}/undo-reject"): STAFF,
+    ("GET", "/api/applications/{application_id}/decision-packet"): STAFF,
+    ("POST", "/api/applications/{application_id}/decisions"): STAFF,
+    ("POST", "/api/applications/{application_id}/release-hold"): STAFF,
+    ("GET", "/api/decisions/pending"): ADMIN,
+    ("POST", "/api/decisions/{decision_id}/approve"): ADMIN,
+    ("POST", "/api/decisions/{decision_id}/return"): ADMIN,
 }
 
 

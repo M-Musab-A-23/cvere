@@ -322,3 +322,122 @@ def run_queue(*jobs: tuple[str, int]) -> int:
             queue_service.enqueue(db, kind, target)
         db.commit()
     return JobRunner(tuple(QueueKind), HANDLERS, name="test").drain()
+
+
+def seed_interviewed(
+    client,
+    name: str = "Kim Candidate",
+    cv: list[int | None] | None = None,
+    cards: list[dict] | None = None,
+    flags: list[dict] | None = None,
+    stage: str = "interviewed",
+) -> dict:
+    """A candidate who has been interviewed: an open job with an approved rubric, a Technical
+    stage (python, sql) with a panel of two, a booking, and the panel's submitted scorecards, all
+    written straight into the database.
+
+    `cards` is one dict per panelist, {"python": (level, notes), "sql": (level, notes),
+    "recommendation": "yes", "summary": "..."}; the default is two positive scorecards."""
+    from datetime import timedelta
+
+    from backend.app.models import (
+        BookingStatus,
+        InterviewBooking,
+        InterviewSlot,
+        Scorecard,
+        ScorecardStatus,
+    )
+
+    job = new_interview_job(client)
+    ira = assigned_interviewer(job, name="Ira Panel")
+    omar = assigned_interviewer(job, name="Omar Panel")
+    stage_id = add_stage(job, [ira["id"], omar["id"]], keys=("python", "sql"))
+    application = seed_assessed(job, name, cv or [4, 2, 3, 3], flags=flags, stage=stage)
+    invitation = invite_direct(application, stage_id)
+    panel = [ira, omar]
+    cards = cards or [
+        {"python": (4, "Clear."), "sql": (3, ""), "recommendation": "yes"},
+        {"python": (4, "Solid."), "sql": (4, ""), "recommendation": "yes"},
+    ]
+    start = datetime(2026, 11, 12, 10, 0)
+    with SessionLocal() as db:
+        slot = InterviewSlot(
+            stage_id=stage_id,
+            interviewer_id=ira["id"],
+            starts_at=start,
+            ends_at=start + timedelta(hours=1),
+        )
+        db.add(slot)
+        db.flush()
+        booking = InterviewBooking(
+            application_id=application,
+            stage_id=stage_id,
+            invitation_id=invitation,
+            slot_id=slot.id,
+            active_slot_id=slot.id,
+            active_key=f"{application}-{stage_id}",
+            status=BookingStatus.booked,
+            panel_ids=[p["id"] for p in panel],
+            starts_at=start,
+            ends_at=start + timedelta(hours=1),
+            booked_by="candidate",
+            created_at=start - timedelta(days=2),
+        )
+        db.add(booking)
+        db.flush()
+        for person, spec in zip(panel, cards, strict=False):
+            ratings = {
+                key: {
+                    "level": spec[key][0],
+                    "not_assessed": spec[key][0] is None,
+                    "notes": spec[key][1] if len(spec[key]) > 1 else "",
+                }
+                for key in ("python", "sql")
+                if key in spec
+            }
+            db.add(
+                Scorecard(
+                    booking_id=booking.id,
+                    application_id=application,
+                    stage_id=stage_id,
+                    interviewer_id=person["id"],
+                    status=ScorecardStatus.submitted,
+                    ratings=ratings,
+                    recommendation=spec.get("recommendation", "yes"),
+                    summary=spec.get("summary", "Good."),
+                    lint_warnings=spec.get("lint_warnings", []),
+                    created_at=start,
+                    updated_at=start,
+                    submitted_at=start + timedelta(hours=2),
+                )
+            )
+        db.commit()
+        booking_id = booking.id
+    return {
+        "job": job,
+        "stage": stage_id,
+        "ira": ira,
+        "omar": omar,
+        "application": application,
+        "booking": booking_id,
+        "invitation": invitation,
+    }
+
+
+def stage_of(application_id: int) -> str:
+    from backend.app.models import Application
+
+    with SessionLocal() as db:
+        return db.get(Application, application_id).stage.value
+
+
+def audit_actions(application_id: int) -> list[str]:
+    from backend.app.models import AuditLog
+
+    with SessionLocal() as db:
+        return [
+            e.action
+            for e in db.query(AuditLog)
+            .filter_by(entity_type="application", entity_id=application_id)
+            .order_by(AuditLog.id)
+        ]

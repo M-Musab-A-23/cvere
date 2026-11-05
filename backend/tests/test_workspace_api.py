@@ -225,7 +225,16 @@ def test_the_board_has_the_columns_and_one_card_per_application(client, board_jo
         "decision",
     ]
     disabled = {c["key"]: c.get("note") for c in board["columns"] if c["disabled"]}
-    assert disabled == {"decision": "Coming in M8"}
+    assert disabled == {}
+    decision = next(c for c in board["columns"] if c["key"] == "decision")
+    assert decision["droppable"] is False
+    assert decision["sub_labels"] == {
+        "decision_pending": "Pending approval",
+        "offered": "Offered",
+        "hired": "Hired",
+        "offer_declined": "Declined",
+        "on_hold": "On hold",
+    }
     interview = next(c for c in board["columns"] if c["key"] == "interview")
     assert interview["stages"] == ["interview_scheduled", "interviewed"]
     assert interview["sub_labels"] == {
