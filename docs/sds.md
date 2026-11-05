@@ -987,3 +987,354 @@ version it used.
 | Candidate feedback | `draft` to `approved`; an edit returns it to `draft` |
 | Review request | `open` to `resolved` with outcome `upheld` or `changed` |
 | Job | `draft` to `open` (needs an approved rubric) to `closed` |
+
+---
+
+## 8. Algorithm viewpoint
+
+This section states the rules that produce every verdict, level, rank and statistic. Constants
+are quoted from the code; the file named first in each subsection is the authority.
+
+### 8.1 Claim extraction (`agents/assessment/claims.py`)
+
+`extract_claims(profile, links)` turns the parsed profile into short factual statements, with no
+model. Identifiers are stable for the same profile, so citations and verifier results can refer
+to them.
+
+| Profile part | Claim id | Kind, section | Text pattern |
+|---|---|---|---|
+| Education entry *i* | `edu-i` | education, education | "Studied *degree* at *institution* from *start* to *end*, grade *g*." |
+| Experience entry *i* | `exp-i` | experience, experience | "Worked as *title* at *organisation* ... Described work: *description*" |
+| Project *i* | `proj-i` | project, projects | "Built a project called *name* using *technologies*. Described work: ..." |
+| Publication *i* | `pub-i` | publication, credentials | "Published '*title*' in *venue* (*year*)." |
+| Certification *i* | `cert-i` | certification, credentials | "Holds the certification '*name*' from *issuer* (*date*)." |
+| Skill *name* | `skill-<slug>` | skill, skills | "Lists the skill *name*" |
+| Link | `link-<site>[-n]` | link, credentials | "The CV lists a *kind* link: *url*." |
+
+Descriptions are cut to 400 characters (`MAX_DESCRIPTION_CHARS`). Each claim carries its `source`
+(`cv`, or `form` for links typed into the application form) and `refs` to related link claims, so a
+project with a GitHub link can be checked through that link.
+
+### 8.2 Corroboration from the CV alone (`agents/assessment/corroborate.py`)
+
+One table, `RULES`, decides the first verdict of each claim kind; no other code sets a CV-only
+verdict. Confidence values are in `CONFIDENCE`.
+
+| Claim kind | Rule | Verdict, confidence |
+|---|---|---|
+| skill | Mentioned (whole word) in an experience title or description, or a project description or technology list | `supported` 0.6, or 0.7 when mentioned in more than one claim |
+| skill | Not mentioned | `unverifiable` 0.3 |
+| education, experience | Nothing in the CV can confirm the entry; dates are checked by the date verifier | `unverifiable` 0.3 |
+| project, certification, publication | A link is given | `partly_supported` 0.5 |
+| project, certification, publication | No link | `unverifiable` 0.3 |
+| link | Existence and content are checked externally | `unverifiable` 0.3 |
+
+No CV-only rule gives `contradicted`. `unverifiable` means "not yet checked", never "false".
+
+### 8.3 Verification and the merge table (`agents/verification/`)
+
+`run_verifiers` runs the verifiers that the mode allows (`off`: none; `offline`: those with
+`needs_network = False`, the date and LinkedIn checks; `online`: all, in order). Each verifier
+returns a `VerificationResult` or nothing. Any failure inside a check (timeout, refused address,
+rate limit, private repository, server error) becomes `unverifiable` with the reason.
+`contradicted` requires positive evidence: a DOI whose title overlaps the claim by less than 20%,
+a certificate page that names a different holder, impossible dates.
+
+**Step 1: reduce several results to one** (`best_result`, rank contradicted 3, supported 2,
+partly supported 1, unverifiable 0, then the highest confidence). A contradiction is never hidden
+by a support.
+
+**Step 2: merge with the CV verdict** (`merge`). Rows are the best verifier result, columns the
+internal verdict; "=" keeps the internal verdict.
+
+| Verifier result | Internal supported | Internal partly_supported | Internal unverifiable | Internal contradicted |
+|---|---|---|---|---|
+| contradicted | contradicted | contradicted | contradicted | contradicted |
+| supported | supported (external) | supported (external) | supported (external) | supported |
+| partly_supported | = | partly_supported | partly_supported | = |
+| unverifiable | = | = | = | = |
+
+`verified_by` keeps `cv_internal` and every verifier that ran; `verifications` keeps each result.
+`externally_supported` is set when the winning result is `supported` and came from a check that
+read an outside source. Verifier flags such as `ownership_check` do not take part in the table;
+the aggregation turns them into recruiter flags (Section 8.6).
+
+```mermaid
+flowchart LR
+    A[CV-only verdict] --> M{merge}
+    R1[verifier results] --> B[best_result: contradicted over supported over partly over unverifiable, then confidence] --> M
+    M -->|external contradicted| X[contradicted]
+    M -->|external supported| S[supported, external]
+    M -->|external partly, internal weaker| P[partly_supported]
+    M -->|otherwise| K[internal verdict kept]
+```
+
+### 8.4 Blinding (`agents/assessment/blind.py`)
+
+Blinding is applied to the claims after corroboration and before any prompt is built. It replaces
+every token of the candidate's name (3 characters or more) with "the candidate", removes email
+addresses, phone numbers, URLs that contain the name, labelled personal fields (address, date of
+birth, age, gender, nationality, marital status, religion, CNIC, passport), photo references,
+titles, gender words and pronouns, and maps pronouns to neutral forms ("he", "she" to "they";
+object "her" and "him" to "them"; possessive "her" and "his" to "their"). Institution names are
+kept. Rationales from the model are checked with `protected_mentions` and `prestige_mentions` and
+flagged.
+
+### 8.5 Scoring modes
+
+Each of the five sections (education, experience, projects, skills, credentials) is scored only
+against the dimensions whose evidence sources the section can supply (`SECTION_SOURCES`). A model
+answer is validated: unknown dimensions and claim ids are dropped, a level with no remaining
+citation becomes null, rationales are cut to 2 sentences. An invalid answer is retried once with
+the errors; two invalid answers, a timeout or an unreachable model give the keyword fallback.
+
+**Holistic** (`agents/assessment/agents.py`). The model reads the five anchors of each dimension
+and picks a level with citations.
+
+**Checklist** (`agents/assessment/checklist.py`). For each dimension and each anchor level
+L in {2, 3, 4, 5} the model answers `{"cited": [...], "met": true|false}` for the statement "Does
+the evidence show: *anchor L*". Dimensions are sent `CHECKLIST_BATCH_SIZE` at a time (default 2; 0
+sends a whole section); a batch that fails is asked again one dimension at a time. Experience
+claims carry `duration_months` computed in code. A citation counts only if the claim mentions the
+dimension. The level is derived by `checklist_level`:
+
+```
+relevant = claims of the section that mention the dimension
+if relevant is empty:            level = null
+else:
+    level = 1
+    for L in 2, 3, 4, 5:
+        if check[L].met and check[L].cited is not empty: level = L
+        else: stop
+cited = claims cited by the met levels (all relevant claims when level = 1)
+```
+
+**Hybrid** (`agents/assessment/features.py`). Evidence features are counted from the claims
+that mention the dimension and are not contradicted: months of jobs whose description mentions it
+(the union of the job spans, both end months counted, "present" running to today), projects,
+substantial projects (tests, deployment or real users named in the text), coursework or
+certificates, and distinct sections. Rule tables give a feature level; the highest wins:
+
+| Measure | Rule (at least, gives level) |
+|---|---|
+| Months in jobs | 18 gives 4, 6 gives 3, 1 gives 2 |
+| Substantial projects | 2 gives 4, 1 gives 3 |
+| Any project | 1 gives 2 |
+| Coursework or certificate | 1 gives 2 |
+| Distinct sections | 3 gives 2 |
+| Months 36 or more and 2 or more substantial projects | 5 |
+| Only named in a skills list | 1 |
+
+The hybrid level combines the checklist level *c* and the feature level *f*:
+
+```
+if c or f is null:        level = c                       ("unchecked")
+elif f == c:              level = c, confidence + 0.1      ("agree")
+elif |f - c| < 2:         level = c                       ("close")
+else:                     level = c + sign(f - c) x 1      ("adjusted", at most one step)
+```
+
+Levels from the keyword fallback and levels backed only by contradicted claims are not adjusted.
+
+**Skill only cap** (checklist and hybrid modes, applied after the hybrid adjustment). When every
+claim cited for a dimension comes from the skills list, the level is capped at 2 with the note
+"only listed as a skill": listing a skill is not evidence of depth.
+
+**Keyword fallback** (`agents/assessment/fallback.py`). Level 3 when a supported claim contains
+the dimension's key terms, 2 when only unverifiable claims do, null otherwise; contradicted claims
+never count. Confidence is capped at 0.4 (`FALLBACK_CONFIDENCE_CAP`) and the source is
+`fallback`.
+
+### 8.6 Aggregation, fit and `fit_adjusted` (`agents/assessment/aggregate.py`)
+
+For each dimension, over all sections that scored it with a valid citation:
+
+```
+eligible = levels backed by at least one cited claim that is not contradicted
+capped   = min(level, 2) for levels backed only by contradicted claims
+level    = max(eligible) if eligible else max(capped) with note "backed only by contradicted claims"
+```
+
+Confidence over the cited claims *c*:
+
+```
+value(c)   = max(confidence(c), 0.8)  if c is supported by an outside source
+           = confidence(c)             otherwise
+confidence = mean(value(c))
+           - 0.2 if every cited claim is still unverifiable
+confidence = max(confidence, 0.1), and at most 0.4 for a fallback level
+```
+
+Flags (signals, never rejections): `must_have_gap` for a must-have dimension with null or level 1;
+`contradicted_claim` for each contradicted claim; `ownership_check` for a claim whose repository
+ownership was not confirmed and that is not supported.
+
+With weights *w_d*, levels *L_d* (null treated as stated) and total weight *W = sum of w_d*:
+
+```
+overall_fit  = sum(w_d x L_d over scored d) / sum(w_d over scored d)        (1 to 5, or null)
+coverage     = sum(w_d over scored d) / W                                     (0 to 1)
+fit_adjusted = sum(w_d x L_d, null counts as 0) / W / 5 x 100                (0 to 100)
+```
+
+`fit_adjusted` rewards evidence instead of ignoring gaps: a candidate with one strong dimension and
+nothing else does not outrank a candidate with evidence on every dimension.
+
+### 8.7 Uncertainty bands, tiers and tie groups (`agents/ranking/rank.py`)
+
+The module docstring of `rank.py` is the authority and `CONFIG` holds every threshold.
+
+**Effective range of a dimension:**
+
+| Dimension | Range |
+|---|---|
+| Level *L* with confidence 0.5 or more | [L, L] |
+| Level *L* with confidence below 0.5 or not recorded | [L - 1, L + 1], clamped to 0 to 5 |
+| Null (no evidence found) | [0, 2] |
+
+**Band:** `low = sum(w_d x range_low_d) / W / 5 x 100` and `high` likewise with the upper ends,
+clamped to 0 to 100 and widened if needed to contain `fit_adjusted`.
+
+**Tier** (checked in this order):
+
+| Tier | Condition |
+|---|---|
+| `insufficient_evidence` | coverage below 0.5 |
+| `strong_match` | low 65 or more and no `must_have_gap` flag |
+| `possible_match` | high 50 or more |
+| `unlikely_match` | otherwise |
+
+**Order:** tier (strong, possible, insufficient, unlikely), then `fit_adjusted` descending, then
+coverage descending, then application id. A candidate who could not be read well is placed before
+one who was read well and does not fit.
+
+**Tie groups:** walking the ordered list, two neighbours in the same tier whose bands overlap
+(`low_a <= high_b` and `low_b <= high_a`) share a group id; a chain of overlaps forms one group.
+
+### 8.8 Weight sensitivity and the suggested shortlist
+
+**Sensitivity.** With a fixed seed (6), the ranking is recomputed 50 times; each run multiplies
+every dimension weight by a factor drawn uniformly from [0.85, 1.15] and renormalises the weights
+to sum to 1, then recomputes `fit_adjusted`, coverage, the band and the tier of every candidate.
+For each candidate the lowest and highest rank seen (including the unperturbed rank) give the
+spread; the label is `stable` for a spread of at most 1, `moderate` for at most 3 and `sensitive`
+above.
+
+**Explanation.** Top contributors are the three dimensions with the largest `w x L`; separating
+dimensions are the two with the largest `|w x (L - L_above)|` against the candidate ranked just
+above; gaps, contradicted claims and ownership checks are listed.
+
+**Suggestion** (`suggest`, target *T* = the job's `shortlist_target`, default 5):
+
+```
+suggested = 0
+for item in ranked order:
+    if item has a must-have gap: skip
+    if tier is strong_match, or (tier is possible_match and suggested < T):
+        mark suggested, suggested += 1, add reasons (and "Check" reasons for flags)
+for item in ranked order while suggested < T:
+    if item has a gap and tier is possible_match:
+        mark consider_with_gaps, suggested += 1, name the gap
+```
+
+Every strong match is suggested even beyond the target; insufficient and unlikely candidates are
+never suggested.
+
+### 8.9 Decision packet (`agents/decision/packet.py`)
+
+For each rubric dimension with CV level *c* (or null) and the levels *i_1 ... i_n* from submitted
+scorecards (not assessed answers excluded):
+
+```
+if n = 0:         combined = c                         (null when c is null)
+elif c is null:   combined = round(mean(i), 1)
+else:             combined = round(0.6 x mean(i) + 0.4 x c, 1)
+```
+
+The weights are the settings `decision_interview_weight` (0.6) and `decision_cv_weight` (0.4) and
+are shown in the packet. `combined_fit` applies the `fit_adjusted` formula of Section 8.6 to the
+combined levels.
+
+Open issues:
+
+| Type | Condition |
+|---|---|
+| `must_have_gap` | A must-have dimension with null or CV level 1 and no interview level of 3 or more |
+| `unaddressed_claim` | A contradicted or ownership check claim that no kit question targeted, or whose question's dimension has no note in any submitted scorecard |
+| `interviewers_disagree` | Two interviewers' levels on a dimension differ by 2 or more |
+| `bias_lint` | A scorecard's notes or summary matched the fairness word lists |
+
+Panel majority: more `yes` and `strong_yes` than `no` and `strong_no` gives `yes`, the opposite
+gives `no`, a tie gives none. A decision is against the panel when it is an offer with majority
+`no` or a rejection with majority `yes`; a hold never is.
+
+Brief, built by rule: strengths are the three dimensions with the highest combined level (ties by
+weight, then rubric order); concerns are the open issues, then the two lowest combined dimensions
+that are not strengths. Every line carries `refs` to its dimension, claim or scorecard.
+
+Candidate feedback (`agents/decision/feedback.py`) takes the two best combined dimensions as
+strengths and the two lowest of the rest as development areas, and phrases a strength from the anchor of the combined level and a development area
+from the anchor one level above (level 5 stays at 5); `lint_feedback` refuses text with scores,
+ranks, levels, names or protected terms.
+
+### 8.10 Interview kit (`agents/interview/kit.py`)
+
+The input is blinded: per dimension of the stage, its anchors, the must-have gap, the claims to
+check (unverifiable, partly supported or with an ownership check) and the claims that support the
+level; the level itself is not sent. After the model answers (or without it):
+
+1. Drop unknown dimensions and claim ids; replace an unknown purpose.
+2. Drop a question that names a protected attribute or a pedigree proxy (the rubric lint lists),
+   or that mentions a level, a score or the assessment; note the drop on the kit.
+3. Replace a strong answer written in the candidate's voice with one in terms of the anchors.
+4. Keep at most 3 questions per dimension; top up a dimension with fewer than 2 from templates.
+5. Ensure the required purposes: `fill a gap` when the dimension has a gap or no level,
+   `verify a claim` when it has claims to check.
+
+Template fallback: one question per dimension from its anchors plus "Tell me more about *claim*"
+for up to two claims to check.
+
+### 8.11 Fairness statistics (`backend/app/fairness/metrics.py`)
+
+The full method, with how to read a flag, is in [docs/fairness.md](fairness.md). All arithmetic
+uses exact fractions.
+
+For a step (applied to shortlisted, shortlisted to invited, interviewed to offered, applied to
+offered) and one question, each candidate who reached the start of the step and for whom the step
+is decided is a record (group, selected). Groups with fewer than 10 records, `prefer_not` and no
+answer are excluded from comparison.
+
+```
+rate(g)          = selected(g) / considered(g)
+impact_ratio(g)  = rate(g) / max over reported groups h of rate(h)
+flag             = impact_ratio(g) < 4/5  or  impact_ratio(g) > 5/4        (bounds inside)
+```
+
+Fisher's exact test, two sided, for group *g* against all other reported groups, on the table
+[[a, b], [c, d]] (selected and not selected in *g*, then in the others), with *n = a + b + c + d*:
+
+```
+P(X = x) = C(a + c, x) x C(b + d, (a + b) - x) / C(n, a + b)
+p        = sum of P(X = x) over every x with P(X = x) <= P(X = a) x (1 + 1e-7)
+marked   = p < 0.05
+```
+
+Context per group: mean `fit_adjusted` and mean interview level (mean of the levels in the
+candidate's submitted scorecards), each with its count.
+
+Conditional check at shortlisting: the same comparison within the `fit_adjusted` bands [0, 40),
+[40, 65) and [65, 100]. Verdict: `no_gap` when the overall comparison has no flag;
+`persists_within_bands` when any band has a flag; `explained_by_fit` when flagged overall, at least
+one band could be compared and none has a flag; `cannot_tell` when no band has two groups of 10 or
+more.
+
+### 8.12 Queue scheduling (`backend/app/queue_service.py`, `backend/app/worker.py`)
+
+`claim_next(kinds)` selects the queued job of the lane's kinds with the highest priority, oldest
+first (`ORDER BY priority DESC, id`), and marks it running. Priorities: rubric 30, rank 30,
+interview kit 25, parse 20, verify 10, assess 10, expire offers 5. `enqueue` returns the existing
+job when one of the same kind and target is queued or running. `mark_done` adds the handler's
+follow up job in the same transaction. A failure calls `fail_or_retry`: with an attempt left the
+job is queued again and the target reset; otherwise it is failed, the error recorded and the
+handler's failure hook run. The model lane has a single worker thread, which is the only caller of
+the model server.
