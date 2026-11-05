@@ -8,3 +8,4 @@
 - [Evaluation](../evaluation/README.md): method and measured results
 - [Security](security.md): the threat model, the controls mapped to the OWASP Top 10, the security tests and checks, and the residual risks
 - [Running with Docker](docker.md): PostgreSQL, Ollama, the API and the web app with docker compose, on the CPU or a GPU
+- [Demo guide](demo-guide.md): the ten-minute G2 walkthrough on the synthetic demo data, and how to reset it
