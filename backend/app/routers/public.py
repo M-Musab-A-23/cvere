@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/public", tags=["public"])
 
 SUMMARY_CHARS = 200
 
-# Internal stages are never shown to candidates; they see one of four labels.
+# Internal stages are never shown to candidates; they see one of a few labels.
 STAGE_LABELS = {
     ApplicationStage.applied: "Received",
     ApplicationStage.screened: "Under review",
@@ -24,6 +24,11 @@ STAGE_LABELS = {
     ApplicationStage.interviewed: "Interview",
     ApplicationStage.decided: "Decision made",
     ApplicationStage.rejected: "Decision made",
+    ApplicationStage.decision_pending: "Under review",
+    ApplicationStage.on_hold: "Under review",
+    ApplicationStage.offered: "Offer made",
+    ApplicationStage.hired: "Offer accepted",
+    ApplicationStage.offer_declined: "Offer declined",
 }
 
 

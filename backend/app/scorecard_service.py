@@ -283,6 +283,7 @@ def scorecard_out(card: Scorecard) -> dict:
         "ratings": card.ratings,
         "recommendation": card.recommendation,
         "summary": card.summary,
+        "kit_id": card.kit_id,
         "kit_version": card.kit_version,
         "lint_warnings": card.lint_warnings,
         "updated_at": card.updated_at,

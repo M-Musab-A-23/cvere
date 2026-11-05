@@ -1,18 +1,21 @@
 """The recruiter dashboard: open jobs, what needs attention, and the queue."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import auth
+from .. import auth, decision_service
 from ..db import get_db
 from ..models import (
     Application,
     ApplicationStage,
     Assessment,
     AssessmentStatus,
+    Decision,
+    DecisionOutcome,
+    DecisionStatus,
     InterviewKit,
     Job,
     JobStatus,
@@ -22,6 +25,7 @@ from ..models import (
     QueueStatus,
     Rubric,
     RubricStatus,
+    User,
 )
 from ..queue_service import stats
 from ..ranking_service import latest_snapshot, reference
@@ -34,8 +38,14 @@ LATER_STAGES = (
     ApplicationStage.interview_scheduled,
     ApplicationStage.interviewed,
     ApplicationStage.decided,
+    ApplicationStage.decision_pending,
+    ApplicationStage.on_hold,
+    ApplicationStage.offered,
+    ApplicationStage.hired,
+    ApplicationStage.offer_declined,
 )
 FAILED_LIMIT = 20
+AGAINST_PANEL_DAYS = 30
 
 
 def _today():
@@ -207,11 +217,65 @@ def _failed_jobs(db: Session) -> list[dict]:
     return result
 
 
+def _decision_row(db: Session, decision: Decision) -> dict:
+    application = db.get(Application, decision.application_id)
+    return {
+        "decision_id": decision.id,
+        "application_id": application.id,
+        "label": reference(application.id),
+        "job_id": application.job_id,
+        "job_title": application.job.title,
+        "outcome": decision.outcome.value,
+        "status": decision.status.value,
+        "proposed_by": decision.proposed_by,
+        "proposed_at": decision.proposed_at,
+    }
+
+
+def _offers_awaiting_approval(db: Session, user: User) -> list[dict]:
+    """Offers an admin has to approve or return. Only admins are shown them."""
+    if user.role.value != "admin":
+        return []
+    return [
+        {**_decision_row(db, d), "own": d.proposed_by_id == user.id}
+        for d in decision_service.pending_offers(db)
+    ]
+
+
+def _against_panel(db: Session) -> list[dict]:
+    """Recent decisions that went against what most interviewers recommended."""
+    since = decision_service.now() - timedelta(days=AGAINST_PANEL_DAYS)
+    rows = db.scalars(
+        select(Decision)
+        .where(Decision.against_panel.is_(True), Decision.proposed_at >= since)
+        .order_by(Decision.id.desc())
+    ).all()
+    return [_decision_row(db, d) for d in rows if d.status != DecisionStatus.returned]
+
+
+def _old_holds(db: Session) -> list[dict]:
+    """Candidates on hold for more than a week."""
+    limit = decision_service.now() - timedelta(days=decision_service.HOLD_ATTENTION_DAYS)
+    out = []
+    for application in db.scalars(
+        select(Application)
+        .where(Application.stage == ApplicationStage.on_hold)
+        .order_by(Application.id)
+    ).all():
+        latest = decision_service.latest_decision(db, application.id)
+        if latest and latest.outcome == DecisionOutcome.hold and latest.proposed_at < limit:
+            out.append(_decision_row(db, latest))
+    return out
+
+
 @router.get("")
-def get_dashboard(db: Session = Depends(get_db)):
+def get_dashboard(user: User = Depends(auth.staff), db: Session = Depends(get_db)):
     return {
         "jobs": _job_cards(db),
         "attention": {
+            "offers_awaiting_approval": _offers_awaiting_approval(db, user),
+            "against_panel": _against_panel(db),
+            "old_holds": _old_holds(db),
             "rubrics": _rubrics_awaiting_approval(db),
             "flagged": _flagged_undecided(db),
             "failed_jobs": _failed_jobs(db),

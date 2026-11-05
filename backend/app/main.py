@@ -21,6 +21,7 @@ from .routers import (
     candidate,
     compare,
     dashboard,
+    decisions,
     interview_plan,
     interviewers,
     interviews,
@@ -71,6 +72,7 @@ app.include_router(interview_plan.router)
 app.include_router(interviews.router)
 app.include_router(scheduling.router)
 app.include_router(scorecards.router)
+app.include_router(decisions.router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)

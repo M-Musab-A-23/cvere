@@ -272,6 +272,11 @@ def test_status_token_returns_only_candidate_safe_fields(client):
         ("interviewed", "Interview"),
         ("decided", "Decision made"),
         ("rejected", "Decision made"),
+        ("decision_pending", "Under review"),
+        ("on_hold", "Under review"),
+        ("offered", "Offer made"),
+        ("hired", "Offer accepted"),
+        ("offer_declined", "Offer declined"),
     ],
 )
 def test_stage_labels(client, stage, label):
