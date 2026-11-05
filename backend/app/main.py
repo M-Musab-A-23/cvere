@@ -6,8 +6,8 @@ uvicorn backend.app.main:app --reload
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
+from . import auth as auth_module
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import engine
@@ -43,7 +43,7 @@ from .routers import (
     users,
 )
 from .routers import queue as queue_router
-from .security_headers import SecurityHeadersMiddleware
+from .security_headers import SecurityHeadersMiddleware, StrictCORSMiddleware
 from .storage import check_storage_paths
 
 
@@ -64,11 +64,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="CVere API", version="0.1.0", lifespan=lifespan)
+# Only the configured front end origins, and only they get credentials (an exact list, never "*").
 app.add_middleware(
-    CORSMiddleware,
+    StrictCORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", auth_module.CSRF_HEADER],
+    max_age=600,
 )
 install_error_handlers(app)
 # The last one added is the outermost: security headers, then the plain 500, then the body limit,

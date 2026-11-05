@@ -1,7 +1,9 @@
 """Application settings, read from environment variables or a .env file."""
 
 from typing import Literal
+from urllib.parse import urlsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -83,10 +85,34 @@ class Settings(BaseSettings):
     upload_dir: str = "data/uploads"
     # Offer letters (PDF), served only through the protected endpoints.
     offer_dir: str = "data/offers"
+    # The front end's origins (scheme, host and port), as a JSON list. Only these may call the API
+    # from a browser, with credentials (the session cookie). "*" is refused.
     cors_origins: list[str] = ["http://localhost:5173"]
     # The built front end (frontend/dist) to serve from this process, with its security headers.
     # Empty: the front end is served elsewhere (the Vite dev server in development).
     frontend_dist: str = ""
+
+    @field_validator("cors_origins")
+    @classmethod
+    def _exact_origins(cls, origins: list[str]) -> list[str]:
+        """Each entry must be an exact origin; a wildcard with credentials would let any site act
+        as the logged-in user."""
+        clean = []
+        for origin in origins:
+            origin = origin.strip().rstrip("/")
+            parts = urlsplit(origin)
+            if (
+                "*" in origin
+                or parts.scheme not in ("http", "https")
+                or not parts.hostname
+                or parts.path
+                or parts.query
+                or parts.fragment
+                or parts.username
+            ):
+                raise ValueError(f"CORS_ORIGINS entry {origin!r} is not an exact http(s) origin")
+            clean.append(origin)
+        return clean
 
 
 settings = Settings()
