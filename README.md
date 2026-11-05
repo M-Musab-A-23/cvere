@@ -179,6 +179,14 @@ The offer (`offer_service.py`) is a PDF made with fpdf2 from `backend/app/templa
 
 After a final rejection a recruiter can prepare feedback (two strengths, two development areas, phrased from the rubric anchors, linted for scores, ranks, names and protected terms), edit it and approve it; the candidate sees it only once approved. A candidate who was not selected can ask once for a human review (up to 1000 characters); staff resolve it with a response of at least 20 characters, and "changed" reopens the application for a new decision. The consent version is `v3`, whose wording matches this.
 
+## Fairness monitoring
+
+M9 checks whether candidates from different groups move through the pipeline at similar rates, without demographic data ever reaching scoring ([docs/fairness.md](docs/fairness.md) has every formula and how to read a flag).
+
+- After applying, the status page has an optional section, *Help us check our process is fair*: gender, age band, disability and first-generation graduate, each defaulting to *Prefer not to say*. The answers are in their own table (`demographic_responses`), can be changed until a final decision and removed at any time, and are never shown per candidate to staff. `backend/tests/test_fairness_isolation.py` fails if anything under `agents/` or the scoring, ranking, interview or decision code reads them.
+- Admins see `/recruiter/fairness` (`GET /api/fairness/jobs/{job_id}`, `GET /api/fairness/summary`): per step (applied to shortlisted, shortlisted to invited, interviewed to offered, applied to offered) and question, each group's selection rate, impact ratio (flagged outside 0.8 to 1.25), Fisher's exact p-value, mean fit and mean interview level, and at shortlisting the same within fit bands. Groups under 10 are suppressed everywhere. Jobs with flags are listed under *Needs attention* for admins.
+- Counterfactual checks in `evaluation/m9/` (blinding by name and pronouns; university swap with the model) and a synthetic demo, `scripts/seed_fairness_demo.py`.
+
 ## Credential verification
 
 After a CV is parsed, the claims in it (projects, skills, certifications, publications, links, dates) are checked against public sources, and the results are merged into the evidence before the assessment runs. The order is: parse, claims, verification, assessment, re-ranking.
@@ -221,7 +229,7 @@ Candidate CVs and evaluation data live in `data/` and model weights in `models/`
 
 Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
 Everyone: `/login`, `/change-password`.
-Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin).
+Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin), `/recruiter/fairness` (admin).
 
 Demo flow: sign in, create a job, generate and approve its rubric, publish it, then apply from `/careers`.
 
