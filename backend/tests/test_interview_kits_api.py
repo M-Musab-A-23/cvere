@@ -245,3 +245,67 @@ def test_a_failed_kit_job_marks_the_kit_failed(client, setup, monkeypatch):
         job = db.query(QueueJob).filter_by(kind=QueueKind.interview_kit, target_id=kit["id"]).one()
         assert job.status.value == "failed"
     assert client.get(f"/api/interview-kits/{kit['id']}").json()["status"] == "failed"
+
+
+def _touch(model, application, **fields):
+    with SessionLocal() as db:
+        row = db.query(model).filter_by(application_id=application).one()
+        for name, value in fields.items():
+            setattr(row, name, value)
+        db.commit()
+
+
+def test_a_kit_is_marked_out_of_date_after_a_reassessment_or_reverification(client, setup):
+    from datetime import datetime
+
+    from backend.app.models import Assessment, Verification, VerificationStatus
+
+    _touch(Assessment, setup["application"], finished_at=datetime(2026, 11, 1, 9, 0))
+    with SessionLocal() as db:
+        db.add(
+            Verification(
+                application_id=setup["application"],
+                status=VerificationStatus.skipped,
+                finished_at=datetime(2026, 11, 1, 9, 5),
+                counts={},
+                results={},
+            )
+        )
+        db.commit()
+    kit = invite(client, setup).json()["kit"]
+    fresh = client.get(f"/api/interview-kits/{kit['id']}").json()
+    assert fresh["stale"] is False
+    with SessionLocal() as db:
+        from backend.app.models import InterviewKit
+
+        row = db.get(InterviewKit, kit["id"])
+        assert row.assessment_id is not None and row.assessment_at == datetime(2026, 11, 1, 9, 0)
+
+    _touch(Assessment, setup["application"], finished_at=datetime(2026, 11, 2, 9, 0))
+    assert client.get(f"/api/interview-kits/{kit['id']}").json()["stale"] is True
+
+    # a regenerated kit is built from the new assessment and is current again
+    regenerated = client.post(
+        f"/api/applications/{setup['application']}/interview-kits/{setup['stage']}/regenerate"
+    ).json()
+    assert client.get(f"/api/interview-kits/{regenerated['id']}").json()["stale"] is False
+    _touch(Verification, setup["application"], finished_at=datetime(2026, 11, 3, 9, 0))
+    assert client.get(f"/api/interview-kits/{regenerated['id']}").json()["stale"] is True
+    # the edit of a stale kit stays stale: it still holds the old questions
+    login_as(client, setup["ira"])
+    current = client.get(f"/api/interview-kits/{regenerated['id']}").json()
+    edited = client.put(
+        f"/api/interview-kits/{regenerated['id']}", json={"dimensions": current["dimensions"]}
+    ).json()
+    assert edited["stale"] is True
+
+
+def test_the_interview_page_carries_the_stale_flag(client, setup):
+    from datetime import datetime
+
+    from backend.app.models import Assessment
+
+    kit = invite(client, setup).json()["kit"]
+    _touch(Assessment, setup["application"], finished_at=datetime(2026, 12, 1, 9, 0))
+    listing = client.get(f"/api/applications/{setup['application']}/interviews").json()
+    assert kit["id"] and any(s["kit"]["stale"] for s in listing["stages"] if s["kit"])

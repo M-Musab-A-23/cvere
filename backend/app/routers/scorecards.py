@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .. import auth
 from ..access import is_staff
 from ..db import get_db
-from ..interview_service import kit_out, latest_kit
+from ..interview_service import kit_is_stale, kit_out, latest_kit
 from ..models import (
     Application,
     BookingStatus,
@@ -109,7 +109,9 @@ def interview_page(
             "duration_minutes": stage.duration_minutes,
         },
         "dimensions": _stage_dimensions(db, stage),
-        "kit": kit_out(kit) if kit and kit.status == KitStatus.ready else None,
+        "kit": kit_out(kit, None, kit_is_stale(db, kit))
+        if kit and kit.status == KitStatus.ready
+        else None,
         "kit_status": kit.status.value if kit else None,
         "on_panel": on_panel,
         "scorecard": scorecard_out(mine) if mine else None,

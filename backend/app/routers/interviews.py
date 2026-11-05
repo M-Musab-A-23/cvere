@@ -14,6 +14,7 @@ from ..interview_service import (
     invitation_for,
     invitation_message,
     invite,
+    kit_is_stale,
     kit_out,
     latest_kit,
     new_link_token,
@@ -61,6 +62,7 @@ def kit_with_job(db: Session, kit: InterviewKit | None) -> dict | None:
             "job_status": job["status"] if job else None,
             "queue_position": job["queue_position"] if job else None,
         },
+        kit_is_stale(db, kit),
     )
 
 

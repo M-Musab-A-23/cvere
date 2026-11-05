@@ -22,6 +22,7 @@ from .config import settings
 from .models import (
     Application,
     ApplicationStage,
+    Assessment,
     DimensionScore,
     EvidenceRecord,
     InterviewInvitation,
@@ -30,6 +31,7 @@ from .models import (
     KitStatus,
     QueueKind,
     User,
+    Verification,
 )
 from .routers.public import hash_token
 from .routers.rubrics import current_rubric
@@ -187,6 +189,33 @@ def finish_kit(db: Session, kit: InterviewKit, result: KitResult, seconds: float
     )
 
 
+def note_sources(db: Session, kit: InterviewKit) -> None:
+    """Remember which assessment and verification the kit is about to be written from."""
+    assessment = db.scalars(
+        select(Assessment).where(Assessment.application_id == kit.application_id)
+    ).first()
+    verification = db.scalars(
+        select(Verification).where(Verification.application_id == kit.application_id)
+    ).first()
+    kit.assessment_id = assessment.id if assessment else None
+    kit.assessment_at = assessment.finished_at if assessment else None
+    kit.verification_at = verification.finished_at if verification else None
+
+
+def kit_is_stale(db: Session, kit: InterviewKit) -> bool:
+    """True if the candidate was re-assessed or re-verified after the kit was built. A kit that
+    predates this record (no assessment id) is not marked."""
+    if kit.assessment_id is None:
+        return False
+    assessment = db.get(Assessment, kit.assessment_id)
+    verification = db.scalars(
+        select(Verification).where(Verification.application_id == kit.application_id)
+    ).first()
+    now_assessed = assessment.finished_at if assessment else None
+    now_verified = verification.finished_at if verification else None
+    return now_assessed != kit.assessment_at or now_verified != kit.verification_at
+
+
 def run_kit(db: Session, kit_id: int) -> InterviewKit | None:
     """Generate the kit's questions (the model call happens here) and store them."""
     kit = db.get(InterviewKit, kit_id)
@@ -195,6 +224,7 @@ def run_kit(db: Session, kit_id: int) -> InterviewKit | None:
     application = db.get(Application, kit.application_id)
     stage = db.get(InterviewStage, kit.stage_id)
     data = build_kit_input(db, application, stage)
+    note_sources(db, kit)
     db.commit()  # no transaction held open during the model call
     started = time.perf_counter()
     result = generate_kit(data)
@@ -261,6 +291,9 @@ def edit_kit(db: Session, kit: InterviewKit, dimensions: list[dict], user: User)
         model=kit.model,
         created_by=user.full_name,
         finished_at=queue_service.utcnow(),
+        assessment_id=kit.assessment_id,
+        assessment_at=kit.assessment_at,
+        verification_at=kit.verification_at,
     )
     db.add(new)
     db.flush()
@@ -282,10 +315,13 @@ def _original(dim: dict, question: dict) -> str | None:
     return None
 
 
-def kit_out(kit: InterviewKit | None, job_status: dict | None = None) -> dict | None:
+def kit_out(
+    kit: InterviewKit | None, job_status: dict | None = None, stale: bool = False
+) -> dict | None:
     if kit is None:
         return None
     return {
+        "stale": stale,
         "id": kit.id,
         "application_id": kit.application_id,
         "stage_id": kit.stage_id,

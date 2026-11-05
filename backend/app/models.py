@@ -576,6 +576,11 @@ class InterviewKit(Base):
     created_by: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # The assessment and verification the questions were written from. A later re-assessment or
+    # re-verification makes the kit out of date (interview_service.kit_is_stale).
+    assessment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    assessment_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    verification_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class InterviewSlot(Base):
