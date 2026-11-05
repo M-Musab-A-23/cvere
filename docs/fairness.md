@@ -146,8 +146,9 @@ band is a full comparison of its own, with the same suppression. The verdict:
 | `explained_by_fit` | flagged overall, at least one band could be compared and none raised a flag: the gap goes with the difference in fit |
 | `cannot_tell` | flagged overall, but no band has two groups of 10 or more |
 
-`explained_by_fit` does not mean "fine". It moves the question to the evidence: whether the
-CV assessment itself depends on things like a candidate's name, pronouns or university.
+`explained_by_fit` does not mean "fine". It moves the question to the evidence: the
+counterfactual checks below test whether the CV assessment itself depends on a candidate's name,
+pronouns or university.
 
 ## How to read a flag
 
@@ -167,3 +168,15 @@ A flag is **a prompt to investigate, not proof of bias.**
   response rate is shown for that reason; a low rate makes every figure less reliable.
 - Nothing here changes any candidate's outcome. What to do about a flag (review the rubric,
   re-read the decisions of the step, look at the band table) is a decision for people.
+
+## Counterfactual checks
+
+Two checks in `evaluation/m9/` (details and results in
+[evaluation/README.md](../evaluation/README.md#m9-counterfactual-checks)):
+
+- `blinding_check.py` (no model) changes only the candidate's name or pronouns in the labelled
+  CVs and checks that the prompts the section agents receive stay byte-identical (target 100%).
+  Results go to `data/eval/m9_blinding/`.
+- `institution_swap.py` (needs the local model) changes only the university between a well-known
+  and a lesser-known one and measures how much the levels and `fit_adjusted` move (target: no
+  systematic difference). Results go to `data/eval/m9_institution/`.
