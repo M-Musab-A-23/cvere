@@ -37,11 +37,13 @@ def test_shell_scripts_pass_shellcheck(script):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+# With -Command, arguments after the command are joined into its text rather than passed as
+# $args, so the path goes into the text itself (in single quotes, doubled if it has any).
 PARSE = (
     "$errors = $null; "
-    "[System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$null, "
+    "[System.Management.Automation.Language.Parser]::ParseFile('{path}', [ref]$null, "
     "[ref]$errors) | Out-Null; "
-    "if ($errors) { $errors | ForEach-Object { $_.ToString() }; exit 1 }"
+    "if ($errors) {{ $errors | ForEach-Object {{ $_.ToString() }}; exit 1 }}"
 )
 
 
@@ -49,7 +51,13 @@ PARSE = (
 @pytest.mark.parametrize("script", POWERSHELL, ids=lambda p: p.name)
 def test_powershell_scripts_parse(script):
     result = subprocess.run(
-        ["pwsh", "-NoProfile", "-NonInteractive", "-Command", PARSE, str(script)],
+        [
+            "pwsh",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            PARSE.format(path=str(script).replace("'", "''")),
+        ],
         capture_output=True,
         text=True,
     )
