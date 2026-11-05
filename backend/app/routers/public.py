@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..db import get_db
 from ..models import (
     Application,
@@ -100,6 +101,8 @@ def get_open_job(job_id: int, db: Session = Depends(get_db)):
         "description": job.description,
         "published_at": job.published_at,
         "assessment_criteria": criteria,
+        # the consent text on the apply form says how long the data is kept
+        "retention_days": settings.retention_days_after_close,
     }
 
 

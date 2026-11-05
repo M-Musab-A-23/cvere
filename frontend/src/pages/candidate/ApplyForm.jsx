@@ -175,6 +175,13 @@ export default function ApplyForm() {
             Once a decision has been made about your application, you can ask for a person to
             review that decision. You will receive their answer.
           </p>
+          <p>
+            We keep your personal details and CV until {job.retention_days ?? 180} days after this
+            role closes, and then remove them; if you are hired, they are kept with your employment
+            records. Anonymised numbers and decisions are kept so that we can check our process is
+            fair. From your status page you can download a copy of your data, and you can delete
+            your application whenever you wish.
+          </p>
         </div>
         <Checkbox
           label="I have read this and agree to my information being used as described."

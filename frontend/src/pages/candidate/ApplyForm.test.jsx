@@ -56,6 +56,14 @@ describe("ApplyForm", () => {
     ).toBeInTheDocument();
   });
 
+  it("says how long the data is kept and what the candidate can do with it", async () => {
+    api.publicJob.mockResolvedValue({ id: 7, title: "Backend Engineer", retention_days: 120 });
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    expect(screen.getByText(/until 120 days after this role closes, and then remove them/)).toBeInTheDocument();
+    expect(screen.getByText(/download a copy of your data, and you can delete\s+your application whenever you wish/)).toBeInTheDocument();
+  });
+
   it("flags every missing required field and does not call the API", async () => {
     const user = userEvent.setup();
     renderForm();
