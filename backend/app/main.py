@@ -44,11 +44,13 @@ from .routers import (
 )
 from .routers import queue as queue_router
 from .security_headers import SecurityHeadersMiddleware, StrictCORSMiddleware
+from .startup_checks import check_production
 from .storage import check_storage_paths
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_production(settings)  # before anything else: a bad configuration never starts
     # The schema is made by `alembic upgrade head`, never here.
     check_schema_current(engine)
     check_storage_paths()
@@ -63,7 +65,16 @@ async def lifespan(app: FastAPI):
             runner.stop()
 
 
-app = FastAPI(title="CVere API", version="0.1.0", lifespan=lifespan)
+# The documentation pages show every route and schema; they are for development only.
+_docs = settings.environment != "production"
+app = FastAPI(
+    title="CVere API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 # Only the configured front end origins, and only they get credentials (an exact list, never "*").
 app.add_middleware(
     StrictCORSMiddleware,

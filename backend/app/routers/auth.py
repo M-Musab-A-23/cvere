@@ -138,7 +138,16 @@ def logout(
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(auth.require_role(allow_password_change=True))):
+def me(
+    request: Request,
+    response: Response,
+    user: User = Depends(auth.require_role(allow_password_change=True)),
+):
+    """The logged-in user. A CSRF cookie that is not this session's token (SECRET_KEY has changed
+    since the login) is set again, so the session carries on."""
+    token = request.state.session_token
+    if request.cookies.get(auth.CSRF_COOKIE) != auth.csrf_token_for(token):
+        set_session_cookies(request, response, token)
     return user
 
 
