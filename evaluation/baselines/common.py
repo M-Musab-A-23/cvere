@@ -25,8 +25,8 @@ class InvalidAnswer(ValueError):
     """The model's answer is not the JSON that was asked for."""
 
 
-def job_posting() -> str:
-    return JOB_POSTING.read_text(encoding="utf-8").strip()
+def job_posting(path: Path | None = None) -> str:
+    return (path or JOB_POSTING).read_text(encoding="utf-8").strip()
 
 
 def cv_text(pdf: Path) -> str:
