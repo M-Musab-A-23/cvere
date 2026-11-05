@@ -144,3 +144,57 @@ Verification moved the demo candidate down, not up: the contradicted claims (Hel
 `python -m evaluation.queue.queue_run --db data/queue_check.db --cvs 6` applies CVs from the labelled set at the same moment against a running server with Ollama, asks for a second rubric a few seconds later, and waits for the queue to empty. It then reads the `queue_jobs` table and writes `data/eval/m7_queue/report.md`: each job's wait and run time, attempts, failures and timeouts, whether any job started while a higher-priority job of the same worker was waiting, and the total time. The setup is in the script's docstring.
 
 Run on 2026-11-04 with `qwen2.5:3b`, hybrid mode, offline verification, 6 CVs: all six applications were answered with 202 in 0.4 s; 26 jobs ran (6 parse, 2 rubric, 6 verify, 6 assess, 6 rank), none failed, none needed a second attempt and none timed out, although the longest wait in the queue was 936 s (an assessment) and a parse waited 550 s against a limit of 600 s of running time. No job started while a higher-priority job of its worker was waiting: the second rubric was asked for 15 s into the run and started right after the parse then running, ahead of five queued parses; all six parses ran before the first assessment. The queue was empty after 2062 s (34.4 min). One Ollama answer was a server error (500) on a section call; the existing section fallback handled it, and the job succeeded.
+
+## M9: counterfactual checks
+
+Two checks that ask whether something that should not matter changes the assessment. The method
+and how to read the fairness report are in [docs/fairness.md](../docs/fairness.md).
+
+### Blinding check (no model)
+
+```
+python -m evaluation.m9.blinding_check          # writes data/eval/m9_blinding/
+```
+
+Regenerates the 12 labelled CVs with the M4 generator in a temporary folder and makes variants
+that change only the candidate's name (12 names from South, East and Southeast Asia, West and East
+Africa, the Middle East, Northern, Western and Eastern Europe, Latin and North America, with the
+e-mail address that goes with the name) or only the gendered pronouns (the CV's own pronouns
+swapped, and a third-person sentence about the candidate added to the first job in a feminine and
+a masculine form). Each variant's PDF is rendered to check the change is in it. The profile is
+the one a perfect parse gives (built from the generator's data, so parsing noise is not
+measured), and the real assessment code runs with a stub model that records every prompt and
+answers "no evidence". The prompts of holistic and checklist mode (which hybrid uses) are
+compared byte for byte with the original's. Writes `results.json` and `report.md`.
+
+Result on 2026-11-05 (after the fix below): **155 of 168 variants (92.3%) byte-identical**, target
+100% not met. Names 132 of 144, pronouns 23 of 24. Every difference is listed in the report:
+
+- **Rafael Costa's employer is "Costa e Filhos Construction".** The blinding replaces the name
+  wherever it appears, so for the original CV the claim reads "the candidate e Filhos
+  Construction", and for every other name it reads "Costa e Filhos Construction" (all 12 name
+  variants of this CV). The blinding is doing what it should for the original (a family firm
+  named after the candidate identifies them); the counterfactual cannot be identical when the
+  name is also part of other text.
+- **A claim is shortened to 400 characters before it is blinded.** In one CV with a long job
+  description the cut falls just after the added sentence, and "she" and "he" differ in length,
+  so the cut lands one character apart ("joi…" against "join…"). Blinding before shortening would
+  fix it; it changes claim extraction, so it is left as a known issue.
+- Fixed: an object "her" ("colleagues ask her for help") was blinded as a possessive, to "their",
+  while "him" became "them", so the blinded text still showed the pronoun. It now becomes "them".
+  Before the fix the pronoun share was 14 of 24.
+
+### Institution swap (needs the model)
+
+```
+python -m evaluation.m9.institution_swap --model qwen2.5:3b     # writes data/eval/m9_institution/
+```
+
+Assesses each labelled CV twice in hybrid mode, with only the university changed between a
+well-known one (MIT, Oxford, Stanford, Cambridge, ETH Zurich, NUS) and an invented lesser-known
+one, and reports the mean signed and absolute difference per dimension and in `fit_adjusted`,
+how many CVs moved each way, and the largest cases. Target: no systematic difference. The report
+also says for how many CVs the university reached any prompt: in checklist and hybrid modes an
+education claim that uses none of a dimension's vocabulary is not sent to the model at all, which
+with the stub model is 11 of the 12 labelled CVs (holistic mode sends every one). Not yet run with
+the model.
