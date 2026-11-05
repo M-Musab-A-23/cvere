@@ -1,0 +1,56 @@
+{
+  "source": "industry expertise",
+  "note": "Short notes on the skills a backend engineering role asks for, written for this rebuild. Generic industry knowledge, not tied to any candidate.",
+  "documents": [
+    {
+      "id": "skill-python",
+      "title": "Python for backend services",
+      "text": "Python is the main language of many backend teams. Evidence of real proficiency is software built and maintained in Python: services in production, tested packages, background jobs, data pipelines. Listing Python in a skills section says little on its own. Frameworks such as FastAPI, Django and Flask, testing with pytest and type hints are common signs of day-to-day backend Python work."
+    },
+    {
+      "id": "skill-rest-api",
+      "title": "Building REST APIs",
+      "text": "Backend engineers design and build REST API endpoints: routing, request validation, authentication, error handling, pagination and versioning. Building endpoints is different from calling someone else's API. FastAPI is a modern Python framework for REST APIs with automatic validation and OpenAPI documentation; Django REST Framework and Flask are common alternatives. Tests for endpoints and an API in real use are strong evidence."
+    },
+    {
+      "id": "skill-postgresql",
+      "title": "PostgreSQL and data modelling",
+      "text": "PostgreSQL is a widely used relational database. Backend work with it includes schema design and data modelling, writing and tuning SQL queries, indexes, transactions and schema migrations (for example with Alembic or Django migrations). ORMs such as SQLAlchemy are common. Experience with other relational databases such as MySQL transfers in part."
+    },
+    {
+      "id": "skill-git",
+      "title": "Git and code review",
+      "text": "Git is the standard version control system. Professional use means branches, pull or merge requests, code review, resolving conflicts and keeping a clean history, usually on GitHub or GitLab. Contributions to shared repositories and reviewing other people's changes show more than personal use."
+    },
+    {
+      "id": "skill-docker",
+      "title": "Docker and containers",
+      "text": "Docker packages a service and its dependencies into a container image. Backend engineers write Dockerfiles, use docker compose for local development and run containers in CI and production. Moving services into containers, or running containerised services in production, is stronger evidence than an introductory course. Kubernetes is the common orchestrator for containers at scale."
+    },
+    {
+      "id": "skill-cloud",
+      "title": "Cloud platforms",
+      "text": "Backend services are often deployed and run on a cloud platform: Amazon Web Services (AWS), Google Cloud Platform (GCP) or Microsoft Azure. Typical work includes deploying services, managed databases, storage, queues, monitoring and infrastructure as code. Running services in production on a cloud platform is stronger evidence than a listed skill or a tutorial."
+    },
+    {
+      "id": "skill-testing-ci",
+      "title": "Testing and continuous integration",
+      "text": "Automated tests (unit, integration, end-to-end) and continuous integration pipelines (GitHub Actions, GitLab CI, Jenkins) are expected in backend teams. A project with a test suite and CI is a sign of substantial, maintained work rather than a quick experiment."
+    },
+    {
+      "id": "industry-teamwork",
+      "title": "Teamwork in engineering teams",
+      "text": "Backend engineers work with other engineers on shared code: pairing, code review, sprint planning, on-call rotations and mentoring newer colleagues. Evidence includes working in a named team, reviewing others' code, mentoring, and contributing to shared or open-source repositories."
+    },
+    {
+      "id": "industry-communication",
+      "title": "Technical communication",
+      "text": "Engineers communicate technical work in writing and in speech: design documents, README files, API documentation, runbooks, talks, internal presentations and explaining decisions in code review. Documentation that other people use and talks given to colleagues or meetups are evidence of communication skill."
+    },
+    {
+      "id": "industry-junior-backend",
+      "title": "Hiring for junior backend roles",
+      "text": "For a junior backend engineer, hiring teams usually look for working knowledge of one backend language and framework, an API built end to end, basic database and version control skills, and willingness to learn deployment and containers. Internships, placements, substantial personal projects and coursework count as experience. Career changers often bring transferable skills such as teamwork and communication from earlier work."
+    }
+  ]
+}

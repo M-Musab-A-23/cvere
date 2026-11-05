@@ -1,0 +1,16 @@
+{
+  "source": "university rankings",
+  "note": "A short table of university ranking tiers, written for this rebuild from public world rankings (approximately QS World University Rankings 2025). Illustrative, not an official ranking. Universities not listed have no ranking information here.",
+  "documents": [
+    {"id": "uni-mit", "title": "Massachusetts Institute of Technology", "text": "Massachusetts Institute of Technology (MIT), United States: world ranking tier top 10; strong in computer science and engineering."},
+    {"id": "uni-oxford", "title": "University of Oxford", "text": "University of Oxford, United Kingdom: world ranking tier top 10."},
+    {"id": "uni-cambridge", "title": "University of Cambridge", "text": "University of Cambridge, United Kingdom: world ranking tier top 10."},
+    {"id": "uni-stanford", "title": "Stanford University", "text": "Stanford University, United States: world ranking tier top 10; strong in computer science."},
+    {"id": "uni-eth", "title": "ETH Zurich", "text": "ETH Zurich (Swiss Federal Institute of Technology), Switzerland: world ranking tier top 10; strong in engineering and computer science."},
+    {"id": "uni-nus", "title": "National University of Singapore", "text": "National University of Singapore (NUS), Singapore: world ranking tier top 10."},
+    {"id": "uni-imperial", "title": "Imperial College London", "text": "Imperial College London, United Kingdom: world ranking tier top 10."},
+    {"id": "uni-tum", "title": "Technical University of Munich", "text": "Technical University of Munich (TUM), Germany: world ranking tier top 50."},
+    {"id": "uni-toronto", "title": "University of Toronto", "text": "University of Toronto, Canada: world ranking tier top 50."},
+    {"id": "uni-unlisted", "title": "Universities not in this table", "text": "A university, college or institute not in this table has no ranking information in this knowledge base. Absence from the table says nothing about the quality of the degree."}
+  ]
+}

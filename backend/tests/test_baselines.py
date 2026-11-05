@@ -325,3 +325,112 @@ def test_harness_scores_levels_for_b2(labelled, tmp_path, monkeypatch, no_cache)
         assert metrics[key] is not None
     assert metrics["pairwise_levels_fit"] is not None
     assert "Per dimension" in (out / "metrics.md").read_text()
+
+
+# ---------- B3: the multi-agent rebuild ----------
+RESUME = {
+    "name": "Kwame Mensah",
+    "education": [{"degree": "BSc", "institution": "Lakeshore University", "years": "2016-2020"}],
+    "experience": [{"title": "Engineer", "organization": "X", "description": "Python APIs"}],
+    "projects": [],
+    "skills": ["Python", "FastAPI", "Docker"],
+    "certifications": ["Docker Certified Associate"],
+}
+
+
+def b3_model(monkeypatch, fail=()):
+    """A stub for the four agents, told apart by their system prompts. Agents named in `fail`
+    always answer with something unusable. Returns the (agent, prompt) log."""
+    from evaluation.baselines import b3_multiagent as b3
+
+    log = []
+
+    def answer(prompt, system, temperature):
+        agent = next(a for a, role in b3.ROLES.items() if role in system)
+        log.append((agent, prompt))
+        if agent in fail:
+            return "{}"
+        if agent == "extractor":
+            return json.dumps(RESUME)
+        if agent == "evaluator":
+            return json.dumps({"assessment": "fine", "level": 4})
+        if agent == "summarizer":
+            return json.dumps({"summary": "good", "strengths": ["python"], "concerns": []})
+        return json.dumps({"levels": dict.fromkeys(KEYS, 4), "overall": 77})
+
+    scripted_model(monkeypatch, answer)
+    return log
+
+
+def test_b3_runs_the_four_agents_in_order(monkeypatch):
+    from evaluation.baselines.b3_multiagent import MultiAgentBaseline
+
+    log = b3_model(monkeypatch)
+    out = MultiAgentBaseline("JOB", DIMENSIONS, []).evaluate("CV TEXT")
+    agents = [agent for agent, _ in log]
+    assert agents == ["extractor", *["evaluator"] * len(KEYS), "summarizer", "formatter"]
+    assert "CV TEXT" in log[0][1]
+    # the raw CV only reaches the extractor; later agents see its output
+    assert all("CV TEXT" not in prompt for _, prompt in log[1:])
+    assert all("Lakeshore University" in prompt for _, prompt in log[1 : 1 + len(KEYS)])
+    assert out["score"] == 77 and out["levels"] == dict.fromkeys(KEYS, 4)
+    assert out["summary"]["summary"] == "good" and set(out["retrieved"]) == set(KEYS)
+    assert [t["agent"] for t in out["trace"]] == agents
+
+
+def test_b3_evaluator_gets_the_retrieved_context(monkeypatch):
+    from evaluation.baselines.b3_multiagent import MultiAgentBaseline
+
+    log = b3_model(monkeypatch)
+    out = MultiAgentBaseline("JOB", DIMENSIONS, [], k=2).evaluate("CV")
+    evaluator_prompts = [p for agent, p in log if agent == "evaluator"]
+    docker = evaluator_prompts[KEYS.index("docker_experience")]
+    assert "Hiring criteria: Docker experience" in docker
+    assert all(len(ids) == 2 for ids in out["retrieved"].values())
+    assert "criteria-docker_experience" in out["retrieved"]["docker_experience"]
+
+
+def test_b3_retrieval_returns_the_top_k_from_the_local_kb():
+    from evaluation.baselines import b3_multiagent as b3
+
+    documents = b3.load_kb()
+    sources = {d["source"] for d in documents}
+    assert sources == {
+        "industry expertise",
+        "professional certifications",
+        "university rankings",
+        "company hiring criteria",
+    }
+    retriever = b3.Retriever(documents, k=3)
+    hits = retriever.retrieve("PostgreSQL data modelling schema migrations SQL")
+    assert (
+        len(hits) == 3 and hits[0]["similarity"] >= hits[1]["similarity"] >= hits[2]["similarity"]
+    )
+    assert {"skill-postgresql", "criteria-postgresql_experience"} <= {h["id"] for h in hits}
+    assert retriever.retrieve("Stanford University", k=1)[0]["id"] == "uni-stanford"
+    assert retriever.retrieve("zzzz qqqq") == []
+    for dimension in DIMENSIONS:
+        ids = [h["id"] for h in retriever.retrieve(*b3.retrieval_queries(dimension, RESUME))]
+        assert f"criteria-{dimension['key']}" in ids, dimension["key"]
+
+
+def test_b3_company_criteria_file_matches_the_rubric():
+    from evaluation.baselines import b3_multiagent as b3
+
+    rubric = json.loads(gen.RUBRIC.read_text(encoding="utf-8"))
+    on_disk = json.loads(b3.CRITERIA_FILE.read_text(encoding="utf-8"))
+    assert on_disk == b3.build_criteria(rubric["job"], rubric["dimensions"])
+
+
+def test_b3_carries_on_without_an_evaluation_but_not_without_a_resume(monkeypatch):
+    from evaluation.baselines.b3_multiagent import MultiAgentBaseline
+
+    b3_model(monkeypatch, fail=("evaluator", "summarizer"))
+    out = MultiAgentBaseline("JOB", DIMENSIONS, []).evaluate("CV")
+    assert all(e["level"] is None for e in out["evaluations"].values())
+    assert out["summary"]["summary"] == "" and out["score"] == 77
+
+    log = b3_model(monkeypatch, fail=("extractor",))
+    with pytest.raises(common.InvalidAnswer):
+        MultiAgentBaseline("JOB", DIMENSIONS, []).evaluate("CV")
+    assert [agent for agent, _ in log] == ["extractor", "extractor"]  # two attempts, then stop

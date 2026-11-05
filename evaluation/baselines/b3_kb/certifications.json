@@ -1,0 +1,17 @@
+{
+  "source": "professional certifications",
+  "note": "A short list of certifications relevant to backend roles, written for this rebuild. Names are of real certification programmes; the notes say what each one shows.",
+  "documents": [
+    {"id": "cert-aws-ccp", "title": "AWS Certified Cloud Practitioner", "text": "AWS Certified Cloud Practitioner is an entry-level AWS certification. It shows basic knowledge of AWS cloud concepts, services and billing, not hands-on deployment experience."},
+    {"id": "cert-aws-developer", "title": "AWS Certified Developer - Associate", "text": "AWS Certified Developer - Associate shows knowledge of developing, deploying and debugging applications on AWS, including Lambda, DynamoDB, API Gateway and CI/CD on AWS."},
+    {"id": "cert-aws-saa", "title": "AWS Certified Solutions Architect - Associate", "text": "AWS Certified Solutions Architect - Associate shows the ability to design distributed systems on AWS: networking, compute, storage, databases and security."},
+    {"id": "cert-gcp-ace", "title": "Google Cloud Associate Cloud Engineer", "text": "Google Cloud Associate Cloud Engineer shows the ability to deploy applications, monitor operations and manage solutions on Google Cloud (GCP)."},
+    {"id": "cert-azure-az900", "title": "Microsoft Azure Fundamentals (AZ-900)", "text": "Microsoft Azure Fundamentals (AZ-900) is an entry-level Azure certification covering cloud concepts and core Azure services."},
+    {"id": "cert-azure-az204", "title": "Microsoft Azure Developer Associate (AZ-204)", "text": "Microsoft Azure Developer Associate (AZ-204) shows the ability to develop, deploy and monitor cloud applications and services on Azure."},
+    {"id": "cert-cka", "title": "Certified Kubernetes Administrator (CKA)", "text": "Certified Kubernetes Administrator (CKA), from the Cloud Native Computing Foundation, is a hands-on exam on running Kubernetes clusters and containerised workloads."},
+    {"id": "cert-docker-dca", "title": "Docker Certified Associate (DCA)", "text": "Docker Certified Associate (DCA) shows knowledge of Docker images, containers, networking, storage and orchestration."},
+    {"id": "cert-pcap", "title": "Python Institute PCEP and PCAP", "text": "Python Institute PCEP (entry level) and PCAP (associate) certify knowledge of the Python language: syntax, data types, functions, modules and object-oriented programming. They show language knowledge, not experience building software."},
+    {"id": "cert-postgres", "title": "PostgreSQL certifications", "text": "PostgreSQL certifications such as the EDB PostgreSQL Associate show knowledge of PostgreSQL installation, administration, SQL and backup."},
+    {"id": "cert-online-courses", "title": "Online courses and course certificates", "text": "Certificates of completion from online courses (for example Coursera, Udemy or a vendor's own training) show that a course was taken. They are weaker evidence than a proctored certification exam or work experience."}
+  ]
+}

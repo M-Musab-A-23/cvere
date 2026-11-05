@@ -1,0 +1,46 @@
+{
+  "source": "company hiring criteria",
+  "note": "Generated from evaluation/m4/fixtures/rubric_backend.json by evaluation.baselines.b3_multiagent.build_criteria.",
+  "documents": [
+    {
+      "id": "criteria-python_proficiency",
+      "title": "Hiring criteria: Python proficiency",
+      "text": "Junior Backend Engineer hiring criteria for Python proficiency (weight 0.25). Proficiency in Python, including familiarity with FastAPI and Docker. Level 1: Python to build software appears only in a skills list; no work or project using it is described. Level 2: Has used Python to build software beyond listing it, in any amount: coursework, a placement, a small project or a job. Level 3: Has used Python to build software for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use). Level 4: Has used Python to build software for 18 or more months in jobs, or built at least two substantial projects with it. Level 5: Has used Python to build software for 36 or more months in jobs and built at least two substantial projects with it."
+    },
+    {
+      "id": "criteria-api_experience",
+      "title": "Hiring criteria: API experience",
+      "text": "Junior Backend Engineer hiring criteria for API experience (weight 0.188). Experience building and maintaining REST APIs in Python with FastAPI. This is a must-have requirement. Level 1: REST API development (building endpoints, not only calling them) appears only in a skills list; no work or project using it is described. Level 2: Has used REST API development (building endpoints, not only calling them) beyond listing it, in any amount: coursework, a placement, a small project or a job. Level 3: Has used REST API development (building endpoints, not only calling them) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use). Level 4: Has used REST API development (building endpoints, not only calling them) for 18 or more months in jobs, or built at least two substantial projects with it. Level 5: Has used REST API development (building endpoints, not only calling them) for 36 or more months in jobs and built at least two substantial projects with it."
+    },
+    {
+      "id": "criteria-postgresql_experience",
+      "title": "Hiring criteria: PostgreSQL experience",
+      "text": "Junior Backend Engineer hiring criteria for PostgreSQL experience (weight 0.125). Experience modeling data in PostgreSQL. Level 1: PostgreSQL (schemas, queries, migrations) appears only in a skills list; no work or project using it is described. Level 2: Has used PostgreSQL (schemas, queries, migrations) beyond listing it, in any amount: coursework, a placement, a small project or a job. Level 3: Has used PostgreSQL (schemas, queries, migrations) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use). Level 4: Has used PostgreSQL (schemas, queries, migrations) for 18 or more months in jobs, or built at least two substantial projects with it. Level 5: Has used PostgreSQL (schemas, queries, migrations) for 36 or more months in jobs and built at least two substantial projects with it."
+    },
+    {
+      "id": "criteria-git_experience",
+      "title": "Hiring criteria: Git experience",
+      "text": "Junior Backend Engineer hiring criteria for Git experience (weight 0.125). Experience using Git for version control. Level 1: Git (commits, branches, pull requests) appears only in a skills list; no work or project using it is described. Level 2: Has committed to Git repositories beyond listing it, in any amount: coursework, a small solo project, a placement or a job. Level 3: Has used Git (commits, branches, pull requests) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use). Level 4: Has used Git (commits, branches, pull requests) for 18 or more months in jobs, or built at least two substantial projects with it. Level 5: Has used Git (commits, branches, pull requests) for 36 or more months in jobs and built at least two substantial projects with it."
+    },
+    {
+      "id": "criteria-docker_experience",
+      "title": "Hiring criteria: Docker experience",
+      "text": "Junior Backend Engineer hiring criteria for Docker experience (weight 0.125). Experience using Docker for containerization. Level 1: Docker (building images and running containers) appears only in a skills list; no work or project using it is described. Level 2: Has used Docker (building images and running containers) beyond listing it, in any amount: coursework, a placement, a small project or a job. Level 3: Has used Docker (building images and running containers) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use). Level 4: Has used Docker (building images and running containers) for 18 or more months in jobs, or built at least two substantial projects with it. Level 5: Has used Docker (building images and running containers) for 36 or more months in jobs and built at least two substantial projects with it."
+    },
+    {
+      "id": "criteria-cloud_experience",
+      "title": "Hiring criteria: Cloud experience",
+      "text": "Junior Backend Engineer hiring criteria for Cloud experience (weight 0.062). Experience deploying and running services on a cloud platform. Level 1: a cloud platform such as AWS, GCP or Azure (deploying or running services) appears only in a skills list; no work or project using it is described. Level 2: Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) beyond listing it, in any amount: coursework, a placement, a small project or a job. Level 3: Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) for 6 or more months in a job, or built at least one substantial project with it (with tests, deployed, or in real use). Level 4: Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) for 18 or more months in jobs, or built at least two substantial projects with it. Level 5: Has used a cloud platform such as AWS, GCP or Azure (deploying or running services) for 36 or more months in jobs and built at least two substantial projects with it."
+    },
+    {
+      "id": "criteria-teamwork",
+      "title": "Hiring criteria: Teamwork",
+      "text": "Junior Backend Engineer hiring criteria for Teamwork (weight 0.062). Working with other engineers on shared code. Level 1: Teamwork is only claimed in a skills list or summary; no team setting is described. Level 2: Has worked with others on shared work in any setting: a group or bootcamp project, a placement or a job. Level 3: Worked in a professional team for 6 or more months (shared code, sprints, pull requests). Level 4: Worked in a professional team for 18 or more months, including code review of teammates' work. Level 5: Worked in a professional team for 36 or more months and mentored or led others (juniors, interns or a squad)."
+    },
+    {
+      "id": "criteria-communication",
+      "title": "Hiring criteria: Communication",
+      "text": "Junior Backend Engineer hiring criteria for Communication (weight 0.063). Written and spoken communication of technical work. Level 1: Communication is only claimed in a skills list or summary; no written or spoken work is described. Level 2: Has written documentation (such as a README) or given a presentation, in any setting. Level 3: Wrote technical documentation used by teammates or users, or demonstrated work to an audience outside the team. Level 4: For 18 or more months, regularly wrote design documents or runbooks and presented technical work to stakeholders. Level 5: For 36 or more months, documented and presented technical decisions to stakeholders, and gave conference talks or published technical articles."
+    }
+  ]
+}
