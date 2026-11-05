@@ -1,0 +1,142 @@
+"""The baselines (evaluation/baselines): TF-IDF, embeddings, the single-call and multi-agent
+baselines, the harness, the comparison and the probes. The model is always replaced."""
+
+import json
+import math
+
+import pytest
+
+from backend.app import llm
+from backend.app.config import settings
+from evaluation.baselines import common, run_baseline
+from evaluation.baselines.b0_lexical import LexicalBaseline
+from evaluation.baselines.tfidf import TfidfIndex, cosine, tokenize
+from evaluation.m4 import make_labelled_set as gen
+
+DIMENSIONS = json.loads(gen.RUBRIC.read_text(encoding="utf-8"))["dimensions"]
+KEYS = [d["key"] for d in DIMENSIONS]
+
+
+@pytest.fixture(scope="module")
+def labelled(tmp_path_factory):
+    """The labelled set, generated once into a temporary folder."""
+    out = tmp_path_factory.mktemp("labelled")
+    gen.build(out)
+    return out
+
+
+@pytest.fixture
+def no_cache(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "llm_cache", False)
+    monkeypatch.setattr(settings, "llm_cache_dir", str(tmp_path / "cache"))
+
+
+# ---------- TF-IDF ----------
+def test_tokenize_drops_stop_words_and_single_letters():
+    assert tokenize("I built a REST API with Python 3 and C++") == [
+        "built",
+        "rest",
+        "api",
+        "python",
+        "c++",
+    ]
+
+
+def test_tfidf_on_a_tiny_known_example():
+    index = TfidfIndex(["python api", "python docker"])
+    # idf = ln((1 + n) / (1 + df)) + 1 with n = 2: python is in both, api in one
+    assert index.idf["python"] == pytest.approx(1.0)
+    assert index.idf["api"] == pytest.approx(math.log(1.5) + 1)
+    w = math.log(1.5) + 1
+    v = index.vector("python api")
+    assert v["python"] == pytest.approx(1 / math.sqrt(1 + w * w))
+    assert v["api"] == pytest.approx(w / math.sqrt(1 + w * w))
+    # the two documents share only "python"
+    assert cosine(index.vectors[0], index.vectors[1]) == pytest.approx(1 / (1 + w * w))
+    assert cosine(v, v) == pytest.approx(1.0)
+    assert cosine({}, v) == 0.0
+
+
+def test_top_k_orders_by_similarity_and_skips_unrelated_documents():
+    index = TfidfIndex(["docker containers", "python api fastapi", "gardening tips", "python"])
+    assert [i for i, _ in index.top_k("python fastapi api", 3)] == [1, 3]
+    assert index.top_k("python fastapi api", 1)[0][0] == 1
+
+
+def test_b0_ranks_the_matching_cv_first():
+    job = "Backend engineer: Python, FastAPI, PostgreSQL, Docker."
+    cvs = [
+        "Built Python services with FastAPI on PostgreSQL, deployed with Docker.",
+        "Python scripts for data cleaning.",
+        "Florist and wedding decorator.",
+    ]
+    baseline = LexicalBaseline(job, DIMENSIONS, cvs)
+    scores = [baseline.evaluate(text)["score"] for text in cvs]
+    assert scores[0] > scores[1] > scores[2] == 0.0
+    assert all(0 <= s <= 100 for s in scores)
+
+
+# ---------- scoring ----------
+def test_ranking_metrics_reuse_the_m4_definitions():
+    labels = {s: {"intended_rank": r} for s, r in zip("abcdef", range(1, 7), strict=True)}
+    perfect = {s: 10.0 - i for i, s in enumerate("abcdef")}
+    out = common.ranking_metrics(perfect, labels)
+    assert out["pairwise"] == 1.0 and out["kendall_tau"] == 1.0
+    assert out["precision_at_3"] == 1.0 and out["precision_at_5"] == 1.0
+    # f (intended 6th) in the top 3 instead of c
+    swapped = {**perfect, "f": 9.5, "c": 1.0}
+    assert common.ranking_metrics(swapped, labels)["precision_at_3"] == pytest.approx(2 / 3)
+    # a CV without a score ranks last
+    assert common.ranking({"a": None, "b": 1.0, "c": 3.0}) == ["c", "b", "a"]
+
+
+def test_levels_fit_uses_the_rubric_weights_with_null_as_zero():
+    assert common.levels_fit(dict.fromkeys(KEYS, 5), DIMENSIONS) == 100.0
+    assert common.levels_fit(dict.fromkeys(KEYS), DIMENSIONS) == 0.0
+    only_python = {k: (5 if k == "python_proficiency" else None) for k in KEYS}
+    assert common.levels_fit(only_python, DIMENSIONS) == pytest.approx(25.0)
+
+
+# ---------- harness ----------
+def test_harness_runs_b0_and_writes_the_metrics_files(labelled, tmp_path, no_cache):
+    out = tmp_path / "b0"
+    result = run_baseline.run("b0", "", labelled, out, log=lambda *_: None)
+    files = {p.name for p in out.iterdir()}
+    assert {"metrics.json", "metrics.md"} <= files and len(files) == 14
+    metrics = json.loads((out / "metrics.json").read_text())
+    assert metrics["run"]["baseline"] == "b0" and metrics["run"]["model"] == "none"
+    for key in ("pairwise", "kendall_tau", "precision_at_3", "precision_at_5", "mean_seconds"):
+        assert metrics[key] is not None
+    assert metrics["model_calls"] == 0 and metrics["cvs"] == 12 and not metrics["failed"]
+    assert "per_dimension" not in metrics  # no levels from a similarity score
+    assert result["pairwise"] == metrics["pairwise"]
+    record = json.loads((out / "kwame_mensah.json").read_text())
+    assert 0 <= record["score"] <= 100 and record["error"] is None
+    assert "Pairwise ordering" in (out / "metrics.md").read_text()
+
+
+def test_harness_records_a_failure_and_carries_on(labelled, tmp_path, monkeypatch, no_cache):
+    def broken(self, text):
+        if "Kwame" in text:
+            raise RuntimeError("boom")
+        return {"score": 50.0}
+
+    monkeypatch.setattr(LexicalBaseline, "evaluate", broken)
+    run_baseline.run("b0", "", labelled, tmp_path / "x", log=lambda *_: None)
+    metrics = json.loads((tmp_path / "x" / "metrics.json").read_text())
+    assert metrics["failed"] == ["kwame_mensah"]
+    assert (
+        "RuntimeError: boom"
+        in json.loads((tmp_path / "x" / "kwame_mensah.json").read_text())["error"]
+    )
+
+
+def test_main_needs_the_labelled_set(tmp_path, capsys):
+    code = run_baseline.main(["--baseline", "b0", "--out", str(tmp_path / "o"), "--data", "nope"])
+    assert code == 2 and "make_labelled_set" in capsys.readouterr().out
+
+
+def test_main_needs_the_model_server_for_model_baselines(labelled, tmp_path, monkeypatch):
+    monkeypatch.setattr(llm, "is_available", lambda: False)
+    args = ["--baseline", "b2", "--out", str(tmp_path / "o"), "--data", str(labelled)]
+    assert run_baseline.main(args) == 2
