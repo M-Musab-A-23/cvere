@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import auth, decision_service, review_service
 from ..db import get_db
+from ..fairness.report import flagged_jobs
 from ..models import (
     Application,
     ApplicationStage,
@@ -287,12 +288,29 @@ def _old_holds(db: Session) -> list[dict]:
     return out
 
 
+def _fairness_flags(db: Session, user: User) -> list[dict]:
+    """Open jobs whose fairness report raises a flag. Only admins are shown them, and only the
+    job and the number of flags, never anything about a candidate."""
+    if user.role.value != "admin":
+        return []
+    return [
+        {
+            "job_id": r["job_id"],
+            "job_title": r["title"],
+            "flag_count": r["flag_count"],
+            "attributes": r["flagged_attributes"],
+        }
+        for r in flagged_jobs(db)
+    ]
+
+
 @router.get("")
 def get_dashboard(user: User = Depends(auth.staff), db: Session = Depends(get_db)):
     return {
         "jobs": _job_cards(db),
         "attention": {
             "offers_awaiting_approval": _offers_awaiting_approval(db, user),
+            "fairness_flags": _fairness_flags(db, user),
             "against_panel": _against_panel(db),
             "old_holds": _old_holds(db),
             "review_requests": _review_requests(db),
