@@ -14,6 +14,9 @@ that follows it; the worker adds it when it marks the job done (see `worker.py`)
 * interview_kit  target: interview kit id. Writes the tailored interview questions (M7).
 * expire_offers  target: 0. Expires the offers past their deadline (M8); added once a day by the
           "other" worker.
+* retention_sweep  target: 0. Removes the personal data that is past its retention period
+          (retention_service.py); added once a day by the "other" worker, or by an admin. The
+          payload may hold the admin as "actor" and "dry_run": true.
 """
 
 from agents.parsing.extract import extract_text_and_links
@@ -63,7 +66,7 @@ RANK_ON_ASSESSMENT = {"trigger": "assessment_completed", "actor": "system"}
 def _parse(ctx: JobContext):
     with SessionLocal() as db:
         application = db.get(Application, ctx.target_id)
-        if application is None:
+        if application is None or application.anonymised_at is not None:
             raise JobCancelled("The application no longer exists")
         cv_path = application.cv_path
     try:
@@ -158,7 +161,7 @@ def _rubric_failed(ctx: JobContext, error: str):
 def _verify(ctx: JobContext):
     with SessionLocal() as db:
         application = db.get(Application, ctx.target_id)
-        if application is None:
+        if application is None or application.anonymised_at is not None:
             raise JobCancelled("The application no longer exists")
         verification = application.verification
         if verification is None or verification.status not in verification_service.IN_PROGRESS:
@@ -186,7 +189,7 @@ def _assess_followup(application_id: int):
 def _assess(ctx: JobContext):
     with SessionLocal() as db:
         application = db.get(Application, ctx.target_id)
-        if application is None:
+        if application is None or application.anonymised_at is not None:
             raise JobCancelled("The application no longer exists")
         assessment = application.assessment
         if assessment is None or assessment.status not in assessment_service.IN_PROGRESS:
@@ -268,8 +271,20 @@ def _expire_offers(ctx: JobContext):
         db.commit()
 
 
+# ---------- data retention ----------
+def _retention_sweep(ctx: JobContext):
+    from . import retention_service
+
+    with SessionLocal() as db:
+        retention_service.sweep(
+            db, ctx.payload.get("actor"), dry_run=bool(ctx.payload.get("dry_run"))
+        )
+        db.commit()
+
+
 def _daily_jobs(db, now) -> None:
     queue_service.schedule_daily(db, QueueKind.expire_offers, now)
+    queue_service.schedule_daily(db, QueueKind.retention_sweep, now)
 
 
 HANDLERS = {
@@ -290,6 +305,7 @@ HANDLERS = {
         run=_interview_kit, fail=_interview_kit_failed, reset=_interview_kit_reset
     ),
     QueueKind.expire_offers: Handler(run=_expire_offers),
+    QueueKind.retention_sweep: Handler(run=_retention_sweep),
 }
 
 

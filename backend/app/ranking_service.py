@@ -8,6 +8,7 @@ from agents.ranking.rank import CONFIG, CandidateInput, DimInput, rank_candidate
 from .audit import Actor, record
 from .models import (
     Application,
+    ApplicationStage,
     Assessment,
     AssessmentStatus,
     DimensionScore,
@@ -22,11 +23,16 @@ def reference(application_id: int) -> str:
 
 
 def build_inputs(db: Session, job_id: int) -> tuple[list[CandidateInput], list[Assessment]]:
-    """One CandidateInput per application of the job whose assessment is done."""
+    """One CandidateInput per application of the job whose assessment is done, leaving out the
+    candidates who withdrew."""
     assessments = db.scalars(
         select(Assessment)
         .join(Application, Application.id == Assessment.application_id)
-        .where(Application.job_id == job_id, Assessment.status == AssessmentStatus.done)
+        .where(
+            Application.job_id == job_id,
+            Assessment.status == AssessmentStatus.done,
+            Application.stage != ApplicationStage.withdrawn,
+        )
         .order_by(Assessment.application_id)
     ).all()
     inputs = []
