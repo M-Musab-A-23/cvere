@@ -132,6 +132,25 @@ describe("Dashboard", () => {
     expect(within(section).queryByText("Nothing needs attention.")).not.toBeInTheDocument();
   });
 
+  it("shows admins the jobs with fairness flags, linked to the report", async () => {
+    api.dashboard.mockResolvedValue(
+      dashboard({
+        attention: {
+          rubrics: [],
+          flagged: [],
+          failed_jobs: [],
+          parse_failed: [],
+          fairness_flags: [{ job_id: 9, job_title: "Demo job", flag_count: 2, attributes: ["Gender"] }],
+        },
+      })
+    );
+    renderDashboard("admin");
+    const section = (await screen.findByRole("heading", { name: "Needs attention" })).closest("section");
+    expect(within(section).getByText("Fairness flags")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Demo job" })).toHaveAttribute("href", "/recruiter/fairness?job=9");
+    expect(within(section).getByText(/2 flags in the fairness report \(Gender\)/)).toBeInTheDocument();
+  });
+
   it("lets an admin retry a failed job", async () => {
     vi.spyOn(api, "retryJob").mockResolvedValue({ id: 31, status: "queued" });
     const user = userEvent.setup();

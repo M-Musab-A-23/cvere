@@ -84,6 +84,7 @@ function Attention({ attention, isAdmin, onRetry, retrying, retryError }) {
   const againstPanel = attention.against_panel ?? [];
   const oldHolds = attention.old_holds ?? [];
   const reviews = attention.review_requests ?? [];
+  const fairness = attention.fairness_flags ?? [];
   const nothing =
     !rubrics.length &&
     !flagged.length &&
@@ -92,7 +93,8 @@ function Attention({ attention, isAdmin, onRetry, retrying, retryError }) {
     !offers.length &&
     !againstPanel.length &&
     !oldHolds.length &&
-    !reviews.length;
+    !reviews.length &&
+    !fairness.length;
   return (
     <section className="card" aria-labelledby="attention-heading">
       <h2 id="attention-heading">Needs attention</h2>
@@ -106,6 +108,19 @@ function Attention({ attention, isAdmin, onRetry, retrying, retryError }) {
               <li key={o.decision_id}>
                 <Link to="/recruiter/approvals">{o.label}</Link> for {o.job_title}, proposed by {o.proposed_by}
                 {o.own && <span className="muted"> (yours: another admin has to approve it)</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {fairness.length > 0 && (
+        <div>
+          <h3>Fairness flags</h3>
+          <ul className="attention-list">
+            {fairness.map((f) => (
+              <li key={f.job_id}>
+                <Link to={`/recruiter/fairness?job=${f.job_id}`}>{f.job_title}</Link>: {f.flag_count} flag
+                {f.flag_count > 1 ? "s" : ""} in the fairness report ({f.attributes.join(", ")})
               </li>
             ))}
           </ul>
