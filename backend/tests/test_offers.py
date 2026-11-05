@@ -98,7 +98,7 @@ def test_the_preview_is_a_pdf_with_the_job_title_and_nothing_is_stored(client, a
     assert response.content.startswith(b"%PDF") and len(response.content) > 1000
     text = pdf_text(response.content)
     assert "Backend engineer" in text and "Dear Kim Candidate" in text
-    assert "Islamabad" in text and "PKR 400,000 per month" in text and "full time" in text
+    assert "Islamabad" in text and "PKR 400,000 per month" in text and "Full time" in text
     assert "Offer of employment" in text
     assert not offer_dir.exists() or not list(offer_dir.iterdir())
     with SessionLocal() as db:

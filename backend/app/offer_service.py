@@ -135,6 +135,7 @@ def clean_details(
     kind = (employment_type or application.job.employment_type or "").replace("_", " ").strip()
     if not kind:
         raise HTTPException(status_code=422, detail="Give the employment type")
+    kind = kind[:1].upper() + kind[1:]
     return {
         "start_date": start_date,
         "employment_type": kind,
