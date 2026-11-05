@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import engine
+from .frontend import frontend_app
 from .handlers import build_runners, recover
 from .migrate import check_schema_current
 from .routers import (
@@ -41,6 +42,7 @@ from .routers import (
     users,
 )
 from .routers import queue as queue_router
+from .security_headers import SecurityHeadersMiddleware
 
 
 @asynccontextmanager
@@ -65,6 +67,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Added last, so it wraps CORS too and every response the app makes gets the headers.
+app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(auth.router)
 app.include_router(activity.router)
 app.include_router(users.router)
@@ -101,3 +105,8 @@ app.include_router(demographics.public_router)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "llm_model": settings.llm_model, "llm_available": llm.is_available()}
+
+
+# Last, so every API route is matched before the front end's catch-all.
+if settings.frontend_dist and (spa := frontend_app(settings.frontend_dist)) is not None:
+    app.mount("/", spa, name="frontend")

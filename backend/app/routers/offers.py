@@ -39,6 +39,20 @@ public_router = APIRouter(prefix="/api/public/applications/status/{token}/offer"
 PDF = "application/pdf"
 
 
+def pdf_response(data: bytes, disposition: str, filename: str) -> Response:
+    """An offer letter. `inline` for the recruiter's frame, `attachment` for the candidate's
+    download. The file name is fixed text, never anything a person typed; the letter is never
+    cached, since it names the candidate and their pay."""
+    return Response(
+        data,
+        media_type=PDF,
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 class OfferBody(BaseModel):
     start_date: date
     employment_type: str | None = Field(default=None, max_length=100)
@@ -117,9 +131,7 @@ def get_offer(application_id: int, db: Session = Depends(get_db)):
 def preview_offer(application_id: int, body: OfferBody, db: Session = Depends(get_db)):
     application = _application(db, application_id)
     pdf = preview(db, application, _details(application, body))
-    return Response(
-        pdf, media_type=PDF, headers={"Content-Disposition": 'inline; filename="offer-preview.pdf"'}
-    )
+    return pdf_response(pdf, "inline", "offer-preview.pdf")
 
 
 @router.post("/applications/{application_id}/offer", status_code=201)
@@ -166,11 +178,7 @@ def new_offer_message(
 @router.get("/offers/{offer_id}/letter", dependencies=[Depends(auth.staff)])
 def offer_letter(offer_id: int, db: Session = Depends(get_db)):
     offer = _offer(db, offer_id)
-    return Response(
-        letter_bytes(offer),
-        media_type=PDF,
-        headers={"Content-Disposition": f'inline; filename="offer-{offer.id}.pdf"'},
-    )
+    return pdf_response(letter_bytes(offer), "inline", f"offer-{offer.id}.pdf")
 
 
 @router.post("/offers/{offer_id}/withdraw")
@@ -223,11 +231,7 @@ def candidate_letter(token: str, db: Session = Depends(get_db)):
     _, offer = _current(db, token)
     if offer.status in (OfferStatus.withdrawn, OfferStatus.expired):
         raise HTTPException(status_code=404, detail="No offer")
-    return Response(
-        letter_bytes(offer),
-        media_type=PDF,
-        headers={"Content-Disposition": 'attachment; filename="offer-letter.pdf"'},
-    )
+    return pdf_response(letter_bytes(offer), "attachment", "offer-letter.pdf")
 
 
 @public_router.post("/accept")
