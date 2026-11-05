@@ -122,6 +122,7 @@ def pending_decisions(db: Session = Depends(get_db)):
                 "candidate": application.candidate.name,
                 "job_id": application.job_id,
                 "job_title": application.job.title,
+                "cv_fit": packet.get("cv_fit"),
                 "combined_fit": packet.get("combined_fit"),
                 "recommendations": packet.get("recommendations"),
                 "panel_majority": packet.get("panel_majority"),

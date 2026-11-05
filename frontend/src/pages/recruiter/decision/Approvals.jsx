@@ -51,9 +51,15 @@ function Pending({ item, ownId, onDone }) {
       <details>
         <summary>Levels, open issues and brief</summary>
         <div className="stack">
-          <PacketTable packet={{ dimensions: item.dimensions, cv_fit: null, combined_fit: item.combined_fit }} />
+          <PacketTable packet={{ dimensions: item.dimensions, cv_fit: item.cv_fit, combined_fit: item.combined_fit }} />
+          <h4>Open issues</h4>
           <OpenIssues issues={item.open_issues} />
-          {item.brief && <Brief brief={item.brief} applicationId={item.application_id} />}
+          {item.brief && (
+            <>
+              <h4>Brief</h4>
+              <Brief brief={item.brief} applicationId={item.application_id} />
+            </>
+          )}
         </div>
       </details>
       {own ? (
