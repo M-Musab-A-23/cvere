@@ -24,6 +24,9 @@ PUBLIC = {
     ("POST", "/api/public/applications/status/{token}/bookings"),
     ("POST", "/api/public/applications/status/{token}/bookings/{booking_id}/reschedule"),
     ("POST", "/api/public/applications/status/{token}/bookings/{booking_id}/cancel"),
+    # the candidate answers an offer through their status link
+    ("POST", "/api/public/applications/status/{token}/offer/accept"),
+    ("POST", "/api/public/applications/status/{token}/offer/decline"),
 }
 PUBLIC_PREFIXES = ("/api/public/",)  # GET only
 # FastAPI's own documentation pages.
@@ -117,6 +120,12 @@ MATRIX = {
     ("GET", "/api/decisions/pending"): ADMIN,
     ("POST", "/api/decisions/{decision_id}/approve"): ADMIN,
     ("POST", "/api/decisions/{decision_id}/return"): ADMIN,
+    ("GET", "/api/applications/{application_id}/offer"): STAFF,
+    ("POST", "/api/applications/{application_id}/offer/preview"): STAFF,
+    ("POST", "/api/applications/{application_id}/offer"): STAFF,
+    ("POST", "/api/offers/{offer_id}/message"): STAFF,
+    ("GET", "/api/offers/{offer_id}/letter"): STAFF,
+    ("POST", "/api/offers/{offer_id}/withdraw"): STAFF,
 }
 
 

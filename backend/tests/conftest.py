@@ -179,3 +179,34 @@ def _unreachable_model(monkeypatch):
 
     monkeypatch.setattr("backend.app.llm.httpx.get", refuse)
     monkeypatch.setattr("backend.app.llm.httpx.post", refuse)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """A fake clock for `auth.now`, which the decision, offer and review code reads. Returns a
+    function that moves it; the test sessions are kept alive as it moves."""
+    from datetime import datetime, timedelta
+
+    from backend.app import auth
+    from backend.app.db import SessionLocal
+    from backend.app.models import UserSession
+
+    state = {"now": datetime(2026, 11, 20, 9, 0)}
+    monkeypatch.setattr(auth, "now", lambda: state["now"])
+
+    def keep_sessions_alive():
+        with SessionLocal() as db:
+            for session in db.query(UserSession).all():
+                session.last_seen_at = state["now"]
+                session.expires_at = state["now"] + timedelta(days=90)
+            db.commit()
+
+    keep_sessions_alive()
+
+    def move(**delta):
+        state["now"] += timedelta(**delta)
+        keep_sessions_alive()
+        return state["now"]
+
+    move.now = lambda: state["now"]
+    return move

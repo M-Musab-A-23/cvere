@@ -198,7 +198,7 @@ def _failed_jobs(db: Session) -> list[dict]:
             application_id = kit.application_id if kit else None
             application = db.get(Application, application_id) if application_id else None
             job_id = application.job_id if application else None
-        else:
+        elif job.kind == QueueKind.rank:
             job_id = job.target_id
         result.append(
             {

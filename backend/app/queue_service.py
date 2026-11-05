@@ -14,7 +14,7 @@ time. The other lane (verify, rank) never touches the model and runs beside it.
 The queue position of a queued job is its place among the queued jobs of its lane: 1 is next.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -28,9 +28,10 @@ PRIORITY = {
     QueueKind.parse: 20,
     QueueKind.verify: 10,
     QueueKind.assess: 10,
+    QueueKind.expire_offers: 5,
 }
 MODEL_LANE = (QueueKind.parse, QueueKind.rubric, QueueKind.assess, QueueKind.interview_kit)
-OTHER_LANE = (QueueKind.verify, QueueKind.rank)
+OTHER_LANE = (QueueKind.verify, QueueKind.rank, QueueKind.expire_offers)
 ACTIVE = (QueueStatus.queued, QueueStatus.running)
 DEFAULT_MAX_ATTEMPTS = 2
 INTERRUPTED = "Interrupted by server restart"
@@ -72,6 +73,30 @@ def enqueue(
     db.add(job)
     db.flush()
     return job
+
+
+DAILY = timedelta(hours=24)
+
+
+def schedule_daily(
+    db: Session, kind: QueueKind, now: datetime | None = None, every: timedelta = DAILY
+) -> QueueJob | None:
+    """Add the job of a daily kind (target 0) unless one is waiting or one finished within the
+    last `every`. Returns the new job, or None. The caller commits and wakes the workers."""
+    now = now or utcnow()
+    active = db.scalar(
+        select(func.count()).where(QueueJob.kind == kind, QueueJob.status.in_(ACTIVE))
+    )
+    if active:
+        return None
+    last = db.scalar(
+        select(func.max(QueueJob.created_at)).where(
+            QueueJob.kind == kind, QueueJob.status.in_((QueueStatus.done, QueueStatus.failed))
+        )
+    )
+    if last is not None and now - last < every:
+        return None
+    return enqueue(db, kind, 0, now=now)
 
 
 def claim_next(

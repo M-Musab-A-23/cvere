@@ -12,6 +12,8 @@ that follows it; the worker adds it when it marks the job done (see `worker.py`)
 * rank    target: job id. Stores a new ranking snapshot (no model call).
 * rubric  target: rubric id. Generates the draft rubric.
 * interview_kit  target: interview kit id. Writes the tailored interview questions (M7).
+* expire_offers  target: 0. Expires the offers past their deadline (M8); added once a day by the
+          "other" worker.
 """
 
 from agents.parsing.extract import extract_text_and_links
@@ -256,6 +258,19 @@ def _interview_kit_reset(ctx: JobContext):
             db.commit()
 
 
+# ---------- offer deadlines ----------
+def _expire_offers(ctx: JobContext):
+    from . import offer_service
+
+    with SessionLocal() as db:
+        offer_service.expire_due(db)
+        db.commit()
+
+
+def _daily_jobs(db, now) -> None:
+    queue_service.schedule_daily(db, QueueKind.expire_offers, now)
+
+
 HANDLERS = {
     QueueKind.parse: Handler(run=_parse, fail=_parse_failed, reset=_parse_reset),
     QueueKind.rubric: Handler(run=_rubric, fail=_rubric_failed, reset=_rubric_reset),
@@ -273,6 +288,7 @@ HANDLERS = {
     QueueKind.interview_kit: Handler(
         run=_interview_kit, fail=_interview_kit_failed, reset=_interview_kit_reset
     ),
+    QueueKind.expire_offers: Handler(run=_expire_offers),
 }
 
 
@@ -281,7 +297,7 @@ def build_runners() -> list[JobRunner]:
     never overlap; verification and ranking never call the model and run beside it."""
     return [
         JobRunner(queue_service.MODEL_LANE, HANDLERS, name="model"),
-        JobRunner(queue_service.OTHER_LANE, HANDLERS, name="other"),
+        JobRunner(queue_service.OTHER_LANE, HANDLERS, name="other", periodic=_daily_jobs),
     ]
 
 

@@ -735,6 +735,42 @@ class Decision(Base):
     approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class OfferStatus(str, enum.Enum):
+    sent = "sent"
+    accepted = "accepted"
+    declined = "declined"
+    withdrawn = "withdrawn"
+    expired = "expired"
+
+
+class Offer(Base):
+    """The offer made after an approved offer decision (M8), with its letter. The letter text and
+    the PDF are made when the offer is sent and never change; `token_hash` is the SHA-256 of the
+    link in the offer message (the candidate's original status link works as well)."""
+
+    __tablename__ = "offers"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    decision_id: Mapped[int] = mapped_column(ForeignKey("decisions.id"), unique=True)
+    job_title: Mapped[str] = mapped_column(String(200))
+    start_date: Mapped[date] = mapped_column(Date)
+    employment_type: Mapped[str] = mapped_column(String(100))
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    compensation_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    response_deadline: Mapped[datetime] = mapped_column(DateTime)  # naive UTC
+    status: Mapped[OfferStatus] = mapped_column(enum_column(OfferStatus))
+    letter_text: Mapped[str] = mapped_column(Text)
+    letter_path: Mapped[str] = mapped_column(String(500))
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decline_reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    withdrawn_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    withdraw_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 # ---------- recruiter notes ----------
 class NoteVisibility(str, enum.Enum):
     team = "team"  # the only kind: notes are never shown to the candidate
@@ -783,6 +819,7 @@ class QueueKind(str, enum.Enum):
     assess = "assess"  # target: application id
     rank = "rank"  # target: job id
     interview_kit = "interview_kit"  # target: interview kit id
+    expire_offers = "expire_offers"  # target: 0; the daily check of offer deadlines (M8)
 
 
 class QueueStatus(str, enum.Enum):

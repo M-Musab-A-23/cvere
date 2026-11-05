@@ -25,6 +25,7 @@ def test_job_timeouts_default_and_come_from_the_settings(monkeypatch):
         QueueKind.verify: 300,
         QueueKind.rank: 120,
         QueueKind.interview_kit: 900,
+        QueueKind.expire_offers: 120,
     }
     monkeypatch.setattr(worker.settings, "job_timeout_verify", 45)
     assert worker.default_timeouts()[QueueKind.verify] == 45

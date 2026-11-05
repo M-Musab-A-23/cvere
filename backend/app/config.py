@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     job_timeout_verify: float = 300
     job_timeout_rank: float = 120
     job_timeout_interview_kit: float = 900
+    job_timeout_expire_offers: float = 120
 
     # Logins. The session cookie is Secure unless the request is to localhost; set this to true or
     # false to force it either way (the tests run over plain http on a made-up host name).
@@ -74,6 +75,8 @@ class Settings(BaseSettings):
     decision_cv_weight: float = 0.4
 
     upload_dir: str = "data/uploads"
+    # Offer letters (PDF), served only through the protected endpoints.
+    offer_dir: str = "data/offers"
     cors_origins: list[str] = ["http://localhost:5173"]
 
 

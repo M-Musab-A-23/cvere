@@ -1,13 +1,10 @@
 """Decisions after the interviews: the packet endpoint, reject and hold, the four-eyes approval of
 offers, the against-panel rule, every stage move, and what the dashboard and the audit log show."""
 
-from datetime import datetime, timedelta
-
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from backend.app import auth
 from backend.app.db import SessionLocal
 from backend.app.decision_service import MOVES, move
 from backend.app.main import app
@@ -16,7 +13,6 @@ from backend.app.models import (
     ApplicationStage,
     AuditLog,
     Decision,
-    UserSession,
 )
 from backend.tests.helpers import (
     audit_actions,
@@ -37,27 +33,6 @@ NO_CARDS = [
 def client():
     with TestClient(app) as client:
         yield client
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    state = {"now": datetime(2026, 11, 20, 9, 0)}
-    monkeypatch.setattr(auth, "now", lambda: state["now"])
-    with SessionLocal() as db:
-        for session in db.query(UserSession).all():
-            session.last_seen_at = state["now"]
-            session.expires_at = state["now"] + timedelta(days=60)
-        db.commit()
-
-    def move_by(**delta):
-        state["now"] += timedelta(**delta)
-        with SessionLocal() as db:
-            for session in db.query(UserSession).all():
-                session.last_seen_at = state["now"]
-                session.expires_at = state["now"] + timedelta(days=60)
-            db.commit()
-
-    return move_by
 
 
 def decide(client, application, outcome="offer", reason=REASON, **extra):
