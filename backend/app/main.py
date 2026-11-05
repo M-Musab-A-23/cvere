@@ -22,6 +22,7 @@ from .routers import (
     compare,
     dashboard,
     decisions,
+    demographics,
     feedback,
     interview_plan,
     interviewers,
@@ -92,6 +93,7 @@ app.include_router(rubrics.router)
 app.include_router(rubrics.rubrics_router)
 app.include_router(public.router)
 app.include_router(public_interviews.router)
+app.include_router(demographics.public_router)
 
 
 @app.get("/api/health")
