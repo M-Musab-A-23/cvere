@@ -1,4 +1,4 @@
-"""The fairness report endpoints (M9): admins only, aggregates only."""
+"""The fairness report endpoints and the dashboard entry (M9): admins only, aggregates only."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -207,6 +207,14 @@ def test_the_summary_lists_jobs_with_their_flag_counts(client, job):
     mine = next(r for r in rows if r["job_id"] == job)
     assert mine["flag_count"] >= 1 and "Gender" in mine["flagged_attributes"]
     assert mine["applicants"] == 49
+
+
+def test_the_dashboard_shows_flagged_jobs_to_admins_only(client, job):
+    login_as(client, role="admin")
+    attention = client.get("/api/dashboard").json()["attention"]
+    assert job in {r["job_id"] for r in attention["fairness_flags"]}
+    login_as(client, role="recruiter")
+    assert client.get("/api/dashboard").json()["attention"]["fairness_flags"] == []
 
 
 def test_the_interview_level_is_the_mean_of_the_submitted_scorecards(client):
