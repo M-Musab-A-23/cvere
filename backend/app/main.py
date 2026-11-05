@@ -33,6 +33,7 @@ from .routers import (
     jobs,
     notes,
     offers,
+    privacy,
     public,
     public_interviews,
     ranking,
@@ -121,6 +122,8 @@ app.include_router(rubrics.rubrics_router)
 app.include_router(public.router)
 app.include_router(public_interviews.router)
 app.include_router(demographics.public_router)
+app.include_router(privacy.public_router)
+app.include_router(privacy.router)
 
 
 @app.get("/api/health")

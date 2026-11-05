@@ -127,6 +127,7 @@ def application_by_token(db: Session, token: str) -> Application:
 def application_status(token: str, db: Session = Depends(get_db)):
     from ..feedback_service import candidate_feedback, feedback_of
     from ..offer_service import offer_of
+    from ..retention_service import candidate_notice
     from .offers import candidate_offer
     from .public_interviews import interviews_out
     from .reviews import status_review
@@ -142,4 +143,5 @@ def application_status(token: str, db: Session = Depends(get_db)):
         "offer": candidate_offer(offer, token),
         "feedback": candidate_feedback(feedback_of(db, application.id)),
         "review": status_review(db, application),
+        "retention": candidate_notice(application),
     }

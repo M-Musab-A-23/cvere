@@ -163,7 +163,7 @@ def _run_queue_inline(request, monkeypatch):
 
         return request
 
-    for module in ("applications", "rubrics", "ranking", "interviews"):
+    for module in ("applications", "rubrics", "ranking", "interviews", "privacy"):
         monkeypatch.setattr(f"backend.app.routers.{module}.wake_workers", wake)
     monkeypatch.setattr("backend.app.worker.wake_workers", wake)
     monkeypatch.setattr(TestClient, "request", after_request(TestClient.request))
