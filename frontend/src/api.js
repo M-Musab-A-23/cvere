@@ -301,6 +301,8 @@ export const api = {
     }),
   approveFeedback: (applicationId) =>
     request(`/applications/${applicationId}/feedback/approve`, { method: "POST" }),
+  fairnessSummary: () => request("/fairness/summary"),
+  fairnessReport: (jobId) => request(`/fairness/jobs/${jobId}`),
   reviewRequests: (status = "open") => request(`/review-requests?status=${status}`),
   resolveReview: (reviewId, outcome, response) =>
     request(`/review-requests/${reviewId}/resolve`, { method: "POST", json: { outcome, response } }),

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -135,6 +135,19 @@ describe("login and redirects", () => {
     });
     renderAt("/recruiter");
     expect(await screen.findByRole("heading", { name: "Jobs" })).toBeInTheDocument();
+  });
+
+  it("only an admin has the fairness monitor in the sidebar and can open it", async () => {
+    fakeServer({ "GET /api/auth/me": { ...RECRUITER, role: "admin" }, "GET /api/jobs": [] });
+    const { unmount } = renderAt("/recruiter/jobs");
+    const nav = await screen.findByRole("navigation", { name: "Workspace" });
+    expect(within(nav).getByRole("link", { name: "Fairness" })).toHaveAttribute("href", "/recruiter/fairness");
+    unmount();
+    vi.unstubAllGlobals();
+    fakeServer({ "GET /api/auth/me": RECRUITER, "GET /api/jobs": [] });
+    renderAt("/recruiter/fairness");
+    expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Workspace" })).queryByRole("link", { name: "Fairness" })).toBeNull();
   });
 
   it("an interviewer is told the page is not theirs", async () => {

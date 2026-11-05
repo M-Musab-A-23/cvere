@@ -395,3 +395,69 @@ kbd {
   margin: 0;
   font-weight: 600;
 }
+
+/* ---------- fairness monitor ---------- */
+tr.row--flagged > * {
+  background: var(--warn-soft);
+}
+tr.row--suppressed > * {
+  color: var(--text-muted);
+  background: #f3f4f6;
+  font-style: italic;
+}
+td.cell--flagged {
+  background: var(--warn-soft);
+}
+td.cell--suppressed {
+  color: var(--text-muted);
+  background: #f3f4f6;
+  font-style: italic;
+}
+td.cell--significant {
+  font-weight: 600;
+}
+.impact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.impact__value--out {
+  color: var(--warn);
+  font-weight: 700;
+}
+.impact__scale {
+  position: relative;
+  display: inline-block;
+  width: 5rem;
+  height: 0.6rem;
+  background: #e5e7eb;
+  border-radius: 999px;
+}
+.impact__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ok-soft);
+  border-left: 1px solid var(--ok);
+}
+.impact__mark {
+  position: absolute;
+  top: -0.2rem;
+  width: 0.2rem;
+  height: 1rem;
+  margin-left: -0.1rem;
+  background: var(--text);
+}
+.impact__mark--out {
+  background: var(--warn);
+}
+.band-check h4 {
+  margin: 0;
+}
+.verdict--persists_within_bands {
+  color: var(--warn);
+}
+.verdict--explained_by_fit {
+  color: var(--ok);
+}

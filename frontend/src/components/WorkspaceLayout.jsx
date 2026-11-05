@@ -23,6 +23,7 @@ export default function WorkspaceLayout() {
           {user.role === "admin" && <NavLink to="/recruiter/approvals">Approvals</NavLink>}
           {staff && <NavLink to="/recruiter/reviews">Review requests</NavLink>}
           {staff && <NavLink to="/recruiter/activity">Activity</NavLink>}
+          {user.role === "admin" && <NavLink to="/recruiter/fairness">Fairness</NavLink>}
           {user.role === "admin" && <NavLink to="/recruiter/users">Users</NavLink>}
         </nav>
       </aside>

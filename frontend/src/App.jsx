@@ -4,6 +4,7 @@ import Login from "./auth/Login.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
 import Layout from "./components/Layout.jsx";
 import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
+import Fairness from "./pages/admin/Fairness.jsx";
 import Users from "./pages/admin/Users.jsx";
 import ApplyForm from "./pages/candidate/ApplyForm.jsx";
 import CareersList from "./pages/candidate/CareersList.jsx";
@@ -76,6 +77,7 @@ export default function App() {
         <Route element={<RequireAuth roles={["admin"]} />}>
           <Route path="/recruiter/users" element={<Users />} />
           <Route path="/recruiter/approvals" element={<Approvals />} />
+          <Route path="/recruiter/fairness" element={<Fairness />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/careers" replace />} />
