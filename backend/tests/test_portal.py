@@ -149,6 +149,7 @@ def test_public_job_detail_shows_criteria_without_weights_or_anchors(client):
     response = client.get(f"/api/public/jobs/{job_id}")
     body = response.json()
     assert body["description"] == "Teach."
+    assert body["retention_days"] == 180  # the apply form's consent text says it
     criteria = body["assessment_criteria"]
     assert criteria and all(set(c) == {"name", "description", "must_have"} for c in criteria)
     assert "weight" not in response.text and "anchors" not in response.text
@@ -170,7 +171,7 @@ def test_application_returns_reference_and_one_time_token(client):
         row = db.get(Application, body["id"])
         assert row.status_token_hash == hashlib.sha256(body["status_token"].encode()).hexdigest()
         assert row.status_token_hash != body["status_token"]
-        assert row.consent_version == "v3" and row.consent_at is not None
+        assert row.consent_version == "v4" and row.consent_at is not None
         assert row.phone == "0300"
     assert "status_token" not in client.get(f"/api/applications/{body['id']}").json()
 
