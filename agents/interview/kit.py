@@ -21,8 +21,15 @@ Validation (always, whatever the source)
       dropped and noted;
     - a question that mentions a level or a score is dropped and noted: the kit must not reveal
       the assessment to the candidate;
+    - "what a strong answer would show" is written in the third person, as evidence an observer
+      could see ("Describes a specific API they built"); one in the candidate's voice is replaced
+      by the one built from the anchors and noted;
     - at most 3 questions per dimension; a dimension left with fewer than 2 is topped up with the
-      fallback questions, and a dimension the model left out gets the fallback.
+      fallback questions, and a dimension the model left out gets the fallback;
+    - a mix of purposes: a dimension with a claim to check (unverifiable, partly supported or an
+      ownership check) has at least one "verify a claim" question, and one with no level or a
+      must-have gap has at least one "fill a gap" question. A missing one is added from a
+      template (replacing a surplus question when the dimension is full) and noted.
 
 Fallback: one question per dimension from its anchors (probe depth, or fill a gap when the
 dimension has a must-have gap or no level), plus one "Tell me more about <claim>" per claim to
@@ -112,8 +119,12 @@ Rules:
 - "purpose" is one of "verify a claim", "probe depth", "fill a gap". Use "verify a claim" for a \
 claim listed under "check", with its "claim_id". Use "fill a gap" when the CV shows little or no \
 evidence. Otherwise "probe depth". "claim_id" is null when no claim is targeted.
+- Include at least one "verify a claim" question for a dimension that lists claims under \
+"check", and at least one "fill a gap" question for a dimension where "little_evidence" is true.
 - "strong_answer" says what a strong answer would show, in terms of the dimension's anchors \
-(levels 4 and 5).
+(levels 4 and 5). Write it in the third person as evidence an observer could see, for instance \
+"Describes a specific API they built, names the framework, explains how they tested it". Never \
+write it in the candidate's voice (no "I", "my" or "we").
 - Questions are about the job and the work only. Never ask about or mention age, gender, family, \
 marital status, religion, nationality, ethnicity, appearance, disability, pregnancy or where \
 someone studied as a mark of prestige.
@@ -155,6 +166,12 @@ def build_prompt(kit: KitInput) -> str:
         "candidate's CV; their identity has been removed.\n\n"
         + json.dumps(payload, ensure_ascii=False, indent=1)
     )
+
+
+# The candidate's voice: a strong answer must describe what an observer would see instead.
+_FIRST_PERSON = re.compile(
+    r"(?<![\w'])(?:I|I'm|I've|I'd|I'll|my|mine|me|we|our)(?![\w'])", re.IGNORECASE
+)
 
 
 # ---------- validation ----------
@@ -200,6 +217,12 @@ def validate(raw: dict, kit: KitInput, source: str) -> KitResult:
             if purpose == "verify a claim" and claim_id is None:
                 purpose = "probe depth"
             strong = _clean(question.get("strong_answer")) or _strong_answer(dim)
+            if _FIRST_PERSON.search(strong):
+                strong = _strong_answer(dim)
+                notes.append(
+                    f"A {dim.name} strong answer was in the candidate's voice; "
+                    "replaced by one built from the anchors"
+                )
             problems = lint_question(f"{text} {strong}")
             if problems:
                 dropped.append({"dimension": key, "text": text, "problems": problems})
@@ -224,6 +247,10 @@ def validate(raw: dict, kit: KitInput, source: str) -> KitResult:
         if len(questions) < MIN_QUESTIONS:
             have = {q["text"] for q in questions}
             extra = [q for q in fallback_questions(dim) if q["text"] not in have]
+            missing = [
+                p for p in required_purposes(dim) if p not in {q["purpose"] for q in questions}
+            ]
+            extra.sort(key=lambda q: q["purpose"] not in missing)  # cover what is required first
             if questions:
                 questions += extra[: MIN_QUESTIONS - len(questions)]
             else:
@@ -232,9 +259,55 @@ def validate(raw: dict, kit: KitInput, source: str) -> KitResult:
                 f"{dim.name}: {len(have)} usable question(s) from the model; "
                 "template questions added"
             )
+        questions = _ensure_purposes(dim, questions, notes)
         dimensions.append(_dimension_out(dim, questions))
     _number(dimensions)
     return KitResult(dimensions, list(dict.fromkeys(notes)), source, dropped)
+
+
+def required_purposes(dim: KitDimension) -> list[str]:
+    """The purposes a dimension's questions must include."""
+    needed = []
+    if dim.to_check:
+        needed.append("verify a claim")
+    if dim.must_have_gap or dim.level is None:
+        needed.append("fill a gap")
+    return needed
+
+
+def _template_for(dim: KitDimension, purpose: str, used_claims: set) -> dict:
+    """A fallback question with the given purpose."""
+    options = [q for q in fallback_questions(dim) if q["purpose"] == purpose]
+    if purpose == "verify a claim":
+        options = [q for q in options if q["claim_id"] not in used_claims] or options
+    if options:
+        return options[0]
+    # a dimension with a level and no claim never asks for these; build the plain template
+    gap_dim = KitDimension(dim.key, dim.name, dim.description, dim.anchors, level=None)
+    return next(q for q in fallback_questions(gap_dim) if q["purpose"] == "fill a gap")
+
+
+def _ensure_purposes(dim: KitDimension, questions: list[dict], notes: list[str]) -> list[dict]:
+    """Add a template question for each required purpose the questions do not cover."""
+    questions = list(questions)
+    required = required_purposes(dim)
+    for purpose in required:
+        if any(q["purpose"] == purpose for q in questions):
+            continue
+        used = {q["claim_id"] for q in questions if q["claim_id"]}
+        new = _template_for(dim, purpose, used)
+        if len(questions) >= MAX_QUESTIONS:
+            counts = {p: sum(q["purpose"] == p for q in questions) for p in PURPOSES}
+            # replace a question whose purpose is surplus: not the only one of a required kind
+            spare = [
+                i
+                for i, q in enumerate(questions)
+                if q["purpose"] not in required or counts[q["purpose"]] > 1
+            ]
+            questions.pop(spare[-1] if spare else len(questions) - 1)
+        questions.append(new)
+        notes.append(f'{dim.name}: no "{purpose}" question from the model; template question added')
+    return questions
 
 
 def _dedupe(questions: list[dict]) -> list[dict]:
