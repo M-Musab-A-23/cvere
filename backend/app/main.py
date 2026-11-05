@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import llm, models  # noqa: F401  (importing models registers the tables)
 from .config import settings
 from .db import engine
+from .errors import BodySizeLimitMiddleware, InternalErrorMiddleware, install_error_handlers
 from .frontend import frontend_app
 from .handlers import build_runners, recover
 from .migrate import check_schema_current
@@ -69,7 +70,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# Added last, so it wraps CORS too and every response the app makes gets the headers.
+install_error_handlers(app)
+# The last one added is the outermost: security headers, then the plain 500, then the body limit,
+# then CORS. So every response, a 500 or a 413 included, gets the headers.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
+app.add_middleware(InternalErrorMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(auth.router)
 app.include_router(activity.router)
