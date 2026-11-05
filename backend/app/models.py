@@ -9,6 +9,7 @@ Stage 5 Scheduling         -> JobInterviewer, InterviewStage, InterviewInvitatio
 Stage 6 Interview          -> InterviewKit, Scorecard
 Stage 7 Decision and offer -> Decision
 Every stage                -> AuditLog
+Fairness monitoring (M9)   -> DemographicResponse (never read by scoring; see backend/app/fairness)
 """
 
 import enum
@@ -41,9 +42,12 @@ DEFAULT_SHORTLIST_TARGET = 5
 def enum_column(enum_class: type[enum.Enum]) -> Enum:
     """A string column with a check constraint. Never a native database enum, so adding a value
     later is a migration of a constraint at most, never an ALTER TYPE (which PostgreSQL cannot
-    always run inside a transaction). The length leaves room for longer values."""
+    always run inside a transaction). The length leaves room for longer values. The values are
+    stored, not the member names (the same for every enum but AgeBand, whose values start with a
+    digit)."""
     return Enum(
         enum_class,
+        values_callable=lambda members: [m.value for m in members],
         native_enum=False,
         create_constraint=True,
         length=32,
@@ -826,6 +830,61 @@ class ReviewRequest(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     outcome: Mapped[ReviewOutcome | None] = mapped_column(enum_column(ReviewOutcome), nullable=True)
     response: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+# ---------- fairness monitoring (M9) ----------
+PREFER_NOT = "prefer_not"
+
+
+class Gender(str, enum.Enum):
+    woman = "woman"
+    man = "man"
+    non_binary = "non_binary"
+    self_describe = "self_describe"  # only the category is stored, never the description
+    prefer_not = "prefer_not"
+
+
+class AgeBand(str, enum.Enum):
+    under_25 = "under_25"
+    from_25_to_34 = "25_34"
+    from_35_to_44 = "35_44"
+    from_45 = "45_plus"
+    prefer_not = "prefer_not"
+
+
+class DisabilityAnswer(str, enum.Enum):
+    yes = "yes"
+    no = "no"
+    prefer_not = "prefer_not"
+
+
+class FirstGenerationAnswer(str, enum.Enum):
+    yes = "yes"
+    no = "no"
+    prefer_not = "prefer_not"
+
+
+class DemographicResponse(Base):
+    """A candidate's voluntary answers to the self-identification questions (M9), given on the
+    status page after applying. Every answer defaults to "prefer not to say".
+
+    Kept apart from everything else on purpose: nothing that parses, scores, ranks, verifies,
+    interviews or decides reads this table (tests/test_fairness_isolation.py fails if anything
+    does), it is never shown per candidate to staff, and only backend/app/fairness turns it into
+    aggregate statistics for admins, with groups under 10 people suppressed."""
+
+    __tablename__ = "demographic_responses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    gender: Mapped[Gender] = mapped_column(enum_column(Gender), default=Gender.prefer_not)
+    age_band: Mapped[AgeBand] = mapped_column(enum_column(AgeBand), default=AgeBand.prefer_not)
+    disability: Mapped[DisabilityAnswer] = mapped_column(
+        enum_column(DisabilityAnswer), default=DisabilityAnswer.prefer_not
+    )
+    first_generation_graduate: Mapped[FirstGenerationAnswer] = mapped_column(
+        enum_column(FirstGenerationAnswer), default=FirstGenerationAnswer.prefer_not
+    )
+    submitted_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 # ---------- recruiter notes ----------
