@@ -1,0 +1,17 @@
+Junior Backend Engineer
+
+We are hiring a junior backend engineer to build and maintain REST APIs in Python with FastAPI.
+You will model data in PostgreSQL, use Git for version control and code review, package services
+with Docker, and deploy and run them on a cloud platform such as AWS, Google Cloud or Azure. You
+will work with other engineers on shared code and explain your technical work clearly, in writing
+and in person.
+
+What we look for:
+- Proficiency in Python, including FastAPI and Docker
+- Experience building and maintaining REST APIs in Python with FastAPI (required)
+- Experience modelling data in PostgreSQL
+- Experience using Git for version control
+- Experience using Docker for containerisation
+- Experience deploying and running services on a cloud platform
+- Working with other engineers on shared code
+- Written and spoken communication of technical work

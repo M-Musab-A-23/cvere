@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # the evaluation harness turns it on.
     llm_cache: bool = False
     llm_cache_dir: str = "data/cache/llm"
+    # Embedding model for the B1 baseline (evaluation/baselines); not used by the application.
+    baseline_embed_model: str = "nomic-embed-text"
 
     # How the section agents turn evidence into levels: "holistic", "checklist" or "hybrid".
     assessment_mode: Literal["holistic", "checklist", "hybrid"] = "hybrid"
