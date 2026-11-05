@@ -317,7 +317,8 @@ def pinned(tmp_path):
         "192.168.0.1",
         "127.0.0.1",
         "169.254.169.254",
-        "0.0.0.0",
+        # Not a bind address: a destination the SSRF guard must refuse (bandit B104 misreads it).
+        "0.0.0.0",  # nosec B104
         "224.0.0.1",
         "240.0.0.1",
         "100.64.0.1",
