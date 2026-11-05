@@ -108,18 +108,21 @@ function CardBody({ card, columns, moves, onMove, subLabel }) {
 
 function DraggableCard({ card, columns, moves, onMove, subLabel }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.application_id });
+  // The list item stays a list item; the card inside it is the draggable group.
   return (
-    <li
-      ref={setNodeRef}
-      className={`board-card ${isDragging ? "board-card--dragging" : ""}`.trim()}
-      data-testid={`card-${card.application_id}`}
-      {...attributes}
-      {...listeners}
-      tabIndex={-1}
-      role="group"
-      aria-label={card.label}
-    >
-      <CardBody card={card} columns={columns} moves={moves} onMove={onMove} subLabel={subLabel} />
+    <li className="board-col__item">
+      <div
+        ref={setNodeRef}
+        className={`board-card ${isDragging ? "board-card--dragging" : ""}`.trim()}
+        data-testid={`card-${card.application_id}`}
+        {...attributes}
+        {...listeners}
+        tabIndex={-1}
+        role="group"
+        aria-label={card.label}
+      >
+        <CardBody card={card} columns={columns} moves={moves} onMove={onMove} subLabel={subLabel} />
+      </div>
     </li>
   );
 }
