@@ -11,13 +11,14 @@ offer_declined when declined, offered -> interviewed when withdrawn or expired, 
 decision can be made.
 """
 
+import re
 import secrets
-import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import HTTPException
 from fpdf import FPDF
+from fpdf.errors import FPDFException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,7 @@ from .models import (
 from .routers.public import hash_token
 
 TEMPLATE = Path(__file__).parent / "templates" / "offer_letter.txt"
+FONTS = Path(__file__).parent / "fonts"
 DEFAULT_RESPONSE_DAYS = 7
 MAX_RESPONSE_DAYS = 60
 MIN_REASON = 10
@@ -69,37 +71,65 @@ def render_letter(fields: dict) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
-def _latin1(text: str) -> str:
-    """The built-in PDF fonts hold Latin-1 only; other characters are reduced to the nearest
-    Latin-1 letter, or '?'."""
-    out = []
-    for ch in text:
-        try:
-            ch.encode("latin-1")
-            out.append(ch)
-        except UnicodeEncodeError:
-            plain = unicodedata.normalize("NFKD", ch).encode("latin-1", "ignore").decode()
-            out.append(plain or "?")
-    return "".join(out)
+# Arabic-script text (Urdu, Arabic, Persian): the letters, and the spaces between them, so that a
+# name of several words is shaped as one right-to-left run.
+_ARABIC = "\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff"
+_ARABIC_RUN = re.compile(f"[{_ARABIC}]+(?:[\\s\u200c]+[{_ARABIC}]+)*")
+
+
+def _runs(text: str) -> list[tuple[bool, str]]:
+    """The text cut into (is_arabic_script, piece), in order."""
+    out, pos = [], 0
+    for match in _ARABIC_RUN.finditer(text):
+        if match.start() > pos:
+            out.append((False, text[pos : match.start()]))
+        out.append((True, match.group()))
+        pos = match.end()
+    if pos < len(text):
+        out.append((False, text[pos:]))
+    return out
+
+
+def _new_pdf() -> FPDF:
+    """A PDF with the embedded Unicode fonts (fonts/README.md). DejaVu Sans is the letter's font;
+    Arabic-script runs are set in Noto Naskh Arabic, which has the Urdu letters DejaVu lacks.
+    Text shaping (HarfBuzz, through uharfbuzz) joins Arabic letters and puts right-to-left runs
+    in the right order; without uharfbuzz installed the letters are still embedded, unjoined."""
+    pdf = FPDF(format="A4")
+    pdf.add_font("DejaVu", "", FONTS / "DejaVuSans.ttf")
+    pdf.add_font("DejaVu", "B", FONTS / "DejaVuSans-Bold.ttf")
+    pdf.add_font("Naskh", "", FONTS / "NotoNaskhArabic-Regular.ttf")
+    pdf.set_fallback_fonts(["DejaVu", "Naskh"], exact_match=False)
+    try:
+        pdf.set_text_shaping(True)
+    except FPDFException:  # uharfbuzz is not installed
+        pass
+    return pdf
+
+
+def _write(pdf: FPDF, text: str, style: str, size: float, height: float) -> None:
+    """One paragraph, wrapped at the margins, each run in the font for its script."""
+    for arabic, piece in _runs(text):
+        pdf.set_font("Naskh" if arabic else "DejaVu", "" if arabic else style, size)
+        pdf.write(height, piece)
+    pdf.ln(height)
 
 
 def make_pdf(text: str) -> bytes:
     """A one-page letter: the first line as the heading, the rest as paragraphs."""
-    pdf = FPDF(format="A4")
+    pdf = _new_pdf()
     pdf.set_margins(25, 25, 25)
     pdf.set_auto_page_break(True, 25)
     pdf.set_title("Offer of employment")
     pdf.add_page()
-    head, _, body = _latin1(text).partition("\n")
-    pdf.set_font("Helvetica", "B", 18)
-    pdf.cell(0, 12, head, new_x="LMARGIN", new_y="NEXT")
+    head, _, body = text.partition("\n")
+    _write(pdf, head, "B", 18, 12)
     pdf.ln(4)
-    pdf.set_font("Helvetica", "", 11)
     for paragraph in body.strip("\n").split("\n"):
         if not paragraph.strip():
             pdf.ln(4)
             continue
-        pdf.multi_cell(0, 6, paragraph, new_x="LMARGIN", new_y="NEXT")
+        _write(pdf, paragraph, "", 11, 6)
     return bytes(pdf.output())
 
 

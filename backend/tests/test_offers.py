@@ -125,6 +125,55 @@ def test_a_name_outside_latin_1_does_not_break_the_pdf(client, approved):
     assert response.status_code == 200 and "Zoë" in pdf_text(response.content)
 
 
+def pdf_chars(data: bytes) -> list[dict]:
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        return [c for page in pdf.pages for c in page.chars]
+
+
+def test_urdu_and_accented_latin_are_embedded_in_the_letter(client, approved):
+    """The letter embeds Unicode fonts: accented Latin comes out as typed, and every letter of an
+    Urdu name and address is in the text layer, set in the Arabic-script font, right to left."""
+    urdu_name = "عائشہ خان"
+    urdu_place = "مکان ۲، گلی ۵، لاہور"
+    with SessionLocal() as db:
+        db.get(
+            Application, approved["application"]
+        ).candidate.name = f"José Müller-Łukasz {urdu_name}"
+        db.commit()
+    response = client.post(
+        f"/api/applications/{approved['application']}/offer/preview",
+        json=details(location=f"{urdu_place}, Pakistan"),
+    )
+    assert response.status_code == 200
+    text = pdf_text(response.content)
+    assert "José Müller-Łukasz" in text and ", Pakistan" in text
+    chars = pdf_chars(response.content)
+    arabic = [c for c in chars if "\u0600" <= c["text"] <= "\u06ff"]
+    found = "".join(c["text"] for c in arabic)
+    for letter in set((urdu_name + urdu_place).replace(" ", "").replace("،", "")):
+        assert letter in found, letter
+    # ہ and ے are missing from DejaVu Sans: Urdu runs use the Arabic-script font throughout
+    assert {c["fontname"].split("+")[-1] for c in arabic} == {"NotoNaskhArabic"}
+    # right to left: the first letter of the name (ع) is drawn to the right of the last (ن)
+    line = [c for c in arabic if abs(c["top"] - arabic[0]["top"]) < 8]
+    first = max(c["x0"] for c in line if c["text"] == "ع")
+    last = min(c["x0"] for c in line if c["text"] == "ن")
+    assert first > last
+
+
+def test_the_letter_fonts_and_their_licences_are_in_the_repository():
+    from backend.app.offer_service import FONTS
+
+    for name in (
+        "DejaVuSans.ttf",
+        "DejaVuSans-Bold.ttf",
+        "NotoNaskhArabic-Regular.ttf",
+        "LICENSE-DejaVu.txt",
+        "LICENSE-NotoNaskhArabic.txt",
+    ):
+        assert (FONTS / name).is_file(), name
+
+
 def test_the_details_are_checked(client, approved):
     path = f"/api/applications/{approved['application']}/offer"
     past = client.post(path, json=details(start_date="2026-01-01"))
