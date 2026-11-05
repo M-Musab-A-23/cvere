@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import auth, decision_service
+from .. import auth, decision_service, review_service
 from ..db import get_db
 from ..models import (
     Application,
@@ -253,6 +253,25 @@ def _against_panel(db: Session) -> list[dict]:
     return [_decision_row(db, d) for d in rows if d.status != DecisionStatus.returned]
 
 
+def _review_requests(db: Session) -> list[dict]:
+    """Candidates waiting for a person to look at the decision on their application."""
+    out = []
+    for row in review_service.pending_reviews(db):
+        application = db.get(Application, row.application_id)
+        out.append(
+            {
+                "review_id": row.id,
+                "application_id": application.id,
+                "label": reference(application.id),
+                "job_id": application.job_id,
+                "job_title": application.job.title,
+                "created_at": row.created_at,
+                "has_message": bool(row.message),
+            }
+        )
+    return out
+
+
 def _old_holds(db: Session) -> list[dict]:
     """Candidates on hold for more than a week."""
     limit = decision_service.now() - timedelta(days=decision_service.HOLD_ATTENTION_DAYS)
@@ -276,6 +295,7 @@ def get_dashboard(user: User = Depends(auth.staff), db: Session = Depends(get_db
             "offers_awaiting_approval": _offers_awaiting_approval(db, user),
             "against_panel": _against_panel(db),
             "old_holds": _old_holds(db),
+            "review_requests": _review_requests(db),
             "rubrics": _rubrics_awaiting_approval(db),
             "flagged": _flagged_undecided(db),
             "failed_jobs": _failed_jobs(db),

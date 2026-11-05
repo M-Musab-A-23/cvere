@@ -263,6 +263,7 @@ def test_status_token_returns_only_candidate_safe_fields(client):
         "interviews",
         "offer",
         "feedback",
+        "review",
     }
     assert body["interviews"] == []
     assert body["job_title"] == "Status job" and body["stage_label"] == "Received"
