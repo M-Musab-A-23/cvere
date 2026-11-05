@@ -3,7 +3,6 @@
 import logging
 import re
 import secrets
-import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -35,6 +34,7 @@ from ..models import (
     User,
 )
 from ..parse_service import PARSED_STATUSES, finish_parse
+from ..pdf_safety import UnsafePdf, check_pdf
 from ..ranking_service import reference
 from ..schemas import (
     ApplicationOut,
@@ -46,6 +46,7 @@ from ..schemas import (
     VerificationOut,
     VerificationStarted,
 )
+from ..storage import write_private_file
 from ..verification_service import (
     IN_PROGRESS as VERIFICATION_IN_PROGRESS,
 )
@@ -231,11 +232,13 @@ def create_application(
         raise HTTPException(status_code=400, detail="CV must be 5 MB or smaller")
     if not content.startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="CV must be a PDF file")
+    try:
+        check_pdf(content)
+    except UnsafePdf as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    upload_dir = Path(settings.upload_dir)
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    cv_path = upload_dir / f"{uuid.uuid4()}.pdf"
-    cv_path.write_bytes(content)
+    # The stored name is a random UUID; the name the candidate's file had is never used.
+    cv_path = write_private_file(settings.upload_dir, content, suffix=".pdf")
 
     # Cheap check up front so a scanned PDF can be re-uploaded; the slow model step runs later.
     raw_text, extract_error = "", None

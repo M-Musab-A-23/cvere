@@ -43,12 +43,14 @@ from .routers import (
 )
 from .routers import queue as queue_router
 from .security_headers import SecurityHeadersMiddleware
+from .storage import check_storage_paths
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # The schema is made by `alembic upgrade head`, never here.
     check_schema_current(engine)
+    check_storage_paths()
     recover()
     runners = build_runners() if settings.job_workers else []
     for runner in runners:

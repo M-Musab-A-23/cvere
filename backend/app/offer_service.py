@@ -37,6 +37,7 @@ from .models import (
     User,
 )
 from .routers.public import hash_token
+from .storage import write_private_file
 
 TEMPLATE = Path(__file__).parent / "templates" / "offer_letter.txt"
 FONTS = Path(__file__).parent / "fonts"
@@ -286,10 +287,7 @@ def send(db: Session, application: Application, user: User, details: dict) -> tu
     token = new_link_token(offer)
     db.add(offer)
     db.flush()
-    folder = Path(settings.offer_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"offer-{offer.id}.pdf"
-    path.write_bytes(make_pdf(text))
+    path = write_private_file(settings.offer_dir, make_pdf(text), name=f"offer-{offer.id}.pdf")
     offer.letter_path = str(path)
     record(
         db,
