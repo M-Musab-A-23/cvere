@@ -115,7 +115,8 @@ def test_each_lane_takes_only_its_own_kinds(clock):
     assert model.drain() == 4
     assert {k for k, _ in log} == {"parse", "rubric", "assess", "interview_kit"}
     log.clear()
-    assert other.drain() == 3 and {k for k, _ in log} == {"verify", "rank", "expire_offers"}
+    assert other.drain() == 4
+    assert {k for k, _ in log} == {"verify", "rank", "expire_offers", "retention_sweep"}
 
 
 def test_every_kind_belongs_to_exactly_one_lane():

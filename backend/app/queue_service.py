@@ -29,9 +29,10 @@ PRIORITY = {
     QueueKind.verify: 10,
     QueueKind.assess: 10,
     QueueKind.expire_offers: 5,
+    QueueKind.retention_sweep: 5,
 }
 MODEL_LANE = (QueueKind.parse, QueueKind.rubric, QueueKind.assess, QueueKind.interview_kit)
-OTHER_LANE = (QueueKind.verify, QueueKind.rank, QueueKind.expire_offers)
+OTHER_LANE = (QueueKind.verify, QueueKind.rank, QueueKind.expire_offers, QueueKind.retention_sweep)
 ACTIVE = (QueueStatus.queued, QueueStatus.running)
 DEFAULT_MAX_ATTEMPTS = 2
 INTERRUPTED = "Interrupted by server restart"
