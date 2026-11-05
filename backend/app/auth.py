@@ -4,8 +4,8 @@ A login creates a row in `sessions`. The browser gets the random token in an htt
 the table keeps only its SHA-256, so a copy of the database cannot be used to log in. The session
 lasts SESSION_HOURS from the last request (sliding). A second, readable cookie carries the CSRF
 token, which the front end sends back in the X-CSRF-Token header on every request that changes
-something; the token is derived from the session token, so one cannot be used with another
-session.
+something; the token is an HMAC of the session token under SECRET_KEY, so one cannot be used with
+another session. GET /api/auth/me sets it again, so a new SECRET_KEY does not end the sessions.
 
 Routes declare who may use them with `require_role(...)`, as a router or a route dependency.
 tests/test_route_protection.py walks every registered route and fails for one that neither has
@@ -93,7 +93,10 @@ def hash_token(token: str) -> str:
 
 
 def csrf_token_for(session_token: str) -> str:
-    return hashlib.sha256(b"csrf:" + session_token.encode()).hexdigest()
+    """HMAC of the session token under SECRET_KEY: only the server can make the token of a
+    session, even for someone who learns the session token's hash."""
+    key = settings.secret_key.encode()
+    return hmac.new(key, b"csrf:" + session_token.encode(), hashlib.sha256).hexdigest()
 
 
 def session_lifetime() -> timedelta:

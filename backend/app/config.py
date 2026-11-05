@@ -6,9 +6,19 @@ from urllib.parse import urlsplit
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The development default of SECRET_KEY. The app refuses to start in production with it.
+DEV_SECRET_KEY = "dev-only-insecure-secret-key-do-not-use-in-production"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # "production" turns on the startup checks in backend/app/startup_checks.py (a real
+    # SECRET_KEY, Secure cookies, https origins) and turns off the API documentation pages.
+    environment: Literal["development", "production"] = "development"
+    # Keys the CSRF token derived from each session (HMAC-SHA256). At least 32 random characters
+    # in production, e.g. python -c "import secrets; print(secrets.token_urlsafe(48))".
+    secret_key: str = DEV_SECRET_KEY
 
     # SQLite for local development; set a PostgreSQL URL in deployment.
     database_url: str = "sqlite:///./cvere.db"
