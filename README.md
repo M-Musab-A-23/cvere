@@ -146,10 +146,10 @@ The workspace is at `/recruiter`: a dashboard (open jobs, what needs attention, 
 
 ## Background jobs
 
-Everything slow runs as a job in the `queue_jobs` table (kinds `parse`, `rubric`, `verify`, `assess`, `rank`; statuses `queued`, `running`, `done`, `failed`, `cancelled`). The endpoints that start work add a job and return 202, as before. Two worker threads start with the API and stop with it:
+Everything slow runs as a job in the `queue_jobs` table (kinds `parse`, `rubric`, `verify`, `assess`, `rank`, `interview_kit`, and the daily `expire_offers` and `retention_sweep`; statuses `queued`, `running`, `done`, `failed`, `cancelled`). The endpoints that start work add a job and return 202, as before. Two worker threads start with the API and stop with it:
 
 - the **model worker** takes `parse`, `rubric` and `assess` jobs, one at a time, so the model server never gets two calls at once (there is no lock; there is only one caller);
-- the **other worker** takes `verify` and `rank` jobs, which never call the model, beside it.
+- the **other worker** takes `verify`, `rank`, `expire_offers` and `retention_sweep` jobs, which never call the model, beside it.
 
 A worker takes the queued job with the highest priority, oldest first: `rubric` and `rank` (30), then `parse` (20), then `verify` and `assess` (10). So a candidate's CV is acknowledged before the slow checks of earlier candidates, and a recruiter waiting on a rubric is not stuck behind a batch of CVs.
 
@@ -213,7 +213,7 @@ Decisions (`decision_service.py`): reject and hold are final at once; an offer w
 
 The offer (`offer_service.py`) is a PDF made with fpdf2 from `backend/app/templates/offer_letter.txt`, with embedded Unicode fonts (`backend/app/fonts/`: DejaVu Sans, and Noto Naskh Arabic for Urdu and other Arabic-script text, shaped right to left with HarfBuzz), previewed before it is sent and stored under `data/offers/`. Nothing is emailed: the app shows a message with the candidate's status link. The candidate accepts or declines on the status page; an offer past its deadline expires when read and in the daily `expire_offers` queue job; a recruiter can withdraw an unanswered offer with a reason. A withdrawn or expired offer returns the candidate to `interviewed`.
 
-After a final rejection a recruiter can prepare feedback (two strengths, two development areas, phrased from the rubric anchors, linted for scores, ranks, names and protected terms), edit it and approve it; the candidate sees it only once approved. A candidate who was not selected can ask once for a human review (up to 1000 characters); staff resolve it with a response of at least 20 characters, and "changed" reopens the application for a new decision. The consent version is `v3`, whose wording matches this.
+After a final rejection a recruiter can prepare feedback (two strengths, two development areas, phrased from the rubric anchors, linted for scores, ranks, names and protected terms), edit it and approve it; the candidate sees it only once approved. A candidate who was not selected can ask once for a human review (up to 1000 characters); staff resolve it with a response of at least 20 characters, and "changed" reopens the application for a new decision. The consent version is `v4`, whose wording matches this and also states the retention period and the data rights (see Privacy and data retention).
 
 ## Fairness monitoring
 
@@ -255,7 +255,15 @@ Results are merged with the CV-only verdict by one table, documented in `agents/
 
 Confidence: a claim that an outside source supported counts for at least 0.8 when a dimension's confidence is worked out, and the 0.2 unverifiable penalty applies only to claims that are still unverifiable after verification. `POST /api/applications/{id}/verify` runs the checks again and then the assessment (409 while a verification or an assessment is running). Set `GITHUB_TOKEN` to raise GitHub's request limit from 60 to 5000 per hour; without it the limits in the response headers are respected and the affected claims become unverifiable. Applications made before M5 have no verification until it is requested; `evidence_records.verified_by` holds a plain string there, which reads as a one-item list.
 
-The apply form's consent text mentions the checks, and the stored consent version is `v3`.
+The apply form's consent text mentions the checks, and the stored consent version is `v4`.
+
+## Privacy and data retention
+
+[docs/privacy.md](docs/privacy.md) has the details: what is collected and why, where it is stored, who sees it, the anonymisation rules and how the design relates to data protection principles.
+
+- **Retention**: `RETENTION_DAYS_AFTER_CLOSE` (default 180). The daily `retention_sweep` job anonymises the applications of jobs closed longer ago than that, except hired candidates', whose applications an admin archives. It deletes the CV and offer letter files and the self-ID answers, replaces the name, email, phone, links and profile text with "[removed]", and keeps the anonymised assessment numbers, decisions and audit entries (staff emails kept, candidate identifiers removed). Every sweep writes an audit summary; a dry run lists what would go.
+- **Candidates**, from the status page: *Download my data* (a JSON copy, with a list of what is left out and why) and *Delete my application* (withdrawn and anonymised before a final decision, anonymised after it). Both are confirmed and audited; the status link stops working after a deletion.
+- **Admins**: `/recruiter/retention` shows the policy, the next sweep, a dry-run preview, Run now, the hired candidates to archive and the history (`GET /api/retention`, `GET /api/retention/preview`, `POST /api/retention/run`, `POST /api/retention/applications/{id}/archive`).
 
 ## Data handling
 
@@ -265,7 +273,7 @@ Candidate CVs and evaluation data live in `data/` and model weights in `models/`
 
 Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
 Everyone: `/login`, `/change-password`.
-Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin), `/recruiter/fairness` (admin).
+Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin), `/recruiter/fairness` (admin), `/recruiter/retention` (admin, Data retention).
 
 Demo flow: sign in, create a job, generate and approve its rubric, publish it, then apply from `/careers`.
 
