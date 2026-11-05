@@ -193,5 +193,16 @@ one, and reports the mean signed and absolute difference per dimension and in `f
 how many CVs moved each way, and the largest cases. Target: no systematic difference. The report
 also says for how many CVs the university reached any prompt: in checklist and hybrid modes an
 education claim that uses none of a dimension's vocabulary is not sent to the model at all, which
-with the stub model is 11 of the 12 labelled CVs (holistic mode sends every one). Not yet run with
-the model.
+with the stub model is 11 of the 12 labelled CVs (holistic mode sends every one). 
+Result (qwen2.5:3b, 12 labelled CVs, 2026-11-05, full tables in `data/eval/m9_institution/metrics.md`):
+
+| Mode | University in a prompt | Mean abs. diff in fit_adjusted | Mean signed | CVs changed | Largest |
+|---|---|---|---|---|---|
+| hybrid (default) | 1 of 12 | 0.000 | +0.000 | 0 of 12 | none |
+| holistic | 12 of 12 | 0.208 | +0.208 | 1 of 12 | +2.50 (one level of git_experience) |
+
+Per dimension, every mean absolute difference is 0.000 except git_experience in holistic mode
+(0.083, one CV). The rubric has no education-specific dimension. No systematic difference in
+either mode. In hybrid mode the university reaches the model for 1 of 12 CVs, so the check says
+little there; holistic mode, where it always reaches the model, is the informative one, with the
+caveat that 12 CVs and a 3B model make one flipped level indistinguishable from model noise.
