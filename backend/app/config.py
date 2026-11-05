@@ -76,6 +76,10 @@ class Settings(BaseSettings):
     decision_interview_weight: float = 0.6
     decision_cv_weight: float = 0.4
 
+    # Largest request body accepted, in bytes; a larger one gets 413. The CV limit is 5 MB, and
+    # the rest of the application form is small.
+    max_request_bytes: int = 6 * 1024 * 1024
+
     upload_dir: str = "data/uploads"
     # Offer letters (PDF), served only through the protected endpoints.
     offer_dir: str = "data/offers"
