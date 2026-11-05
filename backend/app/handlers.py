@@ -29,6 +29,7 @@ from . import (
     verification_service,
 )
 from .db import SessionLocal
+from .errors import redact_paths
 from .models import (
     Application,
     Assessment,
@@ -140,7 +141,7 @@ def _rubric_failed(ctx: JobContext, error: str):
         if rubric is None:
             return
         rubric.status = RubricStatus.failed
-        rubric.error = error
+        rubric.error = error = redact_paths(error)
         db.add(
             AuditLog(
                 actor="system",

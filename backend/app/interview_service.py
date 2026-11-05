@@ -19,6 +19,7 @@ from agents.interview.kit import ClaimRef, KitDimension, KitInput, KitResult, ge
 from . import queue_service
 from .audit import Actor, as_actor, record
 from .config import settings
+from .errors import redact_paths
 from .models import (
     Application,
     ApplicationStage,
@@ -239,7 +240,7 @@ def fail_kit(db: Session, kit_id: int, error: str) -> None:
     if kit is None:
         return
     kit.status = KitStatus.failed
-    kit.error = error
+    kit.error = error = redact_paths(error)
     kit.finished_at = queue_service.utcnow()
     record(
         db,

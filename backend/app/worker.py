@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from . import queue_service
 from .config import settings
 from .db import SessionLocal
+from .errors import redact_paths
 from .models import QueueJob, QueueKind, QueueStatus
 
 logger = logging.getLogger(__name__)
@@ -193,7 +194,7 @@ class JobRunner:
             error = str(exc)
             logger.error("Job %s (%s) %s", context.job_id, context.kind.value, error)
         except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
+            error = redact_paths(f"{type(exc).__name__}: {exc}")
             logger.exception("Job %s (%s) failed", context.job_id, context.kind.value)
         finally:
             _deadline.reset(token)

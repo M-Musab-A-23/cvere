@@ -23,6 +23,7 @@ from agents.verification.runner import count_results, make_context, run_verifier
 from .audit import Actor, record
 from .config import settings
 from .db import SessionLocal
+from .errors import redact_paths
 from .models import Application, AuditLog, Verification, VerificationStatus
 from .worker import check_deadline
 
@@ -106,7 +107,7 @@ def fail_verification(application_id: int, error: str) -> None:
             return
         verification.status = VerificationStatus.failed
         verification.finished_at = _now()
-        verification.error = error
+        verification.error = error = redact_paths(error)
         _audit(db, "verification_failed", application_id, "system", error=error)
         db.commit()
 
