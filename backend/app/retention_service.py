@@ -598,7 +598,7 @@ def candidate_notice(application: Application) -> dict:
     else:
         text = (
             f"We keep your personal details and your CV until {days} days after this job "
-            "closes, and then remove them. Anonymised numbers and the decision are kept so "
+            "closes, and then remove them. Anonymised numbers and the outcome are kept so "
             "that we can check our process is fair."
         )
     final = application.stage in FINAL_STAGES

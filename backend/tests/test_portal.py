@@ -264,7 +264,11 @@ def test_status_token_returns_only_candidate_safe_fields(client):
         "offer",
         "feedback",
         "review",
+        "retention",
     }
+    assert body["retention"]["retention_days"] == 180
+    assert body["retention"]["delete_effect"] == "withdraw"
+    assert "180 days after this job closes" in body["retention"]["text"]
     assert body["interviews"] == []
     assert body["job_title"] == "Status job" and body["stage_label"] == "Received"
     assert client.get("/api/public/applications/status/nope").status_code == 404
@@ -285,6 +289,7 @@ def test_status_token_returns_only_candidate_safe_fields(client):
         ("offered", "Offer made"),
         ("hired", "Offer accepted"),
         ("offer_declined", "Offer declined"),
+        ("withdrawn", "Withdrawn"),
     ],
 )
 def test_stage_labels(client, stage, label):

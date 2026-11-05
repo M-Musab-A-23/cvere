@@ -32,6 +32,9 @@ PUBLIC = {
     # the candidate's voluntary self-identification: given, changed and removed by the candidate
     ("POST", "/api/public/applications/status/{token}/demographics"),
     ("DELETE", "/api/public/applications/status/{token}/demographics"),
+    # the candidate's data rights: a copy of their data, and deleting their application
+    ("POST", "/api/public/applications/status/{token}/export"),
+    ("POST", "/api/public/applications/status/{token}/delete"),
 }
 PUBLIC_PREFIXES = ("/api/public/",)  # GET only
 # FastAPI's own documentation pages.
@@ -64,6 +67,10 @@ MATRIX = {
     ("GET", "/api/dashboard"): STAFF,
     ("GET", "/api/fairness/summary"): ADMIN,
     ("GET", "/api/fairness/jobs/{job_id}"): ADMIN,
+    ("GET", "/api/retention"): ADMIN,
+    ("GET", "/api/retention/preview"): ADMIN,
+    ("POST", "/api/retention/run"): ADMIN,
+    ("POST", "/api/retention/applications/{application_id}/archive"): ADMIN,
     ("GET", "/api/jobs/{job_id}/board"): STAFF,
     ("GET", "/api/jobs/{job_id}/interviewers"): STAFF,
     ("POST", "/api/jobs/{job_id}/interviewers"): STAFF,

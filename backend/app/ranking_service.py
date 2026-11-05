@@ -78,10 +78,13 @@ def refresh_ranking(
 ) -> RankingSnapshot | None:
     """Rank the job's assessed candidates and store a new snapshot. The caller commits.
 
-    Returns None when no candidate has a finished assessment."""
+    Returns None when no candidate has a finished assessment, unless an earlier snapshot exists:
+    then an empty one replaces it (its last candidate withdrew)."""
     job = db.get(Job, job_id)
+    if job is None:
+        return None
     inputs, assessments = build_inputs(db, job_id)
-    if job is None or not inputs:
+    if not inputs and latest_snapshot(db, job_id) is None:
         return None
     items = rank_candidates(inputs, job.shortlist_goal)
     modes = sorted({a.mode for a in assessments if a.mode})
