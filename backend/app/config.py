@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # Offer letters (PDF), served only through the protected endpoints.
     offer_dir: str = "data/offers"
     cors_origins: list[str] = ["http://localhost:5173"]
+    # The built front end (frontend/dist) to serve from this process, with its security headers.
+    # Empty: the front end is served elsewhere (the Vite dev server in development).
+    frontend_dist: str = ""
 
 
 settings = Settings()
