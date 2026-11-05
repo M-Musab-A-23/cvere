@@ -5,8 +5,21 @@ import { api } from "../../api.js";
 import { formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 import BookInterview from "./BookInterview.jsx";
+import { FeedbackCard, ReviewCard } from "./DecisionCards.jsx";
+import OfferCard from "./OfferCard.jsx";
 
-const STEPS = ["Received", "Under review", "Interview", "Decision made"];
+// The last step is the outcome: the answer to an offer. A candidate who was not selected stops at
+// "Decision".
+const STEPS = ["Received", "Under review", "Interview", "Decision", "Outcome"];
+const STEP_OF_LABEL = {
+  Received: 0,
+  "Under review": 1,
+  Interview: 2,
+  "Decision made": 3,
+  "Offer made": 3,
+  "Offer accepted": 4,
+  "Offer declined": 4,
+};
 
 export default function StatusPage() {
   const { token } = useParams();
@@ -26,7 +39,8 @@ export default function StatusPage() {
       </div>
     );
 
-  const current = STEPS.indexOf(data.stage_label);
+  const current = STEP_OF_LABEL[data.stage_label] ?? -1;
+  const offered = ["Offer made", "Offer accepted", "Offer declined"].includes(data.stage_label) || data.offer;
   return (
     <div className="page--narrow" style={{ margin: "0 auto" }}>
       <h1>Application status</h1>
@@ -48,11 +62,14 @@ export default function StatusPage() {
           ))}
         </ol>
         <p className="muted">
-          People make every decision about your application. You can ask for a human review at any
-          time.
+          People make every decision about your application. Once a decision has been made, you can ask for a
+          person to review it.
         </p>
       </div>
+      {offered && <OfferCard token={token} offer={data.offer} onChanged={reload} />}
+      <FeedbackCard feedback={data.feedback} />
       <BookInterview token={token} interviews={data.interviews} onChanged={reload} />
+      <ReviewCard token={token} review={data.review} onChanged={reload} />
     </div>
   );
 }
