@@ -140,7 +140,7 @@ describe("RankingTab", () => {
     const user = userEvent.setup();
     renderTab();
     await screen.findByText("CV-000001");
-    await user.click(screen.getByRole("button", { name: "Show explanation for CV-000003" }));
+    await user.click(screen.getByRole("button", { name: "Why CV-000003 is ranked here" }));
     expect(screen.getByText("Top contributors")).toBeInTheDocument();
     expect(screen.getByText(/What separates them from rank 2/)).toBeInTheDocument();
     expect(screen.getByText(/SQL: level 2 here, 4 above/)).toBeInTheDocument();

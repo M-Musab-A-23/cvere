@@ -381,7 +381,7 @@ export default function RankingTab({ jobId }) {
                               variant="secondary"
                               small
                               aria-expanded={open}
-                              aria-label={`${open ? "Hide" : "Show"} explanation for ${item.label}`}
+                              aria-label={open ? `Hide explanation for ${item.label}` : `Why ${item.label} is ranked here`}
                               onClick={() => toggle(expanded, setExpanded, item.application_id)}
                             >
                               {open ? "Hide" : "Why"}
