@@ -8,7 +8,7 @@ are kept because education needs them; the prompts tell the model not to judge b
 import re
 from dataclasses import dataclass, field, replace
 
-from .claims import Claim
+from .claims import DESCRIPTION_MARKER, Claim, shorten
 
 REPLACEMENT = "the candidate"
 MIN_NAME_TOKEN = 3
@@ -157,11 +157,11 @@ def blind_text(text: str, identity: Identity) -> str:
     if not text:
         return text
     kept: dict[str, str] = {}
-    for i, institution in enumerate(sorted(identity.protect, key=len, reverse=True)):
+    for i, organisation in enumerate(sorted(set(identity.protect), key=len, reverse=True)):
         marker = f"\x00{i}\x00"
-        if institution in text:
-            kept[marker] = institution
-            text = text.replace(institution, marker)
+        if organisation in text:
+            kept[marker] = organisation
+            text = text.replace(organisation, marker)
 
     text = _EMAIL.sub("", text)
     for email in identity.emails:
@@ -209,7 +209,19 @@ def _match_case(replacement: str, original: str) -> str:
 
 def blind_claims(claims: list[Claim], identity: Identity) -> list[Claim]:
     """Copies of the claims with blinded text. Ids and verdict-relevant meta are unchanged."""
-    return [replace(claim, text=blind_text(claim.text, identity)) for claim in claims]
+    return [replace(claim, text=_blind_claim_text(claim, identity)) for claim in claims]
+
+
+def _blind_claim_text(claim: Claim, identity: Identity) -> str:
+    """Blind the claim first and cut the description to its length limit afterwards, so that a
+    word the blinder changes cannot move where the cut falls."""
+    lead, marker, _ = claim.text.partition(DESCRIPTION_MARKER)
+    full = claim.meta.get("description")
+    if marker and isinstance(full, str) and full:
+        text = blind_text(lead + marker + re.sub(r"\s+", " ", full).strip(), identity)
+        head, marker, tail = text.partition(DESCRIPTION_MARKER)
+        return head + marker + shorten(tail) if marker else text
+    return blind_text(claim.text, identity)
 
 
 def protected_mentions(text: str) -> list[str]:

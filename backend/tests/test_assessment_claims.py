@@ -289,3 +289,33 @@ def test_rationale_checks_find_protected_and_prestige_wording():
     assert protected_mentions("Clear API work with tests.") == []
     assert "prestigious" in prestige_mentions("Studied at a prestigious university")
     assert prestige_mentions("Studied at NUST.") == []
+
+
+def _long_profile(pronoun: str) -> dict:
+    # The pronoun sits before the cut, and "she"/"he" differ in length from the blinded "they".
+    filler = " ".join(f"word{i}" for i in range(60))
+    description = f"Colleagues say {pronoun} mentors joiners and {pronoun} reviews code. {filler}"
+    return {
+        "name": "Ana Costa",
+        "experience": [{"title": "Engineer", "organization": "Acme", "description": description}],
+        "projects": [{"name": "Tool", "technologies": ["Python"], "description": description}],
+    }
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_a_long_claim_blinds_to_the_same_text_whichever_pronoun_it_has(index):
+    texts = []
+    for pronoun in ("she", "he"):
+        profile = _long_profile(pronoun)
+        identity = Identity.from_profile(profile)
+        claims = blind_claims(extract_claims(profile), identity)
+        texts.append([c.text for c in claims])
+    assert texts[0] == texts[1]
+    description = texts[0][index].split("Described work: ", 1)[1]
+    assert len(description) <= 400
+    assert description.endswith("…")  # the claim really was cut
+
+
+def test_the_stored_claim_is_still_cut_to_the_limit_before_blinding():
+    claim = extract_claims(_long_profile("she"))[0]
+    assert len(claim.text.split("Described work: ", 1)[1]) <= 400

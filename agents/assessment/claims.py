@@ -37,7 +37,10 @@ def _clean(value) -> str:
     return re.sub(r"\s+", " ", value).strip() if isinstance(value, str) else ""
 
 
-def _short(value, limit: int = MAX_DESCRIPTION_CHARS) -> str:
+DESCRIPTION_MARKER = " Described work: "
+
+
+def shorten(value, limit: int = MAX_DESCRIPTION_CHARS) -> str:
     text = _clean(value)
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
@@ -78,11 +81,11 @@ def _education(index: int, item: dict) -> Claim:
 def _experience(index: int, item: dict) -> Claim:
     title, org = _clean(item.get("title")), _clean(item.get("organization"))
     start, end = _clean(item.get("start")), _clean(item.get("end"))
-    description = _short(item.get("description"))
+    description = shorten(item.get("description"))
     text = f"Worked as {title or 'an employee'}" + (f" at {org}" if org else "")
     text += _period(start, end) + "."
     if description:
-        text += f" Described work: {description}"
+        text += DESCRIPTION_MARKER + description
     return Claim(
         id=f"exp-{index}",
         kind="experience",
@@ -100,11 +103,11 @@ def _experience(index: int, item: dict) -> Claim:
 def _project(index: int, item: dict) -> Claim:
     name = _clean(item.get("name")) or "unnamed"
     tech = [_clean(t) for t in item.get("technologies") or [] if _clean(t)]
-    description = _short(item.get("description"))
+    description = shorten(item.get("description"))
     text = f"Built a project called {name}"
     text += f" using {', '.join(tech)}." if tech else "."
     if description:
-        text += f" Described work: {description}"
+        text += DESCRIPTION_MARKER + description
     return Claim(
         id=f"proj-{index}",
         kind="project",
