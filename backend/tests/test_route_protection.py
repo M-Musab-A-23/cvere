@@ -126,6 +126,10 @@ MATRIX = {
     ("POST", "/api/offers/{offer_id}/message"): STAFF,
     ("GET", "/api/offers/{offer_id}/letter"): STAFF,
     ("POST", "/api/offers/{offer_id}/withdraw"): STAFF,
+    ("GET", "/api/applications/{application_id}/feedback"): STAFF,
+    ("POST", "/api/applications/{application_id}/feedback"): STAFF,
+    ("PUT", "/api/applications/{application_id}/feedback"): STAFF,
+    ("POST", "/api/applications/{application_id}/feedback/approve"): STAFF,
 }
 
 
