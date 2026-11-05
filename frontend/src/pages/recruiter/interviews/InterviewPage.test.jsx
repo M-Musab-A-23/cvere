@@ -123,6 +123,20 @@ describe("ScorecardForm", () => {
 });
 
 describe("InterviewPage", () => {
+  it("warns that the kit may be out of date when the candidate was assessed again", async () => {
+    const fresh = page();
+    vi.spyOn(api, "interview").mockResolvedValue(page({ kit: { ...fresh.kit, stale: true } }));
+    renderPage();
+    expect(await screen.findByText(/Kit may be out of date, regenerate/)).toBeInTheDocument();
+  });
+
+  it("shows no warning for a current kit", async () => {
+    vi.spyOn(api, "interview").mockResolvedValue(page());
+    renderPage();
+    await screen.findByText("How did you test the billing service?");
+    expect(screen.queryByText(/Kit may be out of date/)).not.toBeInTheDocument();
+  });
+
   it("shows the reference, the kit and the form side by side, and hides the others' scorecards", async () => {
     vi.spyOn(api, "interview").mockResolvedValue(page());
     vi.spyOn(api, "bookingScorecards");

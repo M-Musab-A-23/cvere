@@ -136,6 +136,12 @@ export default function KitView({ kit, onSave, showAnchors = false }) {
   const sourceLabel = { llm: "written by the local model", fallback: "template questions", edited: "edited" }[kit.source] ?? kit.source;
   return (
     <div className="stack kit">
+      {kit.stale && (
+        <Alert variant="warning">
+          Kit may be out of date, regenerate. The candidate was assessed or verified again after these questions were
+          written.
+        </Alert>
+      )}
       <p className="muted">
         Version {kit.version} · {sourceLabel}
         {kit.seconds != null && kit.source !== "edited" ? ` · ${kit.seconds} s` : ""}
