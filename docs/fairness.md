@@ -180,3 +180,20 @@ Two checks in `evaluation/m9/` (details and results in
 - `institution_swap.py` (needs the local model) changes only the university between a well-known
   and a lesser-known one and measures how much the levels and `fit_adjusted` move (target: no
   systematic difference). Results go to `data/eval/m9_institution/`.
+
+## Demo data
+
+`scripts/seed_fairness_demo.py` writes a synthetic job, "[Synthetic demo] Backend engineer,
+fairness monitor", with 66 invented applications (assessments, shortlist decisions, interviews
+with scorecards, decisions and answers to the questions). Every name, address and description is
+marked as synthetic. It shows a gender gap at shortlisting that persists within fit bands, a
+first-generation gap that the fit bands explain, and two suppressed groups (non-binary, 4 people;
+disability "yes", 5). Run it against a separate database:
+
+```
+DATABASE_URL=sqlite:///./data/demo_fairness.db alembic upgrade head
+DATABASE_URL=sqlite:///./data/demo_fairness.db python -m scripts.seed_fairness_demo --yes
+```
+
+It needs `--yes`, refuses a database that has jobs that are not demo jobs unless `--force` is
+given, and does nothing if the demo job is already there.
