@@ -743,3 +743,247 @@ Columns that reference another table without a foreign key: `interview_kits.asse
 5. The schema is created and changed only by the migrations in `backend/migrations/versions/`;
    `backend/app/migrate.py` (`check_schema_current`) stops the server when the database is not at
    the newest revision.
+
+---
+
+## 6. Interaction viewpoint
+
+### 6.1 Apply, parse, verify, assess and rank
+
+A candidate's application is acknowledged at once; the four steps of screening run as a chain of
+queue jobs. Each job adds the next one in the same transaction that marks it done, so a restart
+between two steps loses nothing. Parse and assess use the model lane; verify and rank use the
+other lane.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Candidate
+    participant FE as Frontend
+    participant API as applications router
+    participant Q as queue_jobs
+    participant MW as Model worker
+    participant OW as Other worker
+    participant LLM as Ollama
+    participant PUB as Public sources
+    participant DB as Database
+
+    C->>FE: Fill in the form, attach the PDF, give consent
+    FE->>API: POST /api/jobs/{id}/applications (multipart)
+    API->>API: Check job open, consent, email, PDF, 5 MB, duplicate
+    API->>DB: Store candidate, application (consent v3, token hash), CV file
+    API->>Q: enqueue parse (priority 20)
+    API-->>FE: 202 with reference, status token (once), queue position
+    MW->>Q: claim_next (model lane)
+    MW->>MW: extract_text_and_links (pdfplumber)
+    MW->>LLM: structure_profile_with_error (validated JSON, retry, fallback)
+    MW->>DB: finish_parse: profile, links, parse_status
+    MW->>Q: mark_done and enqueue verify (same transaction)
+    OW->>Q: claim_next (other lane)
+    OW->>OW: extract_claims, run_verifiers in VERIFICATION_MODE
+    OW->>PUB: HttpClient requests (online mode only)
+    OW->>DB: verifications row, request log in audit_log
+    OW->>Q: mark_done and enqueue assess if an approved rubric exists
+    MW->>Q: claim_next
+    MW->>MW: assess_profile: claims, corroborate, merge, blind
+    loop each section, each batch of dimensions
+        MW->>LLM: blinded prompt (holistic or checklist questions)
+        LLM-->>MW: JSON answer, validated, unknown ids dropped
+    end
+    MW->>MW: features, hybrid adjustment, skill only cap, aggregate
+    MW->>DB: evidence_records, dimension_scores, assessment, stage screened
+    MW->>Q: mark_done and enqueue rank for the job (priority 30)
+    OW->>Q: claim_next
+    OW->>OW: build_inputs, rank_candidates (pure)
+    OW->>DB: ranking_snapshots row (history kept)
+```
+
+When the model is unreachable the parse is stored as `partial` and the section agents use the
+keyword fallback; a verification that fails for good still enqueues the assessment
+(`_verify_failed` in `handlers.py`).
+
+### 6.2 Interview booking and scorecards
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor R as Recruiter
+    actor I as Interviewer
+    actor C as Candidate
+    participant API as Backend
+    participant Q as queue_jobs
+    participant MW as Model worker
+    participant LLM as Ollama
+    participant DB as Database
+
+    R->>API: POST /api/applications/{id}/interview-invitations (stage)
+    API->>API: Candidate must be shortlisted, stage of the same job
+    API->>DB: interview_invitations row, token hash, interview_kits version 1 (generating)
+    API->>Q: enqueue interview_kit (priority 25)
+    API-->>R: Invitation message with the status link (copied and sent by the recruiter)
+    MW->>Q: claim_next
+    MW->>MW: build_kit_input (blinded: anchors, gaps, claims to check)
+    MW->>LLM: generate_kit prompt
+    LLM-->>MW: questions as JSON
+    MW->>MW: validate, lint_question, cap at 3, top up, template fallback
+    MW->>DB: kit ready
+    I->>API: POST /api/interview-slots (start, end, zone, split)
+    API->>DB: interview_slots in UTC
+    C->>API: GET /api/public/applications/status/{token}/slots
+    API-->>C: Open slots 12 hours to 14 days ahead
+    C->>API: POST .../status/{token}/bookings (slot)
+    API->>DB: insert booking with active_slot_id and active_key (unique)
+    alt slot still free
+        DB-->>API: committed
+        API->>DB: sync_stage: shortlisted to interview_scheduled, audit
+        API-->>C: 201 booking with ICS link
+    else another candidate committed first
+        DB-->>API: unique constraint violation
+        API-->>C: 409 That slot was just taken
+    end
+    I->>API: PUT /api/interview-bookings/{id}/scorecard (autosaved draft)
+    I->>API: POST .../scorecard/submit
+    API->>API: missing_for_submit, lint_scorecard against fairness word lists
+    API->>DB: submitted and locked, kit version, lint warnings, audit
+    I->>API: GET .../scorecards (others) allowed only after own submission
+    API->>DB: sync_stage: interviewed once every panel member of every invited stage submitted
+```
+
+### 6.3 Decision and four-eyes offer approval
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor R as Recruiter (proposer)
+    actor A as Admin (another person)
+    actor C as Candidate
+    participant API as Backend
+    participant P as agents/decision/packet.py
+    participant DB as Database
+
+    R->>API: GET /api/applications/{id}/decision-packet
+    API->>DB: CV levels, submitted scorecards, kit questions, flagged claims
+    API->>P: build_packet (pure)
+    P-->>API: rows with combined levels, combined_fit, open issues, counts, brief
+    API-->>R: Packet
+    R->>API: POST /api/applications/{id}/decisions (offer, reason)
+    API->>API: Reason of 20 characters or more, panel majority check
+    alt against the panel
+        API->>API: Needs confirmation and a reason that mentions the panel
+    end
+    API->>DB: decisions row (proposed, packet snapshot), move interviewed to decision_pending, audit
+    A->>API: GET /api/decisions/pending
+    A->>API: POST /api/decisions/{id}/approve
+    alt approver is the proposer, or not an admin
+        API-->>A: 403
+    else another admin
+        API->>DB: status approved, move decision_pending to offered, audit
+    end
+    R->>API: POST /api/applications/{id}/offer/preview
+    API-->>R: PDF preview (nothing stored)
+    R->>API: POST /api/applications/{id}/offer
+    API->>DB: offers row, letter PDF in data/offers, token hash
+    API-->>R: Offer message with the status link
+    C->>API: POST /api/public/applications/status/{token}/offer/accept
+    API->>DB: offer accepted, move offered to hired, audit
+```
+
+A rejection or a hold is recorded with status `final` and moves the stage at once. An admin who
+returns an offer writes a note of at least 10 characters and the candidate goes back to
+`interviewed`.
+
+---
+
+## 7. State dynamics viewpoint
+
+### 7.1 Application stage
+
+The stage is `applications.stage`. Moves at shortlisting are fixed in `shortlist_service.py`
+(`TRANSITIONS`), moves of the interview stages are computed by `scheduling_service.sync_stage`,
+and moves after the interviews are the `MOVES` table of `decision_service.py`; any other move
+returns 409. The value `decided` is kept only so that rows written before M8 stay valid.
+
+```mermaid
+stateDiagram-v2
+    [*] --> applied: application received
+    applied --> screened: assessment done
+    screened --> shortlisted: shortlist
+    screened --> rejected: reject at shortlisting
+    shortlisted --> screened: undo
+    rejected --> screened: undo rejection, or review changed (no decision yet)
+    shortlisted --> interview_scheduled: first booking
+    interview_scheduled --> shortlisted: every booking cancelled
+    interview_scheduled --> interviewed: every scorecard of every invited stage submitted
+    interviewed --> interview_scheduled: new invitation or booking still open
+    interviewed --> decision_pending: offer proposed
+    decision_pending --> offered: offer approved by another admin
+    decision_pending --> interviewed: offer returned
+    interviewed --> rejected: rejected after interviews
+    interviewed --> on_hold: put on hold
+    on_hold --> interviewed: hold released
+    offered --> hired: offer accepted
+    offered --> offer_declined: offer declined
+    offered --> interviewed: offer withdrawn or expired
+    rejected --> interviewed: review changed the decision
+    hired --> [*]
+    offer_declined --> [*]
+```
+
+No transition into `rejected` is made by the system on its own: only the staff endpoints for
+shortlisting decisions and for decisions after the interviews lead there.
+
+### 7.2 Job queue
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: enqueue (or existing active job returned)
+    queued --> running: claim_next by the lane worker, highest priority then oldest
+    running --> done: handler returned, follow up enqueued in the same transaction
+    running --> queued: failure or timeout with an attempt left (reset hook)
+    running --> failed: second failure
+    running --> cancelled: JobCancelled (target gone)
+    running --> queued: restart with an attempt left
+    running --> failed: restart with no attempt left (Interrupted by server restart)
+    failed --> queued: admin retry
+    done --> [*]
+    cancelled --> [*]
+```
+
+The timeout of a job counts only the time it is running. Python cannot stop a thread, so
+`check_deadline()` is called before each model call and each verification step and raises
+`JobTimeout` when the limit is passed.
+
+### 7.3 Rubric versions
+
+```mermaid
+stateDiagram-v2
+    [*] --> generating: generate (version n)
+    generating --> draft: model answer valid, or keyword fallback
+    generating --> failed: generation failed for good
+    failed --> generating: generate again
+    draft --> draft: edit (PUT)
+    draft --> approved: approve
+    approved --> [*]
+    approved --> draft_next: revise
+    state "draft (version n+1)" as draft_next
+    draft_next --> approved_next: approve
+    state "approved (version n+1, now current)" as approved_next
+```
+
+An approved version is never changed. Scoring uses the highest approved version; several drafts
+may exist and only approval decides which becomes current. An assessment records the rubric id and
+version it used.
+
+### 7.4 Other lifecycles
+
+| Object | States and moves |
+|---|---|
+| Assessment, verification | `pending` to `running` to `done` or `failed`; verification also `skipped` when the mode is `off`; a rerun reuses the row |
+| Interview kit | `generating` to `ready` or `failed`; a regeneration or an edit adds a version; a kit is stale when the assessment or verification is newer than the one it was written from |
+| Interview booking | `booked` to `rescheduled` (a new row replaces it) or `cancelled`; rows are never deleted |
+| Scorecard | `draft` (autosaved) to `submitted` (locked); an admin unlock returns it to `draft` with the reason recorded |
+| Decision | `proposed` to `approved` or `returned` for an offer; `final` for a rejection or a hold |
+| Offer | `sent` to `accepted`, `declined`, `withdrawn` or `expired` |
+| Candidate feedback | `draft` to `approved`; an edit returns it to `draft` |
+| Review request | `open` to `resolved` with outcome `upheld` or `changed` |
+| Job | `draft` to `open` (needs an approved rubric) to `closed` |
