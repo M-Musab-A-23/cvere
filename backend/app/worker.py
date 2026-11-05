@@ -46,9 +46,11 @@ def default_timeouts() -> dict[QueueKind, float]:
         QueueKind.verify: float(settings.job_timeout_verify),
         QueueKind.rank: float(settings.job_timeout_rank),
         QueueKind.interview_kit: float(settings.job_timeout_interview_kit),
+        QueueKind.expire_offers: float(settings.job_timeout_expire_offers),
     }
 
 
+PERIODIC_SECONDS = 600.0  # how often a lane looks for its daily jobs
 IDLE_WAIT_SECONDS = 2.0  # how long an idle worker sleeps before looking at the queue again
 
 
@@ -137,6 +139,7 @@ class JobRunner:
         timeouts: dict[QueueKind, float] | None = None,
         idle_wait: float = IDLE_WAIT_SECONDS,
         name: str = "jobs",
+        periodic: Callable[[Session, datetime], None] | None = None,
     ):
         self.kinds = kinds
         self.handlers = handlers
@@ -146,6 +149,9 @@ class JobRunner:
         self.timeouts = {**default_timeouts(), **(timeouts or {})}
         self.idle_wait = idle_wait
         self.name = name
+        # called now and then with a session and the time, to add the daily jobs of this lane
+        self.periodic = periodic
+        self._last_periodic = float("-inf")
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
@@ -253,10 +259,22 @@ class JobRunner:
         self._thread = threading.Thread(target=self._loop, name=f"cvere-{self.name}", daemon=True)
         self._thread.start()
 
+    def run_periodic(self) -> None:
+        """Let the lane add its daily jobs (a no-op without a `periodic` hook)."""
+        if self.periodic is None:
+            return
+        with self.session_factory() as db:
+            self.periodic(db, self.now())
+            db.commit()
+        wake_workers()
+
     def _loop(self) -> None:
         while not self._stop.is_set():
             self._wake.clear()
             try:
+                if self.periodic and self.clock() - self._last_periodic >= PERIODIC_SECONDS:
+                    self._last_periodic = self.clock()
+                    self.run_periodic()
                 ran = self.run_one() is not None
             except Exception:
                 logger.exception("Worker %s hit an error", self.name)

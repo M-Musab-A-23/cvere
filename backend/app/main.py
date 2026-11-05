@@ -27,6 +27,7 @@ from .routers import (
     interviews,
     jobs,
     notes,
+    offers,
     public,
     public_interviews,
     ranking,
@@ -73,6 +74,8 @@ app.include_router(interviews.router)
 app.include_router(scheduling.router)
 app.include_router(scorecards.router)
 app.include_router(decisions.router)
+app.include_router(offers.router)
+app.include_router(offers.public_router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)

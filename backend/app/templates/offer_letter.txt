@@ -1,0 +1,19 @@
+Offer of employment
+
+Date: {issued_on}
+
+Dear {candidate_name},
+
+We are pleased to offer you the position of {job_title}.
+
+Start date: {start_date}
+Employment type: {employment_type}
+Location: {location}
+Compensation: {compensation_text}
+
+Please let us know by {response_deadline} whether you accept. You can accept or decline on your application page. If we have not heard from you by then, this offer lapses.
+
+This letter summarises the offer. The full terms of employment will be sent with the contract.
+
+Kind regards,
+The hiring team
