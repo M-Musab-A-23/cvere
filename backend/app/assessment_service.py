@@ -12,6 +12,7 @@ from agents.verification.base import VerificationResult
 from .audit import Actor, record
 from .config import settings
 from .db import SessionLocal
+from .errors import redact_paths
 from .models import (
     Application,
     ApplicationStage,
@@ -203,7 +204,7 @@ def fail_assessment(application_id: int, error: str) -> None:
             return
         assessment.status = AssessmentStatus.failed
         assessment.finished_at = _now()
-        assessment.error = error
+        assessment.error = error = redact_paths(error)
         _audit(db, "assessment_failed", application_id, "system", error=error)
         db.commit()
 

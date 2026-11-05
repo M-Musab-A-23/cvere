@@ -7,6 +7,7 @@ from agents.parsing.links import merge_links
 from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
 
+from .errors import redact_paths
 from .models import Application, AuditLog, Profile
 
 PARSED_STATUSES = ("parsed", "partial")
@@ -27,7 +28,7 @@ def finish_parse(
         **profile.model_dump(),
         "raw_text": raw_text,
         "parse_status": status,
-        "parse_error": error,
+        "parse_error": redact_paths(error),
     }
     row.links = [link.model_dump() for link in profile.links]
     if status == "parsed":

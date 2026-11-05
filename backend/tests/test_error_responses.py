@@ -111,6 +111,20 @@ def test_an_error_detail_never_carries_a_path(client, job, monkeypatch):
     assert "[path]" in response.json()["detail"]
 
 
+def test_a_stored_parse_error_never_carries_a_path(client, job, monkeypatch):
+    job_id, pdf = job
+
+    def unreadable(path):
+        raise OSError(f"[Errno 5] Input/output error: '{path}'")
+
+    monkeypatch.setattr("backend.app.routers.applications.extract_text_and_links", unreadable)
+    response = apply(client, job_id, pdf)
+    assert response.status_code == 202
+    detail = client.get(f"/api/applications/{response.json()['id']}").json()
+    assert detail["parse_status"] == "failed"
+    assert detail["parse_error"].startswith("OSError") and "uploads" not in detail["parse_error"]
+
+
 # ---------- body size ----------
 @pytest.fixture
 def small():
