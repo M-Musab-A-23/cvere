@@ -100,4 +100,17 @@ def describe(entry: AuditLog) -> str:
         return f"Scorecard submitted{warned}{_by(entry)}"
     if action == "scorecard_unlocked":
         return f"Scorecard unlocked{_by(entry)}{_reason(entry)}"
+    if action == "candidate_exported_data":
+        return "The candidate downloaded a copy of their data"
+    if action == "candidate_deleted_application":
+        if detail.get("outcome") == "withdrawn":
+            return "The candidate withdrew and deleted their application"
+        return "The candidate deleted their personal data"
+    if action == "application_anonymised":
+        why = {
+            "retention": "the retention period ended",
+            "candidate": "the candidate asked",
+            "archived": "the hired candidate's application was archived",
+        }.get(detail.get("reason"), "of the retention policy")
+        return f"Personal data removed because {why}{_by(entry)}"
     return action.replace("_", " ").capitalize() + _by(entry)

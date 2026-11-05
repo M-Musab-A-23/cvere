@@ -229,6 +229,9 @@ def test_deleting_after_a_decision_anonymises_and_keeps_the_decision(client, fol
         assert decision.proposed_by == case["staff"]["name"]
     assert ("candidate_deleted_application", "candidate") in actions(app_id)
     assert delete("tok-d3").status_code == 404  # the link no longer works
+    texts = [e["text"] for e in client.get(f"/api/applications/{app_id}/timeline").json()]
+    assert "The candidate deleted their personal data" in texts
+    assert "Personal data removed because the candidate asked" in texts
 
 
 def test_deleting_with_an_open_offer_declines_it_first(client, folders):
