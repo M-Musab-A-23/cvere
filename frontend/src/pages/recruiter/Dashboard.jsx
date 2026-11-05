@@ -22,6 +22,7 @@ const KIND_LABELS = {
   assess: "Assessing a CV",
   rank: "Ranking",
   interview_kit: "Preparing an interview kit",
+  expire_offers: "Checking offer deadlines",
 };
 const STAGE_COLUMNS = [
   ["applied", "Applied"],
@@ -79,12 +80,75 @@ function JobCard({ job }) {
 
 function Attention({ attention, isAdmin, onRetry, retrying, retryError }) {
   const { rubrics, flagged, failed_jobs: failed, parse_failed: parseFailed } = attention;
-  const nothing = !rubrics.length && !flagged.length && !failed.length && !parseFailed.length;
+  const offers = attention.offers_awaiting_approval ?? [];
+  const againstPanel = attention.against_panel ?? [];
+  const oldHolds = attention.old_holds ?? [];
+  const reviews = attention.review_requests ?? [];
+  const nothing =
+    !rubrics.length &&
+    !flagged.length &&
+    !failed.length &&
+    !parseFailed.length &&
+    !offers.length &&
+    !againstPanel.length &&
+    !oldHolds.length &&
+    !reviews.length;
   return (
     <section className="card" aria-labelledby="attention-heading">
       <h2 id="attention-heading">Needs attention</h2>
       {nothing && <p className="muted">Nothing needs attention.</p>}
       {retryError && <Alert variant="error">{retryError}</Alert>}
+      {offers.length > 0 && (
+        <div>
+          <h3>Offers waiting for your approval</h3>
+          <ul className="attention-list">
+            {offers.map((o) => (
+              <li key={o.decision_id}>
+                <Link to="/recruiter/approvals">{o.label}</Link> for {o.job_title}, proposed by {o.proposed_by}
+                {o.own && <span className="muted"> (yours: another admin has to approve it)</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {reviews.length > 0 && (
+        <div>
+          <h3>Review requests</h3>
+          <ul className="attention-list">
+            {reviews.map((r) => (
+              <li key={r.review_id}>
+                <Link to="/recruiter/reviews">{r.label}</Link> for {r.job_title}: a candidate asks for a human review
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {againstPanel.length > 0 && (
+        <div>
+          <h3>Decisions against the panel</h3>
+          <ul className="attention-list">
+            {againstPanel.map((d) => (
+              <li key={d.decision_id}>
+                <Link to={`/recruiter/applications/${d.application_id}?tab=decision`}>{d.label}</Link> for {d.job_title}:{" "}
+                <span className="badge badge--warn">Against panel</span> {d.outcome} proposed by {d.proposed_by}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {oldHolds.length > 0 && (
+        <div>
+          <h3>On hold for more than a week</h3>
+          <ul className="attention-list">
+            {oldHolds.map((d) => (
+              <li key={d.decision_id}>
+                <Link to={`/recruiter/applications/${d.application_id}?tab=decision`}>{d.label}</Link> for {d.job_title}, since{" "}
+                {formatDate(d.proposed_at)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {rubrics.length > 0 && (
         <div>
           <h3>Rubrics awaiting approval</h3>

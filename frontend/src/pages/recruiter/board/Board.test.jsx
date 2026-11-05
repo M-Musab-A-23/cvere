@@ -34,7 +34,21 @@ const COLUMNS = [
     sub_labels: { interview_scheduled: "Scheduled", interviewed: "Interviewed" },
     note: "Candidates move here when they book an interview",
   },
-  { key: "decision", label: "Decision", stages: ["decided"], disabled: true, note: "Coming in M8" },
+  {
+    key: "decision",
+    label: "Decision",
+    stages: ["decision_pending", "offered", "hired", "offer_declined", "on_hold"],
+    disabled: false,
+    droppable: false,
+    sub_labels: {
+      decision_pending: "Pending approval",
+      offered: "Offered",
+      hired: "Hired",
+      offer_declined: "Declined",
+      on_hold: "On hold",
+    },
+    note: "Candidates move here when a decision is recorded",
+  },
 ];
 const MOVES = [
   { decision: "shortlist", from: "screened", to: "shortlisted", always_needs_reason: false },
@@ -118,7 +132,7 @@ describe("rules", () => {
 });
 
 describe("Board", () => {
-  it("shows the columns, the future one disabled, and a card in each stage's column", async () => {
+  it("shows all the columns, none disabled, and a card in each stage's column", async () => {
     renderBoard();
     await screen.findByRole("heading", { name: "Lecturer" });
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -129,8 +143,7 @@ describe("Board", () => {
       "Interview",
       "Decision",
     ]);
-    expect(column("decision")).toHaveAttribute("aria-disabled", "true");
-    expect(within(column("decision")).getByText("Coming in M8")).toBeInTheDocument();
+    expect(column("decision")).not.toHaveAttribute("aria-disabled");
     expect(inColumn("screened", "CV-000001")).toBeInTheDocument();
     expect(inColumn("shortlisted", "CV-000003")).toBeInTheDocument();
     expect(inColumn("rejected", "CV-000004")).toBeInTheDocument();
@@ -310,6 +323,48 @@ describe("Consider, with gaps", () => {
   });
 });
 
+describe("the Decision column", () => {
+  const decided = [
+    ...CARDS,
+    card(9, { stage: "decision_pending" }),
+    card(10, { stage: "offered" }),
+    card(11, { stage: "hired" }),
+    card(12, { stage: "offer_declined" }),
+    card(13, { stage: "on_hold" }),
+  ];
+
+  it("is open and labels each card with where the decision stands", async () => {
+    api.board.mockResolvedValue(board(decided));
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000009" });
+    const expected = {
+      9: "Pending approval",
+      10: "Offered",
+      11: "Hired",
+      12: "Declined",
+      13: "On hold",
+    };
+    for (const [id, text] of Object.entries(expected)) {
+      const name = `CV-${String(id).padStart(6, "0")}`;
+      expect(within(inColumn("decision", name)).getByText(text)).toBeInTheDocument();
+    }
+    expect(column("decision")).not.toHaveAttribute("aria-disabled");
+    expect(within(column("decision")).getByText("Candidates move here when a decision is recorded")).toBeInTheDocument();
+  });
+
+  it("refuses a drag into it: a decision moves candidates there", async () => {
+    api.board.mockResolvedValue(board(decided));
+    vi.spyOn(api, "decide");
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000003" });
+    act(() => dnd.props.onDragStart({ active: { id: 3 } }));
+    expect(column("decision")).toHaveAttribute("aria-disabled", "true");
+    act(() => dnd.props.onDragEnd({ active: { id: 3 }, over: { id: "decision" } }));
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole("option", { name: "Decision" })).toEqual([]);
+  });
+});
+
 describe("the Interview column", () => {
   const withInterviews = [
     ...CARDS,
@@ -328,7 +383,6 @@ describe("the Interview column", () => {
     expect(within(interviewed).getByText("Interviewed")).toBeInTheDocument();
     expect(within(column("interview")).getByText("Candidates move here when they book an interview")).toBeInTheDocument();
     expect(column("interview")).not.toHaveAttribute("aria-disabled");
-    expect(within(column("decision")).getByText("Coming in M8")).toBeInTheDocument();
   });
 
   it("refuses a drag into it: a booking moves candidates there", async () => {

@@ -217,6 +217,7 @@ describe("tabs", () => {
       "Verification",
       "CV",
       "Interviews",
+      "Decision",
       "Notes",
       "Timeline",
     ]);

@@ -13,6 +13,8 @@ import Submitted from "./pages/candidate/Submitted.jsx";
 import Activity from "./pages/recruiter/Activity.jsx";
 import Board from "./pages/recruiter/board/Board.jsx";
 import Dashboard from "./pages/recruiter/Dashboard.jsx";
+import Approvals from "./pages/recruiter/decision/Approvals.jsx";
+import ReviewRequests from "./pages/recruiter/decision/ReviewRequests.jsx";
 import CandidatePage from "./pages/recruiter/candidate/CandidatePage.jsx";
 import InterviewPage from "./pages/recruiter/interviews/InterviewPage.jsx";
 import MyInterviews from "./pages/recruiter/interviews/MyInterviews.jsx";
@@ -65,6 +67,7 @@ export default function App() {
           <Route path="/recruiter/jobs/:jobId/board" element={<Board />} />
           <Route path="/recruiter/activity" element={<Activity />} />
           <Route path="/recruiter/jobs/new" element={<NewJob />} />
+          <Route path="/recruiter/reviews" element={<ReviewRequests />} />
         </Route>
         <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
         <Route path="/recruiter/applications/:applicationId" element={<CandidatePage />} />
@@ -72,6 +75,7 @@ export default function App() {
         <Route path="/recruiter/interviews/:bookingId" element={<InterviewPage />} />
         <Route element={<RequireAuth roles={["admin"]} />}>
           <Route path="/recruiter/users" element={<Users />} />
+          <Route path="/recruiter/approvals" element={<Approvals />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/careers" replace />} />

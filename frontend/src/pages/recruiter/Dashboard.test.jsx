@@ -101,6 +101,37 @@ describe("Dashboard", () => {
     expect(within(section).getByText(/Model timed out/)).toBeInTheDocument();
   });
 
+  it("lists offers to approve, decisions against the panel, old holds and review requests", async () => {
+    const base = { application_id: 21, label: "CV-000021", job_id: 7, job_title: "Lecturer in Computing" };
+    api.dashboard.mockResolvedValue(
+      dashboard({
+        attention: {
+          rubrics: [],
+          flagged: [],
+          failed_jobs: [],
+          parse_failed: [],
+          offers_awaiting_approval: [{ ...base, decision_id: 1, proposed_by: "Rae Recruiter", own: false }],
+          against_panel: [{ ...base, application_id: 22, label: "CV-000022", decision_id: 2, outcome: "offer", proposed_by: "Rae Recruiter" }],
+          old_holds: [{ ...base, application_id: 23, label: "CV-000023", decision_id: 3, proposed_at: "2026-11-01T09:00:00" }],
+          review_requests: [{ ...base, application_id: 24, label: "CV-000024", review_id: 4 }],
+        },
+      })
+    );
+    renderDashboard("admin");
+    const section = (await screen.findByRole("heading", { name: "Needs attention" })).closest("section");
+    expect(within(section).getByText("Offers waiting for your approval")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "CV-000021" })).toHaveAttribute("href", "/recruiter/approvals");
+    expect(within(section).getByText("Decisions against the panel")).toBeInTheDocument();
+    expect(within(section).getByText("Against panel")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "CV-000022" })).toHaveAttribute(
+      "href",
+      "/recruiter/applications/22?tab=decision"
+    );
+    expect(within(section).getByText("On hold for more than a week")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "CV-000024" })).toHaveAttribute("href", "/recruiter/reviews");
+    expect(within(section).queryByText("Nothing needs attention.")).not.toBeInTheDocument();
+  });
+
   it("lets an admin retry a failed job", async () => {
     vi.spyOn(api, "retryJob").mockResolvedValue({ id: 31, status: "queued" });
     const user = userEvent.setup();

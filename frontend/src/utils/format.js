@@ -23,3 +23,15 @@ export function formatElapsed(seconds) {
   const rest = String(seconds % 60).padStart(2, "0");
   return `${minutes}:${rest}`;
 }
+
+export function formatDateTime(value) {
+  const date = parseServerDate(value);
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
