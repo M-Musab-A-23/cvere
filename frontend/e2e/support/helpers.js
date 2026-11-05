@@ -1,0 +1,133 @@
+// Shared helpers for the end-to-end scenarios.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { expect } from "@playwright/test";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const USERS = JSON.parse(fs.readFileSync(path.join(here, "..", "users.json"), "utf-8"));
+const STACK_DIR = process.env.E2E_DIR || path.join(here, "..", ".stack");
+const STATE_FILE = path.join(STACK_DIR, "state.json");
+
+// ---------- state shared by the scenario files (they run in order, one at a time) ----------
+export function readState() {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, "utf-8"));
+  } catch {
+    return {};
+  }
+}
+
+export function saveState(values) {
+  const next = { ...readState(), ...values };
+  fs.mkdirSync(STACK_DIR, { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify(next, null, 2));
+  return next;
+}
+
+export function needState(...keys) {
+  const state = readState();
+  const missing = keys.filter((key) => state[key] === undefined);
+  if (missing.length) {
+    throw new Error(`An earlier scenario did not record: ${missing.join(", ")}`);
+  }
+  return state;
+}
+
+// ---------- accounts ----------
+export async function login(page, who) {
+  const user = USERS[who];
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password").fill(user.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/recruiter/);
+  return user;
+}
+
+export async function logout(page) {
+  await page.getByRole("button", { name: /log out|sign out/i }).click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
+// ---------- accessibility ----------
+// Fails on serious or critical violations of WCAG 2.1 A and AA; minor and moderate ones are
+// attached to the report.
+export async function checkA11y(page, testInfo, name) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const blocking = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+  await testInfo.attach(`axe-${name}.json`, {
+    body: JSON.stringify(results.violations, null, 2),
+    contentType: "application/json",
+  });
+  const summary = blocking
+    .map((v) => `${v.impact} ${v.id}: ${v.help}\n  ${v.nodes.map((n) => n.target.join(" ")).join("\n  ")}`)
+    .join("\n");
+  expect(blocking, `Accessibility violations on ${name}:\n${summary}`).toEqual([]);
+}
+
+// ---------- a CV as a real PDF ----------
+// A one-page PDF with the lines in Helvetica: selectable text, which the backend's pdfplumber
+// reads like any CV.
+export function makePdf(lines) {
+  const escape = (text) => text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const body = ["BT", "/F1 11 Tf", "14 TL", "56 780 Td"];
+  for (const line of lines) body.push(`(${escape(line)}) Tj`, "T*");
+  body.push("ET");
+  const stream = body.join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [];
+  objects.forEach((object, i) => {
+    offsets.push(Buffer.byteLength(pdf, "latin1"));
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+// ---------- the two candidates (their profiles are fixtures of the fake model server) ----------
+export const CANDIDATES = {
+  strong: {
+    name: "Ayesha Raza",
+    email: "ayesha.raza@example.com",
+    cv: [
+      "Ayesha Raza",
+      "ayesha.raza@example.com",
+      "Senior Backend Engineer, Northwind Pay, Jan 2020 to Present",
+      "Built the payments platform in Python with FastAPI and PostgreSQL, deployed with Docker.",
+      "Backend Engineer, Blue Harbor, Jul 2018 to Dec 2019",
+      "Project: Ledger API, an open source REST API in Python with tests.",
+      "BS Software Engineering, City Engineering College, 2014 to 2018",
+      "Skills: Python, FastAPI, PostgreSQL, Docker, Git",
+    ],
+  },
+  weak: {
+    name: "Bilal Khan",
+    email: "bilal.khan@example.com",
+    cv: [
+      "Bilal Khan",
+      "bilal.khan@example.com",
+      "BS Computer Science, Valley Institute, 2021 to 2025",
+      "Project: Notes app, a small notes app made in a course.",
+      "Skills: Python, Excel",
+    ],
+  },
+};
+
+// Poll a check until it passes (the queue works in the background).
+export async function eventually(fn, { timeout = 60_000, interval = 1_000, message } = {}) {
+  await expect.poll(fn, { timeout, intervals: [interval], message }).toBeTruthy();
+}
