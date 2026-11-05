@@ -19,6 +19,15 @@ const OFFER = {
   decline_reasons: ["Accepted another offer", "Compensation", "Prefer not to say"],
 };
 
+const RETENTION = {
+  retention_days: 180,
+  removal_date: null,
+  text: "We keep your personal details and your CV until 180 days after this job closes, and then remove them.",
+  can_export: true,
+  can_delete: true,
+  delete_effect: "withdraw",
+};
+
 function status(extra = {}) {
   return {
     job_title: "Backend engineer",
@@ -28,6 +37,7 @@ function status(extra = {}) {
     offer: null,
     feedback: null,
     review: { can_request: false, max_message: 1000, status: null },
+    retention: RETENTION,
     ...extra,
   };
 }
@@ -245,5 +255,97 @@ describe("the self-identification section", () => {
     vi.spyOn(api, "applicationStatus").mockResolvedValue(status());
     renderPage();
     expect(await screen.findByRole("region", { name: "Help us check our process is fair" })).toBeInTheDocument();
+  });
+});
+
+describe("your data", () => {
+  it("states the retention period in plain language", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(status());
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Your data" });
+    expect(within(card).getByText(/until 180 days after this job closes, and then remove them/)).toBeInTheDocument();
+  });
+
+  it("downloads a copy of the data only after a confirmation that says what is left out", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(status());
+    vi.spyOn(api, "exportMyData").mockResolvedValue({ reference: "CV-000001", submitted: {} });
+    const user = userEvent.setup();
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Your data" });
+    await user.click(within(card).getByRole("button", { name: "Download my data" }));
+    expect(api.exportMyData).not.toHaveBeenCalled();
+    const confirm = screen.getByRole("group", { name: "Confirm download" });
+    expect(confirm).toHaveTextContent(/internal notes, other candidates, or the names and scores of interviewers/);
+    await user.click(within(confirm).getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("group", { name: "Confirm download" })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Download my data" }));
+    await user.click(screen.getByRole("button", { name: "Yes, download" }));
+    await waitFor(() => expect(api.exportMyData).toHaveBeenCalledWith("tok"));
+    expect(await screen.findByText(/A copy of your data has been downloaded/)).toBeInTheDocument();
+  });
+
+  it("before a decision, says that deleting withdraws the application, and needs the box ticked", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(status());
+    vi.spyOn(api, "deleteMyApplication").mockResolvedValue({
+      outcome: "withdrawn",
+      message: "Your application has been withdrawn and your personal data removed.",
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Delete my application" }));
+    const confirm = screen.getByRole("group", { name: "Confirm deletion" });
+    expect(confirm).toHaveTextContent(/withdraws your application/);
+    expect(confirm).toHaveTextContent(/cannot be undone/);
+    const yes = within(confirm).getByRole("button", { name: "Yes, delete my application" });
+    expect(yes).toBeDisabled();
+    await user.click(within(confirm).getByLabelText("I understand that this cannot be undone"));
+    await user.click(yes);
+    await waitFor(() => expect(api.deleteMyApplication).toHaveBeenCalledWith("tok"));
+    const done = await screen.findByRole("region", { name: "Application deleted" });
+    expect(done).toHaveTextContent("Your application has been withdrawn and your personal data removed.");
+    expect(screen.queryByRole("region", { name: "Your data" })).not.toBeInTheDocument();
+  });
+
+  it("after a decision, says the decision is kept without the candidate's details", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(
+      status({ stage_label: "Decision made", retention: { ...RETENTION, delete_effect: "anonymise" } })
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Delete my application" }));
+    const confirm = screen.getByRole("group", { name: "Confirm deletion" });
+    expect(confirm).toHaveTextContent(/The decision on your application is kept without your details/);
+    expect(confirm).not.toHaveTextContent(/withdraws/);
+  });
+
+  it("shows a refusal and keeps the page", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(status());
+    vi.spyOn(api, "deleteMyApplication").mockRejectedValue(new Error("This application has already been deleted"));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Delete my application" }));
+    await user.click(screen.getByLabelText("I understand that this cannot be undone"));
+    await user.click(screen.getByRole("button", { name: "Yes, delete my application" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("already been deleted");
+    expect(screen.getByRole("region", { name: "Your data" })).toBeInTheDocument();
+  });
+
+  it("offers no delete button to a hired candidate", async () => {
+    vi.spyOn(api, "applicationStatus").mockResolvedValue(
+      status({
+        stage_label: "Offer accepted",
+        retention: {
+          ...RETENTION,
+          can_delete: false,
+          delete_effect: null,
+          text: "Because you accepted an offer, your application is kept with your employment records until an administrator archives it.",
+        },
+      })
+    );
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Your data" });
+    expect(within(card).getByText(/kept with your employment records/)).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Delete my application" })).not.toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Download my data" })).toBeInTheDocument();
   });
 });

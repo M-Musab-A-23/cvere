@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Alert from "../../components/Alert.jsx";
 import { Loading } from "../../components/Spinner.jsx";
@@ -5,6 +6,7 @@ import { api } from "../../api.js";
 import { formatDate } from "../../utils/format.js";
 import useLoad from "../../utils/useLoad.js";
 import BookInterview from "./BookInterview.jsx";
+import DataRightsCard from "./DataRightsCard.jsx";
 import { FeedbackCard, ReviewCard } from "./DecisionCards.jsx";
 import OfferCard from "./OfferCard.jsx";
 import SelfIdCard from "./SelfIdCard.jsx";
@@ -25,6 +27,21 @@ const STEP_OF_LABEL = {
 export default function StatusPage() {
   const { token } = useParams();
   const { data, error, loading, reload } = useLoad(() => api.applicationStatus(token), [token]);
+  const [deleted, setDeleted] = useState(null);
+
+  // Once deleted the link no longer works, so the page shows only the confirmation.
+  if (deleted)
+    return (
+      <div className="page--narrow" style={{ margin: "0 auto" }}>
+        <h1>Application status</h1>
+        <section className="card stack" aria-label="Application deleted">
+          <h2>Your application has been deleted</h2>
+          <Alert variant="success">{deleted.message}</Alert>
+          <p className="muted">This status link no longer works.</p>
+        </section>
+        <Link to="/careers">Open positions</Link>
+      </div>
+    );
 
   if (loading && !data) return <Loading />;
   if (error && !data)
@@ -72,6 +89,7 @@ export default function StatusPage() {
       <BookInterview token={token} interviews={data.interviews} onChanged={reload} />
       <ReviewCard token={token} review={data.review} onChanged={reload} />
       <SelfIdCard token={token} />
+      <DataRightsCard token={token} retention={data.retention} onDeleted={setDeleted} />
     </div>
   );
 }

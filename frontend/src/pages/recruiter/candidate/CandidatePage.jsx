@@ -41,6 +41,7 @@ const STAGE_LABELS = {
   hired: "Hired",
   offer_declined: "Offer declined",
   on_hold: "On hold",
+  withdrawn: "Withdrawn",
 };
 const STAFF_TABS = [
   ["overview", "Overview"],
