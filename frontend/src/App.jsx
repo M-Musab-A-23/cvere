@@ -4,6 +4,7 @@ import Login from "./auth/Login.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
 import Layout from "./components/Layout.jsx";
 import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
+import DataRetention from "./pages/admin/DataRetention.jsx";
 import Fairness from "./pages/admin/Fairness.jsx";
 import Users from "./pages/admin/Users.jsx";
 import ApplyForm from "./pages/candidate/ApplyForm.jsx";
@@ -78,6 +79,7 @@ export default function App() {
           <Route path="/recruiter/users" element={<Users />} />
           <Route path="/recruiter/approvals" element={<Approvals />} />
           <Route path="/recruiter/fairness" element={<Fairness />} />
+          <Route path="/recruiter/retention" element={<DataRetention />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/careers" replace />} />
