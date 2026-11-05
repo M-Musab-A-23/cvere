@@ -1,0 +1,73 @@
+name: Setup scripts
+
+# Runs the setup scripts for real, twice each (the second run must find everything in place), on
+# Linux with bash and on Windows with PowerShell, and lints them.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/*.sh"
+      - "scripts/*.ps1"
+      - "backend/requirements*.txt"
+      - "frontend/package-lock.json"
+      - ".env.example"
+      - ".github/workflows/scripts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/*.sh"
+      - "scripts/*.ps1"
+      - ".github/workflows/scripts.yml"
+
+concurrency:
+  group: scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup-scripts:
+    name: setup-scripts (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lint the shell scripts
+        if: runner.os == 'Linux'
+        run: shellcheck --severity=warning scripts/*.sh
+
+      - name: Parse the PowerShell scripts
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem scripts/*.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $failed = $true; $errors | ForEach-Object { Write-Host "$($file.Name): $_" } }
+          }
+          if ($failed) { exit 1 }
+
+      - name: setup.sh, first run
+        if: runner.os == 'Linux'
+        run: bash scripts/setup.sh
+      - name: setup.sh, second run
+        if: runner.os == 'Linux'
+        run: bash scripts/setup.sh
+
+      - name: setup.ps1, first run
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+      - name: setup.ps1, second run
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
