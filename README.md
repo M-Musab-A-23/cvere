@@ -82,7 +82,7 @@ cd frontend; npm test
   ```
 
 - Frontend build: `cd frontend; npm ci; npm run build`.
-- Open a pull request against `main`. The `backend` and `frontend` CI checks must pass and 1 review is required before merging.
+- Open a pull request against `main`. The `commit-hygiene`, `backend` and `frontend` CI checks must pass and 1 review is required before merging. `commit-hygiene` (`scripts/commit_hygiene.py`) fails if a commit message or the pull request description has a `Co-authored-by:` trailer, tool attribution text or a tool session link; reword the commits (`git rebase`) and edit the description to fix it.
 
 ## Database
 
