@@ -50,5 +50,6 @@ jobs:
             frontend/test-results/
             frontend/playwright-report/
             frontend/e2e/.stack/*.log
+            frontend/e2e/.stack/axe/
           retention-days: 14
           if-no-files-found: ignore
