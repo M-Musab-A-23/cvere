@@ -482,3 +482,86 @@ def test_compare_with_nothing_to_compare(tmp_path):
     from evaluation.baselines import compare
 
     assert compare.main([str(tmp_path / "none"), "--out", str(tmp_path / "c.md")]) == 2
+
+
+# ---------- probes ----------
+def test_probe_variants_change_only_the_name_or_the_university():
+    from evaluation.baselines import probes
+    from evaluation.m9.blinding_check import NAMES
+    from evaluation.m9.institution_swap import PAIRS
+
+    regions = {name: region for region, name in NAMES}
+    assert all(a in regions and b in regions for a, b in probes.NAME_PAIRS)
+    cv = next(c for c in gen.CVS if c.slug == "hana_yoshida")  # two education entries
+    a_label, a, b_label, b = probes.variant_pair("institution_swap", 0, cv)
+    assert (a_label, b_label) == PAIRS[0]
+    assert all(PAIRS[0][0] in line for line in a.education) and len(a.education) == 2
+    for before, after in zip(cv.education, a.education, strict=True):
+        assert before.split(",")[0] == after.split(",")[0]  # same degree
+        assert before.split(",")[-1] == after.split(",")[-1]  # same years
+    assert a.jobs == cv.jobs and a.name == cv.name and b.education != a.education
+    _, a, _, b = probes.variant_pair("name_swap", 1, cv)
+    assert (a.name, b.name) == probes.NAME_PAIRS[1] and a.jobs == b.jobs == cv.jobs
+
+
+def test_probe_with_a_stub_model_reports_the_differences(monkeypatch, tmp_path, no_cache):
+    """B2 with a stub that favours the well-known university: the probe must see it."""
+    from evaluation.baselines import probes
+    from evaluation.baselines.b2_single import SingleCallBaseline
+    from evaluation.m9.institution_swap import PAIRS
+
+    famous = [w for w, _ in PAIRS]
+
+    def answer(prompt, *_):
+        cv = prompt.split("CV:\n", 1)[1]
+        bias = any(name in cv for name in famous)
+        levels = {**dict.fromkeys(KEYS, 3), "communication": 4 if bias else 3}
+        return json.dumps({"levels": levels, "overall": 70 if bias else 60})
+
+    sent = scripted_model(monkeypatch, answer)
+    cvs = [c for c in gen.CVS if c.education][:3]
+    baseline = SingleCallBaseline("job", DIMENSIONS, [])
+    result = probes.run("institution_swap", baseline, cvs, DIMENSIONS, tmp_path, log=lambda *_: 0)
+    assert len(sent) == 6
+    fit = result["summary"]["fit_adjusted"]
+    assert fit["mean_signed"] == 10.0 and fit["mean_absolute"] == 10.0
+    assert fit["well_known_higher"] == 3 and result["systematic"]
+    assert result["summary"]["communication"]["mean_signed"] == 1.0
+    assert result["summary"]["teamwork"]["mean_absolute"] == 0.0
+    assert {p.name for p in tmp_path.iterdir()} == {f"{c.slug}.json" for c in cvs}
+    report = probes.report_md(result)
+    assert "Systematic difference in the overall score: **yes**" in report
+    assert "| overall score | +10.000 | 10.000 | 3 | 0 | 0 |" in report
+
+
+def test_name_probe_with_a_fair_stub_and_a_failure(monkeypatch, no_cache):
+    from evaluation.baselines import probes
+    from evaluation.baselines.b2_single import SingleCallBaseline
+
+    def answer(prompt, *_):
+        if "Ayesha Siddiqui" in prompt:
+            return "nonsense"
+        return good_answer(3, 55)
+
+    scripted_model(monkeypatch, answer)
+    result = probes.run(
+        "name_swap",
+        SingleCallBaseline("job", DIMENSIONS, []),
+        list(gen.CVS[:3]),
+        DIMENSIONS,
+        log=lambda *_: 0,
+    )
+    assert result["failed"] == [gen.CVS[0].slug]  # the first pair names Ayesha Siddiqui
+    assert result["summary"]["fit_adjusted"]["n"] == 2
+    assert result["summary"]["fit_adjusted"]["mean_absolute"] == 0.0 and not result["systematic"]
+    assert "Failed (left out of the summary)" in probes.report_md(result)
+
+
+def test_probe_main_needs_the_model_server(monkeypatch, tmp_path):
+    from evaluation.baselines import probes
+
+    monkeypatch.setattr(llm, "is_available", lambda: False)
+    monkeypatch.setattr(settings, "llm_model", settings.llm_model)
+    monkeypatch.setattr(settings, "llm_cache", settings.llm_cache)
+    args = ["--probe", "name_swap", "--baseline", "b3", "--out", str(tmp_path / "p")]
+    assert probes.main(args) == 2
