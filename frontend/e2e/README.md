@@ -30,6 +30,7 @@ The files run in order, one at a time, and share one job and two candidates (`.s
 | `06-decision` | propose an offer, the proposer cannot approve it, another admin approves, the offer is sent and accepted; a rejection with feedback, a human review request and its resolution |
 | `07-permissions` | an interviewer cannot open recruiter pages or their data; logging out returns to `/login` |
 | `08-fairness-report` | the admin's fairness monitor |
+| `09-privacy` | security headers on the API; a candidate downloads their data, deletes the application before any decision (withdrawn) and the status link stops working |
 
 Every main page (careers, job, apply, status, login, dashboard, ranking, board, candidate page, interviews, decision tab, approvals, review requests, fairness) is checked with [axe](https://github.com/dequelabs/axe-core) for WCAG 2.1 A and AA; a serious or critical violation fails the test. All violations, of any impact, are attached to the HTML report.
 

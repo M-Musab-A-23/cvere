@@ -62,6 +62,12 @@ test("the apply form explains what is missing, then accepts a PDF", async ({ pag
   await expect(page.getByLabel("Full name")).toBeFocused();
   await expect(page.getByLabel("Full name")).toHaveAttribute("aria-invalid", "true");
 
+  // The consent text says how long the data is kept and which rights the candidate has.
+  const consent = page.locator(".consent-text");
+  await expect(consent).toContainText("180 days after this role closes");
+  await expect(consent).toContainText("download a copy of your data");
+  await expect(consent).toContainText("delete your application whenever you wish");
+
   await page.getByLabel("Email").fill("not-an-email");
   await page.getByLabel("GitHub").fill("not a link");
   await page.getByRole("button", { name: "Submit application" }).click();
@@ -76,6 +82,10 @@ test("the apply form explains what is missing, then accepts a PDF", async ({ pag
   await page.getByRole("link", { name: "Open your status page" }).click();
   await expect(page.getByRole("heading", { name: "Application status" })).toBeVisible();
   await expect(page.getByText(jobTitle)).toBeVisible();
+  const yourData = page.getByRole("region", { name: "Your data" });
+  await expect(yourData).toContainText("until 180 days after this job closes");
+  await expect(yourData.getByRole("button", { name: "Download my data" })).toBeVisible();
+  await expect(yourData.getByRole("button", { name: "Delete my application" })).toBeVisible();
   await checkA11y(page, testInfo, "status");
 });
 
