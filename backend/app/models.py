@@ -798,6 +798,36 @@ class CandidateFeedback(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class ReviewStatus(str, enum.Enum):
+    open = "open"
+    resolved = "resolved"
+
+
+class ReviewOutcome(str, enum.Enum):
+    upheld = "upheld"
+    changed = "changed"
+
+
+class ReviewRequest(Base):
+    """A candidate's request for a person to review the decision on their application (M8).
+    One per application. A resolution needs a response, which the candidate sees; "changed"
+    reopens the application so that a new decision can be made through the normal flow."""
+
+    __tablename__ = "review_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[ReviewStatus] = mapped_column(
+        enum_column(ReviewStatus), default=ReviewStatus.open
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    resolved_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    resolved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    outcome: Mapped[ReviewOutcome | None] = mapped_column(enum_column(ReviewOutcome), nullable=True)
+    response: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 # ---------- recruiter notes ----------
 class NoteVisibility(str, enum.Enum):
     team = "team"  # the only kind: notes are never shown to the candidate

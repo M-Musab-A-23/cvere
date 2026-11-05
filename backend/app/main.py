@@ -32,6 +32,7 @@ from .routers import (
     public,
     public_interviews,
     ranking,
+    reviews,
     rubrics,
     scheduling,
     scorecards,
@@ -78,6 +79,8 @@ app.include_router(decisions.router)
 app.include_router(feedback.router)
 app.include_router(offers.router)
 app.include_router(offers.public_router)
+app.include_router(reviews.router)
+app.include_router(reviews.public_router)
 app.include_router(dashboard.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)
