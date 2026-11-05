@@ -148,6 +148,7 @@ def test_an_offer_waits_for_an_admin_other_than_the_proposer(client):
     pending = client.get("/api/decisions/pending").json()
     assert [p["id"] for p in pending] == [offer["id"]]
     assert pending[0]["proposed_by"] == recruiter["name"] and pending[0]["open_issues"] == []
+    assert pending[0]["cv_fit"] is not None and pending[0]["combined_fit"] > 0
     approved = client.post(f"/api/decisions/{offer['id']}/approve", json={"note": "Go ahead."})
     assert approved.status_code == 200, approved.text
     assert (
