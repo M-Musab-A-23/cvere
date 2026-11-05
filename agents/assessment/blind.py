@@ -63,6 +63,16 @@ _PRONOUNS = {
     "herself": "themselves",
 }
 _PRONOUN_RE = re.compile(rf"\b({'|'.join(_PRONOUNS)})\b", re.IGNORECASE)
+# "her" is an object, not a possessive, when a function word, punctuation or the end follows it
+# ("ask her for help", "thanked her."): it becomes "them", as "him" does, so the blinded text
+# does not show which pronoun was there.
+_HER_OBJECT = re.compile(
+    r"\b(her)\b(?=\s*(?:[.,;:!?)\]]|$)|\s+(?:for|to|as|and|or|but|nor|in|on|at|with|from|by|"
+    r"about|into|onto|over|under|after|before|during|through|that|if|when|while|because|so|"
+    r"the|a|an|this|these|those|how|what|why|up|out|off|back|again|too|also|well|once|"
+    r"twice|first|last|every|each|some|all|both)\b)",
+    re.IGNORECASE,
+)
 
 # Words in a model rationale that must not drive a score.
 _PROTECTED_RATIONALE = re.compile(
@@ -179,6 +189,7 @@ def blind_text(text: str, identity: Identity) -> str:
     text = _TITLES.sub("", text)
     text = _TITLES.sub("", text)
     text = _GENDER_WORDS.sub("", text)
+    text = _HER_OBJECT.sub(lambda m: _match_case("them", m.group(1)), text)
     text = _PRONOUN_RE.sub(lambda m: _match_case(_PRONOUNS[m.group(1).lower()], m.group(1)), text)
 
     for marker, institution in kept.items():
