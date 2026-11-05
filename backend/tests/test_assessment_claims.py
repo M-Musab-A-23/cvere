@@ -319,3 +319,46 @@ def test_a_long_claim_blinds_to_the_same_text_whichever_pronoun_it_has(index):
 def test_the_stored_claim_is_still_cut_to_the_limit_before_blinding():
     claim = extract_claims(_long_profile("she"))[0]
     assert len(claim.text.split("Described work: ", 1)[1]) <= 400
+
+
+ORG_PROFILE = {
+    "name": "Ana Costa",
+    "education": [{"institution": "Instituto Costa Pereira", "degree": "BSc"}],
+    "experience": [{"title": "Engineer", "organization": "Costa e Filhos"}],
+    "certifications": [{"name": "Cloud Practitioner", "issuer": "Costa Training"}],
+}
+
+
+def test_a_surname_stays_inside_organisation_names_but_not_in_free_text():
+    identity = Identity.from_profile(ORG_PROFILE)
+    texts = {c.id: c.text for c in blind_claims(extract_claims(ORG_PROFILE), identity)}
+    assert "at Instituto Costa Pereira" in texts["edu-0"]
+    assert "at Costa e Filhos" in texts["exp-0"]
+    assert "from Costa Training" in texts["cert-0"]
+    assert (
+        blind_text("Reference: Costa wrote this.", identity)
+        == "Reference: the candidate wrote this."
+    )
+
+
+def test_the_full_name_and_first_name_are_still_removed_inside_organisation_names():
+    profile = {
+        **ORG_PROFILE,
+        "experience": [
+            {"title": "Engineer", "organization": "Ana Costa Consulting"},
+            {"title": "Analyst", "organization": "Ana Pereira Ltd"},
+        ],
+    }
+    identity = Identity.from_profile(profile)
+    texts = {c.id: c.text for c in blind_claims(extract_claims(profile), identity)}
+    assert texts["exp-0"] == "Worked as Engineer at the candidate Consulting."
+    assert texts["exp-1"] == "Worked as Analyst at the candidate Pereira Ltd."
+
+
+def test_changing_only_the_name_does_not_change_prompts_with_a_family_business():
+    prompts = []
+    for name in ("Ana Costa", "Wei Zhang"):
+        profile = {**ORG_PROFILE, "name": name}
+        identity = Identity.from_profile(profile)
+        prompts.append([c.text for c in blind_claims(extract_claims(profile), identity)])
+    assert prompts[0] == prompts[1]
