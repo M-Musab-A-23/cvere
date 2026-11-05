@@ -1,0 +1,26 @@
+# Keep the build context small, and keep secrets and candidate data out of the images.
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+frontend/dist
+data
+models
+*.db
+*.sqlite3
+.env
+*.env
+!.env.example
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+docs
+evaluation
+backend/tests
+*.gguf
+*.safetensors
+*.bin

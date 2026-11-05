@@ -1,0 +1,30 @@
+# The CVere API: FastAPI on uvicorn, with the background workers in the same process.
+# On start it runs the migrations, then serves on port 8000. See docs/docker.md.
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# The requirements first, so a code change does not reinstall them.
+COPY backend/requirements.txt backend/requirements.txt
+RUN pip install -r backend/requirements.txt
+
+COPY alembic.ini pyproject.toml ./
+COPY agents agents
+COPY backend backend
+COPY scripts scripts
+
+# Uploaded CVs, offer letters and caches live in /app/data (a volume in docker-compose.yml).
+RUN useradd --create-home --uid 1000 cvere && mkdir -p /app/data && chown cvere:cvere /app/data
+USER cvere
+
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+
+# The server refuses to start on a database that is not at the newest revision, so migrate first.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
