@@ -771,6 +771,33 @@ class Offer(Base):
     withdraw_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class FeedbackStatus(str, enum.Enum):
+    draft = "draft"  # prepared or edited; the candidate sees nothing
+    approved = "approved"  # a recruiter approved it; it is on the status page
+
+
+class CandidateFeedback(Base):
+    """Feedback for a candidate rejected after the interviews (M8): two strengths and two
+    development areas, generated from the decision packet and edited by a recruiter. Shown on the
+    status page only once approved; an edit sends it back to draft."""
+
+    __tablename__ = "candidate_feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), unique=True)
+    decision_id: Mapped[int] = mapped_column(ForeignKey("decisions.id"))
+    # [{"dimension_key", "name", "text"}]
+    strengths: Mapped[list] = mapped_column(JSON, default=list)
+    development: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[FeedbackStatus] = mapped_column(
+        enum_column(FeedbackStatus), default=FeedbackStatus.draft
+    )
+    edited: Mapped[bool] = mapped_column(Boolean, default=False)
+    prepared_by: Mapped[str] = mapped_column(String(200))
+    prepared_at: Mapped[datetime] = mapped_column(DateTime)
+    approved_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 # ---------- recruiter notes ----------
 class NoteVisibility(str, enum.Enum):
     team = "team"  # the only kind: notes are never shown to the candidate

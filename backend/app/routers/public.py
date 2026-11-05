@@ -124,6 +124,7 @@ def application_by_token(db: Session, token: str) -> Application:
 
 @router.get("/applications/status/{token}")
 def application_status(token: str, db: Session = Depends(get_db)):
+    from ..feedback_service import candidate_feedback, feedback_of
     from ..offer_service import offer_of
     from .offers import candidate_offer
     from .public_interviews import interviews_out
@@ -137,4 +138,5 @@ def application_status(token: str, db: Session = Depends(get_db)):
         "stage_label": stage_label(application),
         "interviews": interviews_out(db, application),
         "offer": candidate_offer(offer, token),
+        "feedback": candidate_feedback(feedback_of(db, application.id)),
     }
