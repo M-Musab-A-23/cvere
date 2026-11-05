@@ -1,8 +1,12 @@
 """Check a publication claim against Crossref (DOI) or arXiv (identifier)."""
 
 import re
-import xml.etree.ElementTree as ET
 from urllib.parse import quote
+
+# The reply comes from the network: defusedxml refuses entity expansion (billion laughs) and
+# external entities, which the standard library parser would process.
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import ParseError, fromstring
 
 from agents.assessment.claims import Claim
 
@@ -145,10 +149,10 @@ class PublicationVerifier:
         if reply.status != 200:
             return unverifiable(f"arXiv answered with status {reply.status}")
         try:
-            entry = ET.fromstring(reply.body).find(f"{_ATOM}entry")
+            entry = fromstring(reply.body).find(f"{_ATOM}entry")
             found = " ".join((entry.findtext(f"{_ATOM}title") or "").split())
             names = [a.findtext(f"{_ATOM}name") or "" for a in entry.findall(f"{_ATOM}author")]
-        except (ET.ParseError, AttributeError):
+        except (ParseError, DefusedXmlException, AttributeError):
             return unverifiable("arXiv has no record for this identifier")
         if not found or found.lower() == "error":
             return unverifiable("arXiv has no record for this identifier")

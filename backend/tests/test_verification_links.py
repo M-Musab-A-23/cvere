@@ -3,6 +3,7 @@
 from datetime import date
 
 import httpx
+import pytest
 import respx
 
 from agents.assessment.claims import extract_claims
@@ -413,6 +414,25 @@ def test_arxiv_unknown_id_or_broken_xml_is_unverifiable():
     assert one(run(paper)[0], "pub-0", "publication").verdict == "unverifiable"
     respx.get("https://export.arxiv.org/api/query").respond(200, text="<feed")
     assert one(run(paper)[0], "pub-0", "publication").verdict == "unverifiable"
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "doctype",
+    [
+        # entity expansion (billion laughs)
+        '<!DOCTYPE feed [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>',
+        # an external entity that would read a local file
+        '<!DOCTYPE feed [<!ENTITY x SYSTEM "file:///etc/passwd">]>',
+    ],
+)
+def test_an_arxiv_reply_with_entities_is_refused_unparsed(doctype):
+    paper = {"publications": [{"title": "Attention is all you need", "link": "arXiv:1706.03762"}]}
+    body = ATOM.format(title="Attention Is All You Need &b;", a="Musab Abdullah")
+    body = body.replace('<?xml version="1.0"?>', '<?xml version="1.0"?>' + doctype)
+    respx.get("https://export.arxiv.org/api/query").respond(200, text=body)
+    result = one(run(paper)[0], "pub-0", "publication")
+    assert result.verdict == "unverifiable"
 
 
 @respx.mock
