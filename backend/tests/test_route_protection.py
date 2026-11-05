@@ -29,6 +29,9 @@ PUBLIC = {
     ("POST", "/api/public/applications/status/{token}/offer/decline"),
     # the candidate asks for a human review of a decision
     ("POST", "/api/public/applications/status/{token}/review"),
+    # the candidate's voluntary self-identification: given, changed and removed by the candidate
+    ("POST", "/api/public/applications/status/{token}/demographics"),
+    ("DELETE", "/api/public/applications/status/{token}/demographics"),
 }
 PUBLIC_PREFIXES = ("/api/public/",)  # GET only
 # FastAPI's own documentation pages.
