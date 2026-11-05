@@ -210,3 +210,75 @@ def clock(monkeypatch):
 
     move.now = lambda: state["now"]
     return move
+
+
+# ---------- no secrets in any response ----------
+# Every response any test receives is scanned, so an endpoint that starts to return a password
+# hash, a token hash or session data fails the test that called it. tests/test_sensitive_data.py
+# checks the declared response schemas the same way.
+SECRET_KEYS = frozenset(
+    {
+        "password",
+        "password_hash",
+        "token",
+        "token_hash",
+        "status_token_hash",
+        "session",
+        "sessions",
+        "session_id",
+        "session_token",
+        "csrf",
+        "csrf_token",
+        "user_agent",
+        "secret",
+        "secret_key",
+        "github_token",
+    }
+)
+
+
+def secret_findings(value, where: str = "$") -> list[str]:
+    """Where in a decoded JSON body a secret appears: a key that names one, a key ending in
+    _hash, or an argon2 password hash as a value."""
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            name = str(key).lower()
+            if name in SECRET_KEYS or name.endswith("_hash"):
+                found.append(f"{where}.{key}")
+            found += secret_findings(item, f"{where}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            found += secret_findings(item, f"{where}[{index}]")
+    elif isinstance(value, str) and value.startswith("$argon2"):
+        found.append(f"{where} (a password hash)")
+    return found
+
+
+@pytest.fixture(autouse=True)
+def _no_secrets_in_responses(monkeypatch):
+    from backend.app import auth
+
+    def scanned(original):
+        def request(self, *args, **kwargs):
+            response = original(self, *args, **kwargs)
+            if "json" in response.headers.get("content-type", ""):
+                try:
+                    body = response.json()
+                except ValueError:
+                    body = None
+                findings = secret_findings(body)
+                assert not findings, f"secret data in the response: {findings}"
+            try:
+                session = self.cookies.get(auth.SESSION_COOKIE)
+            except httpx.CookieConflict:  # a test that logs in on two hosts; nothing to compare
+                session = None
+            if session and response.headers.get("content-type", "").startswith(
+                ("application/json", "text/")
+            ):
+                assert session not in response.text, "the session token is in the response body"
+            return response
+
+        return request
+
+    monkeypatch.setattr(TestClient, "request", scanned(TestClient.request))
