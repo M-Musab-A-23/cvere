@@ -1,9 +1,9 @@
 name: Docker
 
 # Builds the backend and frontend images on every pull request, then starts PostgreSQL, the
-# backend (which migrates on start) and the frontend with docker compose and checks that the API
-# answers through nginx. The ollama service is not started: it is a large image and the API works
-# without the model.
+# backend (which migrates on start) and the frontend with docker compose, checks that the API
+# answers through nginx, seeds the demo data into PostgreSQL and logs in through nginx. The ollama
+# service is not started: it is a large image and the API works without the model.
 
 on:
   pull_request:
@@ -38,6 +38,15 @@ jobs:
           curl -fsS http://localhost:8080/api/health
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/recruiter/jobs | grep -q '<div id="root">'
+
+      - name: The demo seed runs on PostgreSQL 16 and the demo logins work
+        run: |
+          docker compose exec -T backend python -m scripts.seed_demo --yes
+          password=$(docker compose exec -T backend grep 'admin@demo.cvere.invalid' data/demo_credentials.txt | awk '{print $3}')
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' \
+            -d "{\"email\": \"admin@demo.cvere.invalid\", \"password\": \"$password\"}" \
+            http://localhost:8080/api/auth/login > /dev/null
+          curl -fsS -b cookies.txt http://localhost:8080/api/jobs | grep -q 'Junior Backend Engineer'
 
       - name: Logs
         if: failure()
