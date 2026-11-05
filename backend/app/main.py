@@ -23,6 +23,7 @@ from .routers import (
     dashboard,
     decisions,
     demographics,
+    fairness,
     feedback,
     interview_plan,
     interviewers,
@@ -83,6 +84,7 @@ app.include_router(offers.public_router)
 app.include_router(reviews.router)
 app.include_router(reviews.public_router)
 app.include_router(dashboard.router)
+app.include_router(fairness.router)
 app.include_router(applications.router)
 app.include_router(applications.applications_router)
 app.include_router(candidate.router)

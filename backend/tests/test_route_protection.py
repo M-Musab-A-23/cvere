@@ -62,6 +62,8 @@ MATRIX = {
     ("GET", "/api/activity/filters"): STAFF,
     ("GET", "/api/activity/export.csv"): STAFF,
     ("GET", "/api/dashboard"): STAFF,
+    ("GET", "/api/fairness/summary"): ADMIN,
+    ("GET", "/api/fairness/jobs/{job_id}"): ADMIN,
     ("GET", "/api/jobs/{job_id}/board"): STAFF,
     ("GET", "/api/jobs/{job_id}/interviewers"): STAFF,
     ("POST", "/api/jobs/{job_id}/interviewers"): STAFF,
