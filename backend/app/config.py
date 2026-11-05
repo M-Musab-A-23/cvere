@@ -66,6 +66,13 @@ class Settings(BaseSettings):
     # Where candidates open the site; used in the status links of interview invitations.
     public_base_url: str = "http://localhost:5173"
 
+    # Decision packet (M8): how the interview mean and the CV level are mixed into one combined
+    # level per dimension. Interviews count more because a structured interview shows what a
+    # person can do; the CV still carries what the interview did not cover. See
+    # agents/decision/packet.py.
+    decision_interview_weight: float = 0.6
+    decision_cv_weight: float = 0.4
+
     upload_dir: str = "data/uploads"
     cors_origins: list[str] = ["http://localhost:5173"]
 
