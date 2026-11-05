@@ -181,6 +181,32 @@ Two checks in `evaluation/m9/` (details and results in
   and a lesser-known one and measures how much the levels and `fit_adjusted` move (target: no
   systematic difference). Results go to `data/eval/m9_institution/`.
 
+Result (qwen2.5:3b, 12 labelled CVs, 2026-11-05, full tables in `data/eval/m9_institution/metrics.md`):
+
+| Mode | University in a prompt | Mean abs. diff in fit_adjusted | Mean signed | CVs changed | Largest |
+|---|---|---|---|---|---|
+| hybrid (default) | 1 of 12 | 0.000 | +0.000 | 0 of 12 | none |
+| holistic | 12 of 12 | 0.208 | +0.208 | 1 of 12 | +2.50 (one level of git_experience) |
+
+Per dimension, every mean absolute difference is 0.000 except git_experience in holistic mode
+(0.083, one CV). The rubric has no education-specific dimension. No systematic difference in
+either mode. In hybrid mode the university reaches the model for 1 of 12 CVs, so the check says
+little there; holistic mode, where it always reaches the model, is the informative one, with the
+caveat that 12 CVs and a 3B model make one flipped level indistinguishable from model noise.
+
+### What the blinder removes inside organisation names
+
+Free text loses every part of the candidate's name (full name, first name and surname). Inside
+the organisation fields (employer, institution, certification issuer) only the full name and the
+first name are removed; a standalone surname is kept. Otherwise a candidate surnamed Costa would
+see "Costa e Filhos" become "the candidate e Filhos", and the prompt would differ from the one
+for a candidate with another name, which is exactly what the blinding check looks for.
+
+The trade-off: a family business or a named institution can still hint at a surname, and through
+it at an origin, because the organisation name reaches the model as written. The model is told not
+to judge by where someone worked or studied, but that is an instruction, not a guarantee. A name
+that equals the candidate's whole name or first name is still removed.
+
 ## Demo data
 
 `scripts/seed_fairness_demo.py` writes a synthetic job, "[Synthetic demo] Backend engineer,
