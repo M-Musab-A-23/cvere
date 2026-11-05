@@ -1,0 +1,8 @@
+{
+  "_comment": "Test-only accounts. tests/e2e_stack.py creates them in a fresh database with the CLI; the specs log in with them.",
+  "admin": {"email": "admin@e2e.test", "name": "Amina Admin", "role": "admin", "password": "e2e-admin-password"},
+  "approver": {"email": "approver@e2e.test", "name": "Omar Approver", "role": "admin", "password": "e2e-approver-password"},
+  "recruiter": {"email": "recruiter@e2e.test", "name": "Rafia Recruiter", "role": "recruiter", "password": "e2e-recruiter-password"},
+  "interviewer1": {"email": "iqbal@e2e.test", "name": "Iqbal Interviewer", "role": "interviewer", "password": "e2e-interviewer-one"},
+  "interviewer2": {"email": "sana@e2e.test", "name": "Sana Interviewer", "role": "interviewer", "password": "e2e-interviewer-two"}
+}
