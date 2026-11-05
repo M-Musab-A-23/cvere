@@ -74,7 +74,7 @@ test("shortlisting needs a reason only against the suggestion", async ({ page })
 });
 
 test("board and candidate page show the shortlisted candidates", async ({ page }, testInfo) => {
-  const { jobId, strongId } = needState("jobId", "strongId");
+  const { jobId, strongId, weakId } = needState("jobId", "strongId", "weakId");
   await login(page, "recruiter");
   await page.goto(`/recruiter/jobs/${jobId}/board`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -84,4 +84,9 @@ test("board and candidate page show the shortlisted candidates", async ({ page }
   await page.goto(`/recruiter/applications/${strongId}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await checkA11y(page, testInfo, "candidate-page");
+
+  // The self-ID answers the weak candidate kept (03-self-id) are never shown to staff.
+  await page.goto(`/recruiter/applications/${weakId}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Under 25|Help us check our process/);
 });

@@ -131,3 +131,13 @@ export const CANDIDATES = {
 export async function eventually(fn, { timeout = 60_000, interval = 1_000, message } = {}) {
   await expect.poll(fn, { timeout, intervals: [interval], message }).toBeTruthy();
 }
+
+// A call to the API as the logged-in user of the page, with the CSRF header the app sends.
+export async function apiPost(page, path, data = {}) {
+  const cookies = await page.context().cookies();
+  const csrf = cookies.find((c) => c.name === "cvere_csrf")?.value ?? "";
+  return page.request.post(`/api${path}`, {
+    data,
+    headers: { "X-CSRF-Token": decodeURIComponent(csrf) },
+  });
+}
