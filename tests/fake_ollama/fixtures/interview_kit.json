@@ -1,0 +1,14 @@
+{
+  "questions": [
+    {
+      "purpose": "probe depth",
+      "text": "Walk us through a recent piece of work that needed {name_lower}. What did you decide yourself, and what would you change now?"
+    },
+    {
+      "purpose": "fill a gap",
+      "text": "Describe a situation where you had to learn {name_lower} quickly. How did you check your work was right?"
+    }
+  ],
+  "verify_question": "Tell us more about this: {claim}. What was your own part?",
+  "strong_answer": "Describes specific work in detail: {anchor}"
+}

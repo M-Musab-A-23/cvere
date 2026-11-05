@@ -1,0 +1,10 @@
+{
+  "_comment": "Used for checklist and holistic answers. The highest level a dimension reaches is max_level of the first rule whose text appears in the section's claims, else default_max_level. Every claim id in the prompt is cited; the backend keeps the ones that mention the dimension.",
+  "default_max_level": 2,
+  "rules": [
+    {"contains": "payments platform", "max_level": 5},
+    {"contains": "Ledger API", "max_level": 5},
+    {"contains": "Kubernetes", "max_level": 4}
+  ],
+  "holistic_rationale": "The cited claims describe this work directly."
+}

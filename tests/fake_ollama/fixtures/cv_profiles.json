@@ -1,0 +1,61 @@
+{
+  "_comment": "The CV structuring answer is the first profile whose match text appears in the CV text of the prompt; default otherwise.",
+  "profiles": [
+    {
+      "match": "Ayesha Raza",
+      "profile": {
+        "name": "Ayesha Raza",
+        "email": "ayesha.raza@example.com",
+        "phone": null,
+        "summary": "Backend engineer who builds Python services and APIs.",
+        "education": [
+          {"institution": "City Engineering College", "degree": "BS", "field": "Software Engineering", "start": "2014", "end": "2018", "grade": null}
+        ],
+        "experience": [
+          {"title": "Senior Backend Engineer", "organization": "Northwind Pay", "start": "Jan 2020", "end": "Present", "description": "Built the payments platform in Python with FastAPI and PostgreSQL, deployed with Docker Compose. Wrote design documents and presented the API to the team."},
+          {"title": "Backend Engineer", "organization": "Blue Harbor", "start": "Jul 2018", "end": "Dec 2019", "description": "Maintained REST APIs in Python and Flask with PostgreSQL; 200 unit tests."}
+        ],
+        "projects": [
+          {"name": "Ledger API", "description": "Open source REST API in Python for double-entry ledgers, with tests, deployed on Docker.", "technologies": ["Python", "FastAPI", "PostgreSQL", "Docker"], "link": null}
+        ],
+        "skills": ["Python", "FastAPI", "PostgreSQL", "Docker", "Git"],
+        "publications": [],
+        "certifications": [],
+        "links": []
+      }
+    },
+    {
+      "match": "Bilal Khan",
+      "profile": {
+        "name": "Bilal Khan",
+        "email": "bilal.khan@example.com",
+        "phone": null,
+        "summary": "Recent graduate looking for a first role.",
+        "education": [
+          {"institution": "Valley Institute", "degree": "BS", "field": "Computer Science", "start": "2021", "end": "2025", "grade": null}
+        ],
+        "experience": [],
+        "projects": [
+          {"name": "Notes app", "description": "A small notes app made in a course.", "technologies": ["JavaScript"], "link": null}
+        ],
+        "skills": ["Python", "Excel"],
+        "publications": [],
+        "certifications": [],
+        "links": []
+      }
+    }
+  ],
+  "default": {
+    "name": null,
+    "email": null,
+    "phone": null,
+    "summary": null,
+    "education": [],
+    "experience": [],
+    "projects": [],
+    "skills": ["Python"],
+    "publications": [],
+    "certifications": [],
+    "links": []
+  }
+}
