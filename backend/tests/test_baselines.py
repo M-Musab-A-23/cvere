@@ -27,7 +27,9 @@ def labelled(tmp_path_factory):
 
 @pytest.fixture
 def no_cache(monkeypatch, tmp_path):
+    """No cache on disk; the settings a run changes are put back afterwards."""
     monkeypatch.setattr(settings, "llm_cache", False)
+    monkeypatch.setattr(settings, "llm_model", settings.llm_model)
     monkeypatch.setattr(settings, "llm_cache_dir", str(tmp_path / "cache"))
 
 
@@ -220,3 +222,106 @@ def test_b1_embeddings_use_the_shared_cache(monkeypatch, tmp_path):
     assert first == second and len(sent) == 1
     assert delta.calls == 2 and delta.cache_hits == 1
     assert len(list(tmp_path.glob("*.json"))) == 1
+
+
+# ---------- B2: one model call ----------
+def scripted_model(monkeypatch, answer):
+    """Replace llm.generate_json; `answer(prompt, system, temperature)` gives the raw text.
+    Returns the list of (prompt, system, temperature) sent."""
+    sent = []
+
+    def generate_json(prompt, system=None, temperature=0.1, timeout=180.0):
+        sent.append((prompt, system, temperature))
+        llm.stats.calls += 1
+        return answer(prompt, system, temperature)
+
+    monkeypatch.setattr(llm, "generate_json", generate_json)
+    return sent
+
+
+def good_answer(levels=3, overall=70):
+    return json.dumps({"levels": dict.fromkeys(KEYS, levels), "overall": overall})
+
+
+def test_b2_prompt_has_the_cv_the_rubric_and_the_format():
+    from evaluation.baselines.b2_single import build_prompt
+
+    prompt = build_prompt("CV TEXT HERE", "JOB TEXT", DIMENSIONS)
+    assert "CV TEXT HERE" in prompt and "JOB TEXT" in prompt
+    for d in DIMENSIONS:
+        assert d["key"] in prompt and d["name"] in prompt
+        for anchor in d["anchors"]:
+            assert anchor["description"] in prompt
+    assert '"levels"' in prompt and '"overall"' in prompt and "null" in prompt
+
+
+@pytest.mark.parametrize(
+    "data,problem",
+    [
+        ({"levels": dict.fromkeys(KEYS, 3)}, "overall"),
+        ({"levels": {**dict.fromkeys(KEYS, 3), "teamwork": 6}, "overall": 50}, "1-5"),
+        ({"levels": {**dict.fromkeys(KEYS, 3), "teamwork": 2.5}, "overall": 50}, "whole"),
+        ({"levels": {k: 3 for k in KEYS[1:]}, "overall": 50}, "missing"),
+        ({"levels": dict.fromkeys(KEYS, 3), "overall": 140}, "0-100"),
+        ({"levels": [3, 3], "overall": 50}, "object"),
+        ({"levels": {**dict.fromkeys(KEYS, 3), "git_experience": "high"}, "overall": 5}, "number"),
+    ],
+)
+def test_b2_validation_rejects_bad_answers(data, problem):
+    with pytest.raises(common.InvalidAnswer, match=problem):
+        common.check_levels_and_score(data, KEYS)
+
+
+def test_b2_validation_accepts_null_and_whole_numbers_as_text():
+    levels = {**dict.fromkeys(KEYS, "4"), "cloud_experience": None, "teamwork": 2.0}
+    out = common.check_levels_and_score({"levels": levels, "overall": "65.25"}, KEYS)
+    assert out["levels"]["python_proficiency"] == 4 and out["levels"]["teamwork"] == 2
+    assert out["levels"]["cloud_experience"] is None and out["overall"] == 65.2
+
+
+def test_b2_makes_one_call_at_low_temperature(monkeypatch):
+    from evaluation.baselines.b2_single import SingleCallBaseline
+
+    sent = scripted_model(monkeypatch, lambda *_: good_answer(4, 81))
+    out = SingleCallBaseline("job", DIMENSIONS, []).evaluate("my cv")
+    assert out["score"] == 81 and out["levels"] == dict.fromkeys(KEYS, 4)
+    assert len(sent) == 1 and sent[0][2] == 0.1 and "JSON only" in sent[0][1]
+
+
+def test_b2_tries_a_second_time_with_a_different_prompt(monkeypatch):
+    from evaluation.baselines.b2_single import SingleCallBaseline
+
+    answers = iter(["not json at all", good_answer()])
+    sent = scripted_model(monkeypatch, lambda *_: next(answers))
+    out = SingleCallBaseline("job", DIMENSIONS, []).evaluate("my cv")
+    assert out["score"] == 70 and [a["ok"] for a in out["attempts"]] == [False, True]
+    assert len(sent) == 2 and sent[0][0] != sent[1][0] and "could not be used" in sent[1][0]
+
+
+def test_b2_gives_up_after_two_bad_answers(monkeypatch):
+    from evaluation.baselines.b2_single import SingleCallBaseline
+
+    sent = scripted_model(monkeypatch, lambda *_: json.dumps({"levels": {}, "overall": 5}))
+    with pytest.raises(common.InvalidAnswer, match="missing"):
+        SingleCallBaseline("job", DIMENSIONS, []).evaluate("my cv")
+    assert len(sent) == 2
+
+
+def test_harness_scores_levels_for_b2(labelled, tmp_path, monkeypatch, no_cache):
+    """With a model that reads the CV's length, the harness writes every level metric."""
+
+    def answer(prompt, *_):
+        cv = prompt.split("CV:\n", 1)[1]
+        level = 5 if "Kwame" in cv else (None if "Tariq" in cv else 3)
+        return json.dumps({"levels": dict.fromkeys(KEYS, level), "overall": len(cv) % 100})
+
+    scripted_model(monkeypatch, answer)
+    out = tmp_path / "b2"
+    run_baseline.run("b2", "stub-model", labelled, out, log=lambda *_: None)
+    metrics = json.loads((out / "metrics.json").read_text())
+    assert metrics["run"]["model"] == "stub-model" and metrics["model_calls"] == 12
+    assert set(metrics["per_dimension"]) == set(KEYS)
+    for key in ("exact_macro", "within1_macro", "level_std", "null_precision", "null_recall"):
+        assert metrics[key] is not None
+    assert metrics["pairwise_levels_fit"] is not None
+    assert "Per dimension" in (out / "metrics.md").read_text()
