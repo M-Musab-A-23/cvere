@@ -125,6 +125,18 @@ export const api = {
     }),
   candidateIcsUrl: (token, bookingId) =>
     `/api/public/applications/status/${encodeURIComponent(token)}/bookings/${bookingId}/ics`,
+  acceptOffer: (token) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/offer/accept`, { method: "POST" }),
+  declineOffer: (token, reason) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/offer/decline`, {
+      method: "POST",
+      json: reason ? { reason } : {},
+    }),
+  requestReview: (token, message) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/review`, {
+      method: "POST",
+      json: message ? { message } : {},
+    }),
   apply: (jobId, formData) =>
     request(`/jobs/${jobId}/applications`, { method: "POST", body: formData }),
 
@@ -222,6 +234,65 @@ export const api = {
     request(`/scorecards/${scorecardId}/unlock`, { method: "POST", json: { reason } }),
   interviewResults: (applicationId) => request(`/applications/${applicationId}/interview-results`),
   myInterviews: () => request("/my-interviews"),
+
+  // decisions, offers, feedback and reviews (M8)
+  decisionPacket: (applicationId) => request(`/applications/${applicationId}/decision-packet`),
+  makeDecision: (applicationId, { outcome, reason, confirmAgainstPanel = false }) =>
+    request(`/applications/${applicationId}/decisions`, {
+      method: "POST",
+      json: { outcome, reason, confirm_against_panel: confirmAgainstPanel },
+    }),
+  releaseHold: (applicationId, note = "") =>
+    request(`/applications/${applicationId}/release-hold`, { method: "POST", json: { note } }),
+  pendingDecisions: () => request("/decisions/pending"),
+  approveDecision: (decisionId, note = "") =>
+    request(`/decisions/${decisionId}/approve`, { method: "POST", json: { note } }),
+  returnDecision: (decisionId, note) =>
+    request(`/decisions/${decisionId}/return`, { method: "POST", json: { note } }),
+  offer: (applicationId) => request(`/applications/${applicationId}/offer`),
+  sendOffer: (applicationId, details) =>
+    request(`/applications/${applicationId}/offer`, { method: "POST", json: details }),
+  // The preview is a PDF: returns an object URL the page can open.
+  async previewOffer(applicationId, details) {
+    let response;
+    try {
+      response = await fetch(`/api/applications/${applicationId}/offer/preview`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
+        body: JSON.stringify(details),
+      });
+    } catch {
+      throw new ApiError("Could not reach the server. Check your connection and try again.", 0);
+    }
+    if (!response.ok) {
+      let detail = null;
+      try {
+        detail = (await response.json()).detail;
+      } catch {
+        // not JSON
+      }
+      throw new ApiError(describe(detail, `The preview failed (${response.status})`), response.status);
+    }
+    return URL.createObjectURL(await response.blob());
+  },
+  offerLetterUrl: (offerId) => `/api/offers/${offerId}/letter`,
+  offerMessage: (offerId) => request(`/offers/${offerId}/message`, { method: "POST" }),
+  withdrawOffer: (offerId, reason) =>
+    request(`/offers/${offerId}/withdraw`, { method: "POST", json: { reason } }),
+  feedback: (applicationId) => request(`/applications/${applicationId}/feedback`),
+  prepareFeedback: (applicationId) =>
+    request(`/applications/${applicationId}/feedback`, { method: "POST" }),
+  saveFeedback: (applicationId, strengths, development) =>
+    request(`/applications/${applicationId}/feedback`, {
+      method: "PUT",
+      json: { strengths, development },
+    }),
+  approveFeedback: (applicationId) =>
+    request(`/applications/${applicationId}/feedback/approve`, { method: "POST" }),
+  reviewRequests: (status = "open") => request(`/review-requests?status=${status}`),
+  resolveReview: (reviewId, outcome, response) =>
+    request(`/review-requests/${reviewId}/resolve`, { method: "POST", json: { outcome, response } }),
 
   // workspace
   dashboard: () => request("/dashboard"),

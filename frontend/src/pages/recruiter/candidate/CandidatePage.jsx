@@ -14,6 +14,7 @@ import DecisionModal from "../ranking/DecisionModal.jsx";
 import { BandBar, Explanation, TIER_TONES } from "../ranking/RankingTab.jsx";
 import { TIERS } from "../ranking/helpers.js";
 import VerificationTab from "../VerificationTab.jsx";
+import DecisionTab from "../decision/DecisionTab.jsx";
 import CvTab from "./CvTab.jsx";
 import InterviewsTab from "./InterviewsTab.jsx";
 import NotesTab from "./NotesTab.jsx";
@@ -35,6 +36,11 @@ const STAGE_LABELS = {
   interview_scheduled: "Interview scheduled",
   interviewed: "Interviewed",
   decided: "Decided",
+  decision_pending: "Offer pending approval",
+  offered: "Offered",
+  hired: "Hired",
+  offer_declined: "Offer declined",
+  on_hold: "On hold",
 };
 const STAFF_TABS = [
   ["overview", "Overview"],
@@ -42,6 +48,7 @@ const STAFF_TABS = [
   ["verification", "Verification"],
   ["cv", "CV"],
   ["interviews", "Interviews"],
+  ["decision", "Decision"],
   ["notes", "Notes"],
   ["timeline", "Timeline"],
 ];
@@ -504,6 +511,11 @@ export default function CandidatePage() {
       {tab === "interviews" && (
         <div role="tabpanel" aria-label="Interviews">
           <InterviewsTab applicationId={applicationId} staff={staff} />
+        </div>
+      )}
+      {tab === "decision" && (
+        <div role="tabpanel" aria-label="Decision tab">
+          <DecisionTab applicationId={applicationId} onChange={() => { setVersion((v) => v + 1); application.reload(); }} />
         </div>
       )}
       {tab === "notes" && (
