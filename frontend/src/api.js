@@ -143,6 +143,17 @@ export const api = {
     request(`/public/applications/status/${encodeURIComponent(token)}/demographics`, {
       method: "DELETE",
     }),
+  // the candidate's data rights; both are confirmed on the page and sent with confirm: true
+  exportMyData: (token) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/export`, {
+      method: "POST",
+      json: { confirm: true },
+    }),
+  deleteMyApplication: (token) =>
+    request(`/public/applications/status/${encodeURIComponent(token)}/delete`, {
+      method: "POST",
+      json: { confirm: true },
+    }),
   requestReview: (token, message) =>
     request(`/public/applications/status/${encodeURIComponent(token)}/review`, {
       method: "POST",
@@ -302,6 +313,15 @@ export const api = {
   approveFeedback: (applicationId) =>
     request(`/applications/${applicationId}/feedback/approve`, { method: "POST" }),
   fairnessSummary: () => request("/fairness/summary"),
+  retention: () => request("/retention"),
+  retentionPreview: () => request("/retention/preview"),
+  runRetentionSweep: (dryRun = false) =>
+    request("/retention/run", { method: "POST", json: { dry_run: dryRun } }),
+  archiveApplication: (applicationId) =>
+    request(`/retention/applications/${applicationId}/archive`, {
+      method: "POST",
+      json: { confirm: true },
+    }),
   fairnessReport: (jobId) => request(`/fairness/jobs/${jobId}`),
   reviewRequests: (status = "open") => request(`/review-requests?status=${status}`),
   resolveReview: (reviewId, outcome, response) =>
