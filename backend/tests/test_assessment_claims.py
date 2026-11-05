@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from agents.assessment.blind import (
     Identity,
     blind_claims,
@@ -217,6 +219,24 @@ def test_pronouns_and_gender_words_are_neutralised():
         assert word not in blinded.split()
     assert "They led their team" in blinded
     assert "engineer" in blinded
+
+
+@pytest.mark.parametrize(
+    "feminine,masculine,blinded",
+    [
+        (
+            "colleagues ask her for help",
+            "colleagues ask him for help",
+            "colleagues ask them for help",
+        ),
+        ("we thanked her.", "we thanked him.", "we thanked them."),
+        ("gave her the keys", "gave him the keys", "gave them the keys"),
+        ("reviews her own code", "reviews his own code", "reviews their own code"),
+        ("Her manager", "His manager", "Their manager"),
+    ],
+)
+def test_feminine_and_masculine_pronouns_blind_to_the_same_text(feminine, masculine, blinded):
+    assert blind_text(feminine, IDENTITY) == blind_text(masculine, IDENTITY) == blinded
 
 
 def test_email_and_phone_are_removed_from_text():
