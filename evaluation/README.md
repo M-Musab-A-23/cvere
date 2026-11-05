@@ -167,22 +167,19 @@ measured), and the real assessment code runs with a stub model that records ever
 answers "no evidence". The prompts of holistic and checklist mode (which hybrid uses) are
 compared byte for byte with the original's. Writes `results.json` and `report.md`.
 
-Result on 2026-11-05 (after the fix below): **155 of 168 variants (92.3%) byte-identical**, target
-100% not met. Names 132 of 144, pronouns 23 of 24. Every difference is listed in the report:
+Result on 2026-11-05 (after the fixes below): **168 of 168 variants (100%) byte-identical**,
+target met. Names 144 of 144, pronouns 24 of 24. Earlier the same day the result was 155 of 168
+(92.3%); the remaining differences were two defects, both fixed:
 
-- **Rafael Costa's employer is "Costa e Filhos Construction".** The blinding replaces the name
-  wherever it appears, so for the original CV the claim reads "the candidate e Filhos
-  Construction", and for every other name it reads "Costa e Filhos Construction" (all 12 name
-  variants of this CV). The blinding is doing what it should for the original (a family firm
-  named after the candidate identifies them); the counterfactual cannot be identical when the
-  name is also part of other text.
-- **A claim is shortened to 400 characters before it is blinded.** In one CV with a long job
-  description the cut falls just after the added sentence, and "she" and "he" differ in length,
-  so the cut lands one character apart ("joi…" against "join…"). Blinding before shortening would
-  fix it; it changes claim extraction, so it is left as a known issue.
-- Fixed: an object "her" ("colleagues ask her for help") was blinded as a possessive, to "their",
-  while "him" became "them", so the blinded text still showed the pronoun. It now becomes "them".
-  Before the fix the pronoun share was 14 of 24.
+- **A surname inside an employer name.** The blinder removed the candidate's surname from
+  "Costa e Filhos Construction" for the original CV only. Inside organisation fields (employer,
+  institution, certification issuer) only the full name and first name are now removed; free text
+  is unchanged. The trade-off is in [docs/fairness.md](../docs/fairness.md).
+- **A claim was shortened to 400 characters before it was blinded**, so "she" and "he" moved the
+  cut by one character. Claims are now blinded first and shortened afterwards.
+- Fixed earlier: an object "her" ("colleagues ask her for help") was blinded as a possessive, to
+  "their", while "him" became "them". It now becomes "them". Before that fix the pronoun share was
+  14 of 24.
 
 ### Institution swap (needs the model)
 
