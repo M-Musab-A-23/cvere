@@ -52,17 +52,18 @@ export async function logout(page) {
 }
 
 // ---------- accessibility ----------
-// Fails on serious or critical violations of WCAG 2.1 A and AA; minor and moderate ones are
-// attached to the report.
+// Fails on serious or critical violations of WCAG 2.1 A and AA. Every violation, whatever its
+// impact, is attached to the report and written to .stack/axe/<page>.json.
 export async function checkA11y(page, testInfo, name) {
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   const blocking = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  await testInfo.attach(`axe-${name}.json`, {
-    body: JSON.stringify(results.violations, null, 2),
-    contentType: "application/json",
-  });
+  const report = JSON.stringify(results.violations, null, 2);
+  await testInfo.attach(`axe-${name}.json`, { body: report, contentType: "application/json" });
+  // Also kept beside the server logs, so every page's findings can be read after a run.
+  fs.mkdirSync(path.join(STACK_DIR, "axe"), { recursive: true });
+  fs.writeFileSync(path.join(STACK_DIR, "axe", `${name}.json`), report);
   const summary = blocking
     .map((v) => `${v.impact} ${v.id}: ${v.help}\n  ${v.nodes.map((n) => n.target.join(" ")).join("\n  ")}`)
     .join("\n");
