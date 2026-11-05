@@ -1,0 +1,80 @@
+{
+  "dimensions": [
+    {
+      "key": "python",
+      "name": "Python",
+      "description": "Writes and maintains Python code.",
+      "weight": 3,
+      "must_have": true,
+      "evidence_sources": ["cv", "code_repos"],
+      "anchors": [
+        {"level": 1, "description": "No Python work is mentioned."},
+        {"level": 2, "description": "Python is only listed as a skill."},
+        {"level": 3, "description": "One course or small project written in Python."},
+        {"level": 4, "description": "A Python service or tool used by others, with tests."},
+        {"level": 5, "description": "Several years of Python work on deployed systems with tests."}
+      ]
+    },
+    {
+      "key": "api_development",
+      "name": "API development",
+      "description": "Designs and builds web APIs.",
+      "weight": 3,
+      "must_have": false,
+      "evidence_sources": ["cv", "code_repos", "interview"],
+      "anchors": [
+        {"level": 1, "description": "No API work is mentioned."},
+        {"level": 2, "description": "Mentions APIs only as a listed skill."},
+        {"level": 3, "description": "One course or small project that exposes an API."},
+        {"level": 4, "description": "A deployed API with authentication and a database."},
+        {"level": 5, "description": "Several maintained APIs with tests and public code."}
+      ]
+    },
+    {
+      "key": "postgresql",
+      "name": "PostgreSQL",
+      "description": "Designs schemas and queries for PostgreSQL.",
+      "weight": 2,
+      "must_have": false,
+      "evidence_sources": ["cv"],
+      "anchors": [
+        {"level": 1, "description": "No database work is mentioned."},
+        {"level": 2, "description": "PostgreSQL is only listed as a skill."},
+        {"level": 3, "description": "Used PostgreSQL in one project."},
+        {"level": 4, "description": "Designed a PostgreSQL schema with migrations for a deployed system."},
+        {"level": 5, "description": "Tuned queries and indexes of a busy PostgreSQL database."}
+      ]
+    },
+    {
+      "key": "docker",
+      "name": "Docker",
+      "description": "Packages and runs services in containers.",
+      "weight": 1,
+      "must_have": false,
+      "evidence_sources": ["cv", "code_repos"],
+      "anchors": [
+        {"level": 1, "description": "No container work is mentioned."},
+        {"level": 2, "description": "Docker is only listed as a skill."},
+        {"level": 3, "description": "Wrote a Dockerfile for one project."},
+        {"level": 4, "description": "Runs several services with Docker Compose in a deployed system."},
+        {"level": 5, "description": "Maintains container builds and deployments for a team."}
+      ]
+    },
+    {
+      "key": "communication",
+      "name": "Communication",
+      "description": "Explains technical work clearly in writing and speech.",
+      "weight": 1,
+      "must_have": false,
+      "evidence_sources": ["cv", "interview"],
+      "anchors": [
+        {"level": 1, "description": "No written or spoken explanation of work is shown."},
+        {"level": 2, "description": "Mentions writing documentation once."},
+        {"level": 3, "description": "Wrote a README or design document for a project."},
+        {"level": 4, "description": "Wrote design documents and presented work to a team."},
+        {"level": 5, "description": "Regularly writes guides and gives talks that others rely on."}
+      ]
+    }
+  ],
+  "notes": ["Assumed a mid-level backend role."]
+}
