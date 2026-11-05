@@ -140,3 +140,83 @@ def test_main_needs_the_model_server_for_model_baselines(labelled, tmp_path, mon
     monkeypatch.setattr(llm, "is_available", lambda: False)
     args = ["--baseline", "b2", "--out", str(tmp_path / "o"), "--data", str(labelled)]
     assert run_baseline.main(args) == 2
+
+
+# ---------- B1: embeddings ----------
+def test_chunking_overlaps_and_covers_every_word():
+    from evaluation.baselines.b1_embedding import chunks
+
+    words = [f"w{i}" for i in range(25)]
+    parts = chunks(" ".join(words), size=10, overlap=3)
+    assert [p.split()[0] for p in parts] == ["w0", "w7", "w14", "w21"]
+    assert all(len(p.split()) == 10 for p in parts[:-1]) and parts[-1].split()[-1] == "w24"
+    assert parts[1].split()[:3] == ["w7", "w8", "w9"]  # the last 3 words of the first chunk
+    assert chunks("short text", size=10, overlap=3) == ["short text"]
+    assert chunks("   ") == []
+    assert len(chunks(" ".join(words[:17]), size=10, overlap=3)) == 2
+    with pytest.raises(ValueError):
+        chunks("a b", size=3, overlap=3)
+
+
+def test_embedding_cosine_and_mean():
+    from evaluation.baselines.b1_embedding import cosine as vcos
+    from evaluation.baselines.b1_embedding import mean_vector
+
+    assert vcos([1, 0], [0, 1]) == 0.0
+    assert vcos([1, 2], [2, 4]) == pytest.approx(1.0)
+    assert vcos([1, 0], [-1, 0]) == pytest.approx(-1.0)
+    assert vcos([0, 0], [1, 1]) == 0.0
+    assert mean_vector([[1, 2], [3, 6]]) == [2, 4]
+    with pytest.raises(ValueError):
+        mean_vector([])
+    with pytest.raises(ValueError):
+        vcos([1], [1, 2])
+
+
+def fake_embeddings(monkeypatch, vocabulary=("python", "fastapi", "docker", "flowers")):
+    """Replace Ollama's /api/embeddings with a bag-of-words embedding; returns the request log."""
+    import httpx
+
+    from evaluation.baselines import b1_embedding
+
+    sent = []
+
+    def post(url, json, timeout):
+        sent.append((url, json))
+        text = json["prompt"].lower()
+        vector = [float(text.count(w)) for w in vocabulary] + [0.1]
+        return httpx.Response(200, json={"embedding": vector}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(b1_embedding.httpx, "post", post)
+    return sent
+
+
+def test_b1_scores_by_embedding_similarity_with_chunks(monkeypatch, no_cache):
+    from evaluation.baselines import b1_embedding
+    from evaluation.baselines.b1_embedding import EmbeddingBaseline
+
+    sent = fake_embeddings(monkeypatch)
+    monkeypatch.setattr(b1_embedding, "CHUNK_WORDS", 4)
+    monkeypatch.setattr(b1_embedding, "OVERLAP_WORDS", 1)
+    baseline = EmbeddingBaseline("python fastapi docker", DIMENSIONS, [], model="embedder")
+    good = baseline.evaluate("python fastapi docker python fastapi docker")
+    bad = baseline.evaluate("flowers flowers flowers")
+    assert good["score"] > bad["score"] and good["chunks"] == 2 and bad["chunks"] == 1
+    assert all(url.endswith("/api/embeddings") for url, _ in sent)
+    assert {body["model"] for _, body in sent} == {"embedder"}
+    assert len(sent) == 1 + 2 + 1  # the posting once, then each chunk
+
+
+def test_b1_embeddings_use_the_shared_cache(monkeypatch, tmp_path):
+    from evaluation.baselines.b1_embedding import embed
+
+    monkeypatch.setattr(settings, "llm_cache", True)
+    monkeypatch.setattr(settings, "llm_cache_dir", str(tmp_path))
+    sent = fake_embeddings(monkeypatch)
+    before = llm.stats.snapshot()
+    first = embed("python docker", "embedder")
+    second = embed("python docker", "embedder")
+    delta = llm.stats.since(before)
+    assert first == second and len(sent) == 1
+    assert delta.calls == 2 and delta.cache_hits == 1
+    assert len(list(tmp_path.glob("*.json"))) == 1
