@@ -434,3 +434,51 @@ def test_b3_carries_on_without_an_evaluation_but_not_without_a_resume(monkeypatc
     with pytest.raises(common.InvalidAnswer):
         MultiAgentBaseline("JOB", DIMENSIONS, []).evaluate("CV")
     assert [agent for agent, _ in log] == ["extractor", "extractor"]  # two attempts, then stop
+
+
+# ---------- compare.py ----------
+def fake_cvere_run(path, labels):
+    """A CVere run folder as evaluation/m4/run_eval.py writes it, ranking in intended order."""
+    path.mkdir()
+    for slug, label in labels.items():
+        record = {"slug": slug, "error": None, "fit_adjusted": 100.0 - label["intended_rank"]}
+        (path / f"{slug}.json").write_text(json.dumps(record))
+    metrics = {
+        "run": {"name": path.name, "mode": "hybrid", "model": "qwen2.5:3b"},
+        "pairwise_fit_adjusted": 1.0,
+        "kendall_tau_fit_adjusted": 1.0,
+        "within1_macro": 0.75,
+        "level_std": 1.5,
+        "mean_seconds": 200.0,
+        "model_calls": 90,
+        "failed": [],
+    }
+    (path / "metrics.json").write_text(json.dumps(metrics))
+
+
+def test_compare_puts_baselines_and_cvere_in_one_table(labelled, tmp_path, no_cache, capsys):
+    from evaluation.baselines import compare
+
+    run_baseline.run("b0", "", labelled, tmp_path / "b0_run", log=lambda *_: None)
+    labels = json.loads((labelled / "labels.json").read_text())
+    fake_cvere_run(tmp_path / "m4_hybrid_3b", labels)
+    out = tmp_path / "comparison.md"
+    args = [str(tmp_path / "b0_run"), str(tmp_path / "m4_hybrid_3b"), str(tmp_path / "missing")]
+    code = compare.main([*args, "--out", str(out), "--data", str(labelled), "--recorded-cvere"])
+    assert code == 0 and "Skipping" in capsys.readouterr().out
+    text = out.read_text()
+    header = next(line for line in text.splitlines() if line.startswith("| Metric"))
+    assert header == "| Metric | b0_run | m4_hybrid_3b | CVere hybrid (recorded) |"
+    rows = {line.split(" | ")[0]: line for line in text.splitlines() if line.startswith("| ")}
+    b0 = json.loads((tmp_path / "b0_run" / "metrics.json").read_text())
+    assert f"| {b0['pairwise']:.2f} | 1.00 | 0.94 |" in rows["| Pairwise ordering (overall score)"]
+    # worked out from the CVere run's own per-CV files: its order is the intended order
+    assert rows["| Precision@5 (intended top 5)"].endswith("| 1.00 | 1.00 |")
+    assert "| n/a | 0.75 | 0.76 |" in rows["| Within-1 accuracy (mean of dimensions)"]
+    assert "CVere, hybrid mode" in text
+
+
+def test_compare_with_nothing_to_compare(tmp_path):
+    from evaluation.baselines import compare
+
+    assert compare.main([str(tmp_path / "none"), "--out", str(tmp_path / "c.md")]) == 2
