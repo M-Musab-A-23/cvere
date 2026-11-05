@@ -121,6 +121,12 @@ describe("ApplyForm", () => {
     expect(api.apply).not.toHaveBeenCalled();
   });
 
+  it("promises a human review of a decision, as the status page offers it", async () => {
+    renderForm();
+    expect(await screen.findByText(/ask for a person to\s+review that decision/)).toBeInTheDocument();
+    expect(screen.queryByText(/at any time/)).not.toBeInTheDocument();
+  });
+
   it("requires the consent box", async () => {
     const user = userEvent.setup();
     renderForm();

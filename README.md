@@ -201,7 +201,7 @@ Results are merged with the CV-only verdict by one table, documented in `agents/
 
 Confidence: a claim that an outside source supported counts for at least 0.8 when a dimension's confidence is worked out, and the 0.2 unverifiable penalty applies only to claims that are still unverifiable after verification. `POST /api/applications/{id}/verify` runs the checks again and then the assessment (409 while a verification or an assessment is running). Set `GITHUB_TOKEN` to raise GitHub's request limit from 60 to 5000 per hour; without it the limits in the response headers are respected and the affected claims become unverifiable. Applications made before M5 have no verification until it is requested; `evidence_records.verified_by` holds a plain string there, which reads as a one-item list.
 
-The apply form's consent text mentions the checks, and the stored consent version is `v2`.
+The apply form's consent text mentions the checks, and the stored consent version is `v3`.
 
 ## Data handling
 

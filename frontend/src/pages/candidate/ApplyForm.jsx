@@ -171,7 +171,10 @@ export default function ApplyForm() {
             We may check the public links you provide (for example your GitHub profile or
             certificate pages) to confirm what you list.
           </p>
-          <p>You can ask for a human review of your application at any time.</p>
+          <p>
+            Once a decision has been made about your application, you can ask for a person to
+            review that decision. You will receive their answer.
+          </p>
         </div>
         <Checkbox
           label="I have read this and agree to my information being used as described."
