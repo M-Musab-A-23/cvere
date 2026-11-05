@@ -62,7 +62,9 @@ router = APIRouter(prefix="/api/jobs", tags=["applications"])
 applications_router = APIRouter(prefix="/api/applications", tags=["applications"])
 
 MAX_CV_BYTES = 5 * 1024 * 1024
-CONSENT_VERSION = "v2"  # v2 adds the sentence about checking the links the candidate gives
+# v2 adds the sentence about checking the links the candidate gives; v3 words the right to a
+# human review as the app offers it: after a decision, with an answer
+CONSENT_VERSION = "v3"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # form field -> link kind
 _FORM_LINK_KINDS = {

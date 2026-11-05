@@ -170,7 +170,7 @@ def test_application_returns_reference_and_one_time_token(client):
         row = db.get(Application, body["id"])
         assert row.status_token_hash == hashlib.sha256(body["status_token"].encode()).hexdigest()
         assert row.status_token_hash != body["status_token"]
-        assert row.consent_version == "v2" and row.consent_at is not None
+        assert row.consent_version == "v3" and row.consent_at is not None
         assert row.phone == "0300"
     assert "status_token" not in client.get(f"/api/applications/{body['id']}").json()
 
