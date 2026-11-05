@@ -14,7 +14,8 @@ Content-Security-Policy depends on what the response is:
 A header a route has already set is kept, so an endpoint can choose its own.
 """
 
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
@@ -114,3 +115,21 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class StrictCORSMiddleware(CORSMiddleware):
+    """Starlette's CORS middleware, except that a response to an origin that is not allowed gets
+    no Access-Control-* header at all. Starlette adds Allow-Credentials to every response that
+    has an Origin header; without Allow-Origin a browser ignores it, but credentials are only for
+    the configured origins, so it is not sent either."""
+
+    async def send(self, message: Message, send: Send, request_headers: Headers) -> None:
+        async def strip(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if "access-control-allow-origin" not in headers:
+                    for name in [k for k in headers.keys() if k.startswith("access-control-")]:
+                        del headers[name]
+            await send(message)
+
+        await super().send(message, strip, request_headers)
