@@ -1338,3 +1338,213 @@ follow up job in the same transaction. A failure calls `fail_or_retry`: with an 
 job is queued again and the target reset; otherwise it is failed, the error recorded and the
 handler's failure hook run. The model lane has a single worker thread, which is the only caller of
 the model server.
+
+---
+
+## 9. Deployment viewpoint
+
+### 9.1 Local laptop (reference configuration)
+
+Everything runs on one machine. This is the configuration used for development, the evaluation
+runs and the demonstrations: a laptop with 8 GB of RAM (7.7 GB usable) and an MX350 GPU, on which
+Ollama runs `qwen2.5:3b` mostly on the CPU.
+
+```mermaid
+flowchart TB
+    subgraph Laptop["Laptop, 8 GB RAM (Windows or Linux)"]
+        BROWSER[Browser]
+        VITE["Vite dev server :5173 (proxies /api)"]
+        subgraph Uvicorn["uvicorn backend.app.main:app :8000"]
+            API[FastAPI routers]
+            W1[Model worker thread]
+            W2[Other worker thread]
+        end
+        OLLAMA["Ollama :11434, qwen2.5:3b"]
+        SQLITE[("cvere.db (SQLite)")]
+        DATA[("data/: uploads, offers, cache")]
+    end
+    NET[(Internet: GitHub, Crossref, arXiv, CV links)]
+    BROWSER --> VITE --> API
+    API --> SQLITE
+    W1 --> SQLITE
+    W2 --> SQLITE
+    W1 -->|one call at a time| OLLAMA
+    API --> DATA
+    W2 -.->|VERIFICATION_MODE=online| NET
+```
+
+Set up: `ollama pull qwen2.5:3b`; a virtual environment with `backend/requirements.txt`; `.env`
+from `.env.example`; `alembic upgrade head`; the first admin with
+`python -m backend.app.cli create-user`; `uvicorn backend.app.main:app`; and `npm run dev` in
+`frontend/`. The two worker threads start and stop with the API (`JOB_WORKERS=false` starts none).
+With `VERIFICATION_MODE=offline` the laptop needs no network connection at all.
+
+### 9.2 Laboratory GPU option
+
+Models of 7B parameters and more do not fit in 8 GB of RAM (issue #21). For them the model server
+moves to the laboratory GPU machine; nothing else changes, because the model is reached only
+through `LLM_BASE_URL` and `LLM_MODEL`. The model remains self-hosted on the organisation's own
+hardware, so no candidate data reaches an external AI service. PostgreSQL 16 is the database for a
+shared installation.
+
+```mermaid
+flowchart LR
+    subgraph App["Application host (laptop or lab server)"]
+        FE[Frontend build or dev server]
+        BE[uvicorn: API and workers]
+        DATA[(data/)]
+    end
+    subgraph GPU["Laboratory GPU machine"]
+        OLL["Ollama, 7B or larger model"]
+    end
+    PG[("PostgreSQL 16")]
+    FE --> BE
+    BE -->|LLM_BASE_URL over the lab network| OLL
+    BE -->|DATABASE_URL=postgresql+psycopg://...| PG
+    BE --> DATA
+```
+
+Configuration for this option: `LLM_BASE_URL=http://<gpu-host>:11434`, `LLM_MODEL=<model>`,
+`DATABASE_URL=postgresql+psycopg://user:password@host:5432/cvere`, `PUBLIC_BASE_URL` and
+`CORS_ORIGINS` set to the address users open, and `COOKIE_SECURE=true` behind HTTPS. Timeouts
+(`JOB_TIMEOUT_*`) can be lowered when the GPU answers faster.
+
+### 9.3 Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs four jobs on Ubuntu for every pull request to
+`main`: `commit-hygiene` (Python 3.13), `backend` (ruff, migrations on SQLite, tests with
+coverage), `backend-postgres` (a PostgreSQL 16 service, migrations and the same tests) and
+`frontend` (Node 22, `npm test`, `npm run build`). No model server is available in CI; tests stub
+model calls and mock HTTP.
+
+---
+
+## 10. Design decisions and rationale
+
+### 10.1 A local model, with deterministic fallbacks
+
+**Decision.** Every model call goes to a self-hosted model through Ollama (`backend/app/llm.py`);
+the default is `qwen2.5:3b`. Each model based function has a deterministic fallback: keyword rubric,
+regular expression parser, keyword section scoring, template interview kit.
+
+**Rationale.** CVs are personal data. Sending them to an external AI service would move them out of
+the organisation's control and make the system depend on a third party's availability, prices and
+retention rules. A local model keeps the data on the machine and works offline. A 3B model is
+what 8 GB of RAM allows; its weakness (levels clustered at 3 in the first M4 run) was addressed by
+design (checklist and hybrid modes, `fit_adjusted`) rather than by a larger external model.
+Fallbacks make the pipeline finish even when the model server is down.
+
+**Alternatives considered.** A hosted model API (rejected for privacy and the project constraint);
+a 7B model on the laptop (does not fit; available on the lab GPU, Section 9.2).
+
+### 10.2 Blinding before the model, and names hidden from people by default
+
+**Decision.** The candidate's name, contact details, personal fields, gender words and pronouns
+are removed from every prompt (`blind.py`). Institution names are kept, and prompts tell the model
+not to judge by prestige. In the user interface, names are hidden in the ranking and on the
+candidate page until a recruiter reveals them, and every reveal is audited; interviewers never see
+identities. Demographic answers are kept in a separate table that no scoring code may read.
+
+**Rationale.** A model cannot be influenced by what it never receives. Removing institution names
+would remove evidence the education dimension needs, so the risk is measured instead by the
+institution swap check. The counterfactual blinding check measures the result: 155 of 168 variants
+(92.3%) byte identical, with the remaining cases explained (a family firm named after the
+candidate; a claim cut to 400 characters before blinding).
+
+### 10.3 Unverifiable never means false
+
+**Decision.** A verifier that cannot check a claim (failure, block, rate limit, private
+repository, page without the expected text, LinkedIn) returns `unverifiable` with a reason.
+`contradicted` needs positive evidence that the claim is false. A repository whose contributors do
+not include the candidate gives the `ownership_check` flag ("Check with candidate"), not a
+contradiction. In scoring, an unverifiable claim still counts, with a confidence penalty of 0.2
+only when every cited claim is unverifiable.
+
+**Rationale.** Absence of evidence on the public internet says more about where a person worked
+(private repositories, employers' accounts, sites that block automated readers) than about whether
+the claim is true. Treating it as false would penalise candidates for things outside their
+control and would turn a network error into a rejection. The merge table therefore only lets an
+external check raise a verdict or contradict it with evidence, never lower a verdict because it
+could not check.
+
+### 10.4 A human in the loop at every decision
+
+**Decision.** The system suggests and explains; people decide. Ranking produces a suggestion with
+tiers, ties and bands; shortlisting needs a recruiter's action, with a written reason when it
+disagrees with the suggestion. Interview scorecards are independent and locked. An offer needs a
+second person with the admin role. A decision against the interviewers' majority needs an explicit
+confirmation and a reason. Candidates can ask for a human review of a rejection.
+
+**Rationale.** Hiring decisions affect people's livelihoods and are subject to regulation of
+automated decision making. The agents are good at gathering and organising evidence consistently;
+they are not accountable. Reasons, snapshots and audit entries make each decision explainable
+after the fact, and the four-eyes rule prevents one person from making an offer alone.
+
+### 10.5 No automatic rejection
+
+**Decision.** No component moves a candidate to `rejected`. A must-have gap, a contradicted claim,
+low coverage or an unlikely tier is a flag with text such as "A signal for the recruiter, not a
+rejection". A must-have gap only prevents a candidate from being suggested automatically; such
+candidates are still listed, in "Consider, with gaps" when the target is not met. Null (no
+evidence found) is a separate state from level 1, and low coverage gives the tier
+`insufficient_evidence`, ordered before `unlikely_match`.
+
+**Rationale.** A CV is an incomplete record. A small model may miss evidence, a parse may drop a
+section, and a candidate may simply describe their work modestly. Automatic rejection would make
+those errors final and invisible. Keeping every candidate visible, with the reason for their
+position, lets a person correct the system.
+
+### 10.6 Fairness data isolated from scoring
+
+**Decision.** Self-identification answers are optional, default to "prefer not to say", live only
+in `demographic_responses`, are read only by `backend/app/fairness/`, and are reported only in
+aggregate to admins with groups under 10 suppressed. `backend/tests/test_fairness_isolation.py`
+fails the build if any scoring, ranking, verification, interview or decision module imports the
+model or names its table.
+
+**Rationale.** Monitoring outcomes by group is necessary to detect bias, but the same data must
+never become an input to a decision. A static check makes the separation part of the build rather
+than a convention.
+
+### 10.7 Uncertainty shown instead of false precision
+
+**Decision.** Rankings carry a band, a tier, tie groups and a stability label; the user interface
+offers no sort by a raw score. Levels are integers with confidence; null is distinct from 1.
+
+**Rationale.** With a 3B model, 87% of scored dimensions in the M6 evaluation had a confidence
+below 0.5. Presenting ranks 2 to 8 as a strict order would claim a precision the evidence does not
+have. Tie groups tell the recruiter where the ranking cannot distinguish candidates.
+
+### 10.8 A persistent job queue with one model caller
+
+**Decision.** All slow work is a row in `queue_jobs`, processed by two worker threads: a model lane
+with a single worker and another lane. Priorities let a recruiter's rubric and a candidate's parse
+go ahead of slow assessments. Follow up jobs are added in the same transaction that completes a
+job.
+
+**Rationale.** The model server handles one request well and several badly on a laptop; one
+caller removes the need for a lock. A database table survives restarts without an extra service
+such as a message broker, which matters on a single laptop. The real queue check (26 jobs, 34.4
+minutes, no failures) showed the priorities working as designed.
+
+### 10.9 Schema by migrations, enums as constrained strings
+
+**Decision.** The schema is created and changed only by Alembic migrations; the server refuses to
+start on an older schema; every enum is a string with a check constraint. Tests build their
+database by running the migrations, on SQLite and on PostgreSQL 16 in CI.
+
+**Rationale.** Earlier versions patched columns at start-up (issue #19), which was not versioned or
+reversible. Running the migrations in every test run tests them continuously. String enums with
+constraints behave the same on both databases and avoid `ALTER TYPE`, which PostgreSQL cannot
+always run in a transaction.
+
+### 10.10 Pure functions for the rules
+
+**Decision.** Ranking, the decision packet, candidate feedback, the fairness statistics, the merge
+table, the checklist rule and the feature rules are pure functions over plain data, with their
+thresholds in one place (`CONFIG`, `RULES`, rule tables, settings).
+
+**Rationale.** These rules decide what a recruiter sees. As pure functions they are tested on
+constructed inputs at their boundaries (for example the four-fifths bound, the band edges, the tie
+chain) and their behaviour can be read in one file. The evaluation harness can rerun them on cached
+model answers without calling the model.
