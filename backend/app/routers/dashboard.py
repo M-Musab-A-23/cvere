@@ -64,6 +64,8 @@ def _stage_counts(db: Session, job_ids: list[int]) -> dict[int, dict]:
         .group_by(Application.job_id, Application.stage)
     ).all()
     for job_id, stage, count in rows:
+        if stage == ApplicationStage.withdrawn:
+            continue  # the candidate withdrew; nothing is waiting on anyone
         key = "later" if stage in LATER_STAGES else stage.value
         counts[job_id][key] += count
     return counts

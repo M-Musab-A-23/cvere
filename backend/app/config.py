@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     job_timeout_rank: float = 120
     job_timeout_interview_kit: float = 900
     job_timeout_expire_offers: float = 120
+    job_timeout_retention_sweep: float = 600
+
+    # Data retention (docs/privacy.md). The personal data of candidates who were not hired is
+    # removed this many days after the job closed; a hired candidate's application is kept until
+    # an admin archives it.
+    retention_days_after_close: int = 180
 
     # Logins. The session cookie is Secure unless the request is to localhost; set this to true or
     # false to force it either way (the tests run over plain http on a made-up host name).

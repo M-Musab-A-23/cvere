@@ -96,6 +96,8 @@ class ApplicationStage(str, enum.Enum):
     hired = "hired"  # the candidate accepted
     offer_declined = "offer_declined"
     on_hold = "on_hold"
+    # the candidate deleted their application before a final decision (it is then anonymised)
+    withdrawn = "withdrawn"
 
 
 class Verdict(str, enum.Enum):
@@ -184,6 +186,8 @@ class Job(Base):
     closes_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # When the job was closed; the retention period of its applications counts from here.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # How many candidates the ranking suggests to shortlist (M6). Null on rows made before M6
     # means the default; read it through `shortlist_goal`.
     shortlist_target: Mapped[int | None] = mapped_column(Integer, default=5, nullable=True)
@@ -340,6 +344,11 @@ class Application(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )
+    # Set once the personal data has been removed (backend/app/retention_service.py), with why:
+    # "retention" (the daily sweep), "candidate" (the candidate deleted it) or "archived" (an
+    # admin archived a hired candidate's application).
+    anonymised_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    anonymised_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     job: Mapped[Job] = relationship(back_populates="applications")
     candidate: Mapped[Candidate] = relationship(back_populates="applications")
@@ -936,6 +945,7 @@ class QueueKind(str, enum.Enum):
     rank = "rank"  # target: job id
     interview_kit = "interview_kit"  # target: interview kit id
     expire_offers = "expire_offers"  # target: 0; the daily check of offer deadlines (M8)
+    retention_sweep = "retention_sweep"  # target: 0; the daily removal of expired personal data
 
 
 class QueueStatus(str, enum.Enum):

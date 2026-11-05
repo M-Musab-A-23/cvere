@@ -36,6 +36,7 @@ STAGE_LABELS = {
     ApplicationStage.offered: "Offer made",
     ApplicationStage.hired: "Offer accepted",
     ApplicationStage.offer_declined: "Offer declined",
+    ApplicationStage.withdrawn: "Withdrawn",
 }
 
 

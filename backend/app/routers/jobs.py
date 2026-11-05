@@ -94,6 +94,7 @@ def close_job(job_id: int, user: User = Depends(auth.staff), db: Session = Depen
     if job.status != JobStatus.open:
         raise HTTPException(status_code=409, detail="Only an open job can be closed")
     job.status = JobStatus.closed
+    job.closed_at = datetime.now(UTC).replace(tzinfo=None)
     _audit(db, "job_closed", job, user)
     db.commit()
     db.refresh(job)
