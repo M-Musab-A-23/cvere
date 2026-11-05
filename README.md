@@ -169,6 +169,16 @@ The kit (`agents/interview/kit.py`) gets, blinded (no name or contact details), 
 
 **My interviews** (`/recruiter/interviews`, every role): the interviews the user sits on, today's first, then the upcoming ones, then the past, each linking to its interview page. The interview page shows the candidate's reference (never the identity), the stage, the kit questions with their purposes and the claims they target, the dimension anchors and the scorecard form side by side. Interviewers also publish their availability there.
 
+## Decisions, offers and feedback
+
+After the interviews a recruiter or admin opens the **decision packet** (`GET /api/applications/{id}/decision-packet`, `agents/decision/packet.py`): per rubric dimension the CV level, each interviewer's level and their mean, and a combined level, `round(0.6 x interview mean + 0.4 x CV level, 1)` (the CV level alone without interview levels, the interview mean alone without a CV level). The weights are the settings `decision_interview_weight` and `decision_cv_weight`. `combined_fit` is the assessment's `fit_adjusted` formula over the combined levels. The packet also lists open issues (an unresolved must-have gap, contradicted or ownership-check claims no kit question and scorecard note addressed, interviewers 2 or more levels apart, bias-check warnings), the count of each recommendation, and a brief built by rule without a model; every line names its dimension, claim or scorecard.
+
+Decisions (`decision_service.py`): reject and hold are final at once; an offer waits in `decision_pending` for an admin who is not the proposer, who approves it (`offered`) or returns it with a note (back to `interviewed`). A decision against the majority of the interviewers' recommendations needs a confirmation and a reason that mentions the panel, and is flagged in the audit log and on the dashboard. All stage moves go through one table (`MOVES`); any other move is a 409.
+
+The offer (`offer_service.py`) is a PDF made with fpdf2 from `backend/app/templates/offer_letter.txt`, previewed before it is sent and stored under `data/offers/`. Nothing is emailed: the app shows a message with the candidate's status link. The candidate accepts or declines on the status page; an offer past its deadline expires when read and in the daily `expire_offers` queue job; a recruiter can withdraw an unanswered offer with a reason. A withdrawn or expired offer returns the candidate to `interviewed`.
+
+After a final rejection a recruiter can prepare feedback (two strengths, two development areas, phrased from the rubric anchors, linted for scores, ranks, names and protected terms), edit it and approve it; the candidate sees it only once approved. A candidate who was not selected can ask once for a human review (up to 1000 characters); staff resolve it with a response of at least 20 characters, and "changed" reopens the application for a new decision. The consent version is `v3`, whose wording matches this.
+
 ## Credential verification
 
 After a CV is parsed, the claims in it (projects, skills, certifications, publications, links, dates) are checked against public sources, and the results are merged into the evidence before the assessment runs. The order is: parse, claims, verification, assessment, re-ranking.
