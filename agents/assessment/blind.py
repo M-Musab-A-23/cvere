@@ -3,6 +3,11 @@
 Removed: name (replaced by "the candidate"), email, phone, address, date of birth, photo
 references, gender words and pronouns, nationality, marital status and religion. Institution names
 are kept because education needs them; the prompts tell the model not to judge by prestige.
+
+Organisation names (employer, institution, certification issuer) are blinded more lightly than
+free text: only the candidate's full name or first name goes from them, never a standalone
+surname, so that "Costa e Filhos" reads the same whoever the candidate is. A family business
+name can therefore still hint at a surname (see docs/fairness.md).
 """
 
 import re
@@ -97,7 +102,7 @@ class Identity:
     names: list[str] = field(default_factory=list)
     emails: list[str] = field(default_factory=list)
     phones: list[str] = field(default_factory=list)
-    protect: list[str] = field(default_factory=list)  # institution names kept verbatim
+    protect: list[str] = field(default_factory=list)  # organisation names, blinded lightly
 
     @classmethod
     def from_profile(
@@ -111,11 +116,27 @@ class Identity:
         emails = [e for e in (profile.get("email"), account_email) if e]
         phones = [p for p in (profile.get("phone"), phone) if p]
         protect = [
-            e["institution"].strip()
-            for e in profile.get("education") or []
-            if e.get("institution") and e["institution"].strip()
+            value.strip()
+            for section, key in (
+                ("education", "institution"),
+                ("experience", "organization"),
+                ("certifications", "issuer"),
+            )
+            for item in profile.get(section) or []
+            if isinstance((value := item.get(key)), str) and value.strip()
         ]
         return cls(names, emails, phones, protect)
+
+    def organisation_tokens(self) -> list[str]:
+        """What is removed inside an organisation name: each full name and each first name."""
+        tokens = []
+        for name in self.names:
+            name = name.strip()
+            tokens.append(name)
+            parts = [t for t in re.split(r"[\s,]+", name) if t]
+            if len(parts) > 1 and len(parts[0]) >= MIN_NAME_TOKEN:
+                tokens.append(parts[0])
+        return sorted(dict.fromkeys(tokens), key=len, reverse=True)
 
     def name_tokens(self) -> list[str]:
         tokens = []
@@ -152,6 +173,14 @@ def _scrub_urls(text: str, tokens: list[str]) -> str:
     return _URL.sub(fix, text)
 
 
+def _blind_organisation(name: str, identity: Identity) -> str:
+    """An organisation name without the candidate's full name or first name, but with any
+    standalone surname left in."""
+    for token in identity.organisation_tokens():
+        name = re.sub(rf"(?<![\w]){re.escape(token)}(?![\w])", REPLACEMENT, name, flags=re.I)
+    return name
+
+
 def blind_text(text: str, identity: Identity) -> str:
     """Return text with identifying and protected information removed."""
     if not text:
@@ -160,7 +189,7 @@ def blind_text(text: str, identity: Identity) -> str:
     for i, organisation in enumerate(sorted(set(identity.protect), key=len, reverse=True)):
         marker = f"\x00{i}\x00"
         if organisation in text:
-            kept[marker] = organisation
+            kept[marker] = _blind_organisation(organisation, identity)
             text = text.replace(organisation, marker)
 
     text = _EMAIL.sub("", text)
