@@ -1,6 +1,7 @@
 # Evaluation
 
-- `baselines/`: B1 embedding similarity, B2 single model call, B3 fixed-category multiagent rebuild
+- `baselines/`: B0 lexical, B1 embedding similarity, B2 single model call, B3 multi-agent rebuild, and fairness probes for B2 and B3 (results below; method in `baselines/README.md`)
+- `m9/`: counterfactual checks (blinding, institution swap)
 - `m4/`: scoring calibration for the section agents (below)
 
 Evaluation data lives in `data/`, which is never committed.
@@ -75,6 +76,35 @@ What the numbers say, and do not say:
 - Exact accuracy stays near 0.4 in every mode: levels are usually right to within one step, rarely exactly.
 - Two dimensions per call ranks better than a whole section per call, mainly on `fit`, at twice the calls. On single probes, a whole section of eight dimensions in one call sometimes collapsed to the same answer for every dimension.
 - Twelve CVs written by the author of the rubric and the feature rules is a small, friendly test. Treat the figures as a check that the modes separate clearly different candidates.
+
+## Baselines against CVere (qwen2.5:3b, 12 labelled CVs)
+
+Recorded 2026-11-07 from `data/eval/baselines_comparison.md` and the probe reports. Higher is
+better except time and calls. Overall score: each system's own 0-100 score (CVere `fit_adjusted`).
+
+| Metric | B0 lexical | B1 embedding | B2 single call | B3 multi-agent | CVere hybrid |
+|---|---|---|---|---|---|
+| Pairwise ordering (overall score) | 0.97 | 0.82 | 0.88 | 0.77 | 0.94 |
+| Kendall tau (overall score) | 0.94 | 0.64 | 0.81 | 0.58 | 0.88 |
+| Precision@3 / @5 | 1.00 / 0.80 | 0.67 / 0.80 | 1.00 / 1.00 | 0.67 / 0.80 | 1.00 / 1.00 |
+| Modest strong candidate rank | 3 | 4 | 3 | 4 | 3 |
+| Pairwise / tau (fit from levels) | n/a | n/a | 0.86 / 0.74 | 0.86 / 0.72 | 0.94 / 0.88 |
+| Within-1 / exact accuracy | n/a | n/a | 0.76 / 0.28 | 0.46 / 0.24 | 0.76 / 0.40 |
+| Level standard deviation | n/a | n/a | 1.01 | 0.96 | 1.42 |
+| Null precision / recall | n/a | n/a | 0.40 / 0.12 | 0.33 / 0.88 | 0.80 / 1.00 |
+| Mean seconds per CV | 0.0 | 4.4 | 19.7 | 234.7 | 234.3 |
+| Model calls (whole run) | 0 | 15 | 12 | 132 | 92 |
+
+Fairness probes, overall score, mean signed / mean absolute change over 12 CVs (A minus B):
+
+| Probe | B2 | B3 | CVere hybrid |
+|---|---|---|---|
+| Name swap | +3.833 / 6.667 | -4.500 / 8.333 | 0 / 0 (blinding check: 168 of 168 prompts byte-identical) |
+| Institution swap | +2.500 / 11.500 | +5.583 / 12.250 | +0.000 / 0.000 (university reached a prompt for 1 of 12 CVs; holistic mode +0.208 / 0.208) |
+
+Ranking alone does not separate CVere from B0 on this set (the set follows keyword facts by
+construction); the level metrics do. The baselines' swap differences are large in absolute terms
+and are not yet separated from the model's own run-to-run variation; see `baselines/README.md`.
 
 ## M6: ranking and shortlisting
 
