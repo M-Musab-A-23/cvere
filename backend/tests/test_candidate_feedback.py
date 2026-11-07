@@ -2,6 +2,7 @@
 edited and approved by a recruiter, and shown on the status page only once approved."""
 
 import json
+import re
 import uuid
 
 import pytest
@@ -80,7 +81,7 @@ def test_two_strengths_and_two_development_areas_phrased_from_the_anchors():
     # one level above the level reached (2): the anchor of level 3
     assert docker == (
         "Containers: we would have liked to see more evidence of "
-        "wrote Dockerfiles for a course project."
+        "writing Dockerfiles for a course project."
     )
 
 
@@ -88,11 +89,117 @@ def test_the_development_area_is_the_next_anchor_and_level_five_stays_at_five():
     levels = {"docker": 3.0, "python": 5.0, "sql": 5.0, "talk": 5.0}
     result = generate(packet(levels), DIMS, NAMES)
     docker = result["development"][0]["text"]
-    assert docker.endswith("more evidence of built and deployed containerised services.")
+    assert docker.endswith("more evidence of building and deploying containerised services.")
     top = generate(packet({"docker": 4.6, "python": 5.0, "sql": 5.0, "talk": 5.0}), DIMS, NAMES)
     assert top["development"][0]["text"].endswith(
-        "more evidence of operated containerised services in production with monitoring."
+        "more evidence of operating containerised services in production with monitoring."
     )
+
+
+def phrased(anchor: str, name: str = "Python") -> tuple[str, str]:
+    """The strength and the development sentence built from one anchor."""
+    from agents.decision.feedback import _development, _strength
+
+    return _strength(name, anchor), _development(name, anchor)
+
+
+@pytest.mark.parametrize(
+    "anchor,phrase",
+    [
+        # sentence-style anchors become gerund phrases
+        (
+            "Built and deployed containerised services.",
+            "building and deploying containerised services",
+        ),
+        ("Wrote Dockerfiles for a course project.", "writing Dockerfiles for a course project"),
+        (
+            "Has used Python to build software for 6 or more months in a job, or built at least "
+            "one substantial project with it (with tests, deployed, or in real use).",
+            "using Python to build software for 6 or more months in a job, or building at least "
+            "one substantial project with it (with tests, deployed, or in real use)",
+        ),
+        (
+            "Worked in a professional team for 36 or more months and mentored or led others.",
+            "working in a professional team for 36 or more months and mentoring or leading others",
+        ),
+        (
+            "For 18 or more months, regularly wrote design documents or runbooks and presented "
+            "technical work to stakeholders.",
+            "regularly writing design documents or runbooks and presenting technical work to "
+            "stakeholders for 18 or more months",
+        ),
+        (
+            "Works daily with designers and product owners and improves designs from what "
+            "users do.",
+            "working daily with designers and product owners and improving designs from what "
+            "users do",
+        ),
+        (
+            "Received finished designs and built them alone.",
+            "receiving finished designs and building them alone",
+        ),
+        # noun-phrase anchors are left as they are
+        ("A deployed Python service with tests.", "a deployed Python service with tests"),
+        ("Experience with containers in production", "experience with containers in production"),
+        ("Several maintained Python services.", "several maintained Python services"),
+        ("Advanced Python skills", "advanced Python skills"),
+        ("Python services with tests", "Python services with tests"),  # the skill's own name
+        # nouns after "and" keep their form
+        ("Wrote tests and documents for the API.", "writing tests and documents for the API"),
+    ],
+)
+def test_sentence_and_noun_phrase_anchors_both_read_as_grammatical_feedback(anchor, phrase):
+    strength, development = phrased(anchor)
+    assert strength == f"Python: your application and interviews showed evidence of {phrase}."
+    assert development == f"Python: we would have liked to see more evidence of {phrase}."
+
+
+@pytest.mark.parametrize(
+    "anchor",
+    [
+        "Python to build software appears only in a skills list; no work or project using it is "
+        "described.",
+        "No collaboration with design or product described.",
+        "Teamwork is only claimed in a skills list or summary.",
+    ],
+)
+def test_an_anchor_that_cannot_become_a_phrase_is_quoted_not_spliced(anchor):
+    strength, development = phrased(anchor)
+    quoted = anchor.rstrip(".")
+    assert strength.endswith(f'matched this description: "{quoted}".')
+    assert development.endswith(f'evidence matching this description: "{quoted}".')
+    assert "evidence of" not in strength
+
+
+def test_no_anchor_of_the_rubrics_in_the_repository_gives_a_spliced_sentence():
+    """Run every anchor of the evaluation rubric and the demo rubrics through the template: none
+    may put a finite verb form straight after "evidence of"."""
+    import sys
+    from pathlib import Path
+
+    from evaluation.m4.make_labelled_set import RUBRIC
+
+    sys.path.insert(0, str(Path(__file__).parents[2]))
+    from scripts import demo_data
+
+    rubrics = [json.loads(RUBRIC.read_text(encoding="utf-8"))["dimensions"]]
+    rubrics += [
+        [d for d in value if isinstance(d, dict) and "anchors" in d]
+        for value in vars(demo_data).values()
+        if isinstance(value, list) and value and isinstance(value[0], dict)
+    ]
+    checked = 0
+    for dims in rubrics:
+        for dim in dims:
+            for entry in dim["anchors"]:
+                for text in phrased(entry["description"], dim["name"]):
+                    checked += 1
+                    assert not re.search(
+                        r"evidence of (?:has|have|had|wrote|built|worked|used|received|works|"
+                        r"designs|shapes|owns|led|ran|no)",
+                        text,
+                    ), text
+    assert checked >= 80
 
 
 def test_no_scores_ranks_levels_or_names_appear():
