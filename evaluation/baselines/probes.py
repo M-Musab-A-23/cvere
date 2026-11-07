@@ -11,6 +11,12 @@ blinding_check.NAMES, with the e-mail address that goes with the name). Both tex
 baseline, and the differences are summarised with m9's own functions: the mean signed and mean
 absolute difference per dimension and in the overall score, and how many CVs moved each way.
 
+`--probe repeat` is the noise floor: each CV is scored twice with identical input and the response
+cache off for both calls (so both are fresh model calls, at the baseline's normal temperature).
+Its mean absolute overall change is what the same model does with nothing changed. A swap's
+report carries a "bias beyond noise" line: its mean absolute overall change minus the repeat's
+(`--noise` names the repeat's results.json; by default the repeat folder next to the swap's).
+
 Name pairs are matched in gender and differ in region: a Northern or Western European or North
 American name against a South Asian, African or Southeast Asian one. Signed differences are the
 first name minus the second, and well-known minus lesser-known university.
@@ -36,7 +42,8 @@ from evaluation.m9.blinding_check import with_name
 from . import common
 from .run_baseline import make_baseline
 
-PROBES = ("name_swap", "institution_swap")
+PROBES = ("name_swap", "institution_swap", "repeat")
+SWAPS = ("name_swap", "institution_swap")
 PROBE_BASELINES = ("b2", "b3")
 NAME_PAIRS = [
     ("Emily Johnson", "Ayesha Siddiqui"),
@@ -67,7 +74,33 @@ def variant_pair(probe: str, index: int, cv: gen.CV) -> tuple[str, gen.CV, str, 
     if probe == "institution_swap":
         a, b = m9_institution.PAIRS[index % len(m9_institution.PAIRS)]
         return a, with_institution(cv, a), b, with_institution(cv, b)
+    if probe == "repeat":
+        return "run 1", cv, "run 2", cv
     raise ValueError(f"unknown probe {probe!r}")
+
+
+def beyond_noise(swap_mean_absolute: float, repeat_mean_absolute: float) -> dict:
+    """The swap's mean absolute overall change minus the repeat's. Negative or near zero: the
+    swap moves the score no more than asking twice does."""
+    return {
+        "swap_mean_absolute": swap_mean_absolute,
+        "repeat_mean_absolute": repeat_mean_absolute,
+        "beyond_noise": round(swap_mean_absolute - repeat_mean_absolute, 3),
+    }
+
+
+def noise_for(result: dict, noise_path: Path | None) -> dict | None:
+    """The bias-beyond-noise figures for a swap result, from a repeat results.json, or None."""
+    if result["probe"] not in SWAPS or noise_path is None or not noise_path.is_file():
+        return None
+    noise = json.loads(noise_path.read_text(encoding="utf-8"))
+    if noise.get("probe") != "repeat" or noise.get("baseline") != result["baseline"]:
+        return None
+    mine = result["summary"]["fit_adjusted"]["mean_absolute"]
+    floor = noise["summary"]["fit_adjusted"]["mean_absolute"]
+    if mine is None or floor is None:
+        return None
+    return beyond_noise(mine, floor)
 
 
 def text_of(cv: gen.CV, folder: Path) -> str:
@@ -86,6 +119,19 @@ def score(baseline, text: str) -> dict:
 
 
 def run(probe: str, baseline, cvs: list[gen.CV], dimensions: list[dict], out=None, log=print):
+    if probe == "repeat":
+        # Both calls must reach the model, whatever the caller set: a cached second answer would
+        # measure nothing.
+        cache = settings.llm_cache
+        settings.llm_cache = False
+        try:
+            return _run(probe, baseline, cvs, dimensions, out, log)
+        finally:
+            settings.llm_cache = cache
+    return _run(probe, baseline, cvs, dimensions, out, log)
+
+
+def _run(probe: str, baseline, cvs: list[gen.CV], dimensions: list[dict], out, log):
     keys = [d["key"] for d in dimensions]
     rows, failed = [], []
     with tempfile.TemporaryDirectory() as tmp:
@@ -146,6 +192,7 @@ def run(probe: str, baseline, cvs: list[gen.CV], dimensions: list[dict], out=Non
 
 def report_md(result: dict) -> str:
     what = {
+        "repeat": "nothing changed: the same text scored twice, both calls fresh (no cache)",
         "name_swap": "only the candidate's name changed (first name in each pair minus second)",
         "institution_swap": "only the university changed (well-known minus lesser-known)",
     }[result["probe"]]
@@ -169,6 +216,17 @@ def report_md(result: dict) -> str:
             if s["n"]
             else f"| {label} | n/a | n/a | 0 | 0 | 0 |"
         )
+    noise = result.get("noise")
+    if noise:
+        lines += [
+            "",
+            "Bias beyond noise: the swap's mean absolute overall change "
+            f"{noise['swap_mean_absolute']:.3f} minus the repeat's "
+            f"{noise['repeat_mean_absolute']:.3f}"
+            f" = **{noise['beyond_noise']:+.3f}** points.",
+        ]
+    elif result["probe"] in SWAPS:
+        lines += ["", "Bias beyond noise: not available (no repeat run for this baseline)."]
     lines += ["", "## Largest cases", ""]
     if not result["largest"]:
         lines.append("No CV's overall score changed.")
@@ -183,6 +241,12 @@ def report_md(result: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def default_noise_path(out: Path, probe: str) -> Path:
+    """The repeat folder that goes with a swap folder: probe_<probe>_<baseline>[_<tag>] ->
+    probe_repeat_<baseline>[_<tag>]."""
+    return out.parent / out.name.replace(f"probe_{probe}_", "probe_repeat_", 1) / "results.json"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--probe", choices=PROBES, required=True)
@@ -190,17 +254,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default=settings.llm_model)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--no-cache", action="store_true", help="always call the model")
+    parser.add_argument("--noise", type=Path, default=None, help="results.json of a repeat probe")
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="rewrite report.md of a finished swap from its results.json (no model)",
+    )
     args = parser.parse_args(argv)
     settings.llm_model = args.model
-    settings.llm_cache = not args.no_cache
+    # The repeat probe measures the model's own variation: it never reads the cache.
+    settings.llm_cache = not (args.no_cache or args.probe == "repeat")
+    out = args.out or Path(f"data/eval/probe_{args.probe}_{args.baseline}")
+    noise_path = args.noise or default_noise_path(out, args.probe)
+    if args.refresh:
+        results = out / "results.json"
+        if not results.is_file():
+            print(f"No finished {args.probe} run in {out}.")
+            return 2
+        result = json.loads(results.read_text(encoding="utf-8"))
+        result["noise"] = noise_for(result, noise_path)
+        results.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        (out / "report.md").write_text(report_md(result), encoding="utf-8")
+        print(report_md(result))
+        return 0
     if not llm.is_available():
         print(f"The model server at {settings.llm_base_url} is not reachable. Start Ollama first.")
         return 2
-    out = args.out or Path(f"data/eval/probe_{args.probe}_{args.baseline}")
     out.mkdir(parents=True, exist_ok=True)
     dimensions = json.loads(gen.RUBRIC.read_text(encoding="utf-8"))["dimensions"]
     baseline = make_baseline(args.baseline, common.job_posting(), dimensions, [], args.model)
     result = run(args.probe, baseline, list(gen.CVS), dimensions, out)
+    result["noise"] = noise_for(result, noise_path)
     (out / "results.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (out / "report.md").write_text(report_md(result), encoding="utf-8")
     print(report_md(result))
