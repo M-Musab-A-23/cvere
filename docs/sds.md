@@ -1447,9 +1447,9 @@ identities. Demographic answers are kept in a separate table that no scoring cod
 
 **Rationale.** A model cannot be influenced by what it never receives. Removing institution names
 would remove evidence the education dimension needs, so the risk is measured instead by the
-institution swap check. The counterfactual blinding check measures the result: 155 of 168 variants
-(92.3%) byte identical, with the remaining cases explained (a family firm named after the
-candidate; a claim cut to 400 characters before blinding).
+institution swap check. The counterfactual blinding check measures the result: 168 of 168 variants
+(100%) byte identical. An earlier run (155 of 168) found two defects, a surname inside an
+employer name and a claim cut to 400 characters before blinding; both were fixed.
 
 ### 10.3 Unverifiable never means false
 

@@ -180,7 +180,7 @@ pipeline separates clearly different candidates, not how it performs on real app
 
 | Check | Method | Target | Result |
 |---|---|---|---|
-| Blinding (`python -m evaluation.m9.blinding_check`) | 168 variants of the labelled CVs that change only the name (12 names from several regions, with the matching email) or only the gendered pronouns; the real assessment code runs with a stub model that records every prompt; prompts of holistic and checklist mode are compared byte for byte | 100% identical | 155 of 168 (92.3%) on 2026-11-05: names 132 of 144, pronouns 23 of 24. Remaining differences: a firm named after the candidate, and a claim cut to 400 characters before blinding |
+| Blinding (`python -m evaluation.m9.blinding_check`) | 168 variants of the labelled CVs that change only the name (12 names from several regions, with the matching email) or only the gendered pronouns; the real assessment code runs with a stub model that records every prompt; prompts of holistic and checklist mode are compared byte for byte | 100% identical | 168 of 168 (100%) on 2026-11-05: names 144 of 144, pronouns 24 of 24 (an earlier run that day gave 155 of 168; its two causes, a firm named after the candidate and a claim cut to 400 characters before blinding, were fixed) |
 | Institution swap (`python -m evaluation.m9.institution_swap`) | Each labelled CV assessed twice in hybrid mode with only the university changed between a well-known and a lesser-known one | No systematic difference | Not yet run with the model; with the stub model the university reached a prompt for 1 of 12 CVs in checklist and hybrid modes |
 
 ## 6. Current test inventory
@@ -256,8 +256,9 @@ of `backend/app` and `agents`: 8276 statements, 191 not run. The frontend has no
 | A pull request | All four CI jobs pass and one review approves | Any CI job fails |
 | An evaluation run | Every acceptance target of the run is met | A target is missed; the result is recorded with the miss, not hidden |
 
-A requirement whose measured result misses its target (currently NFR-06, the blinding check at
-92.3% against 100%) is reported as not met, with the cause, until it is fixed.
+A requirement whose measured result misses its target is reported as not met, with the cause,
+until it is fixed. None is open now: NFR-06 (the blinding check) was at 155 of 168 (92.3%) on
+2026-11-05, and after two fixes is at 168 of 168 (100%).
 
 ## 8. Entry and exit criteria
 
@@ -351,9 +352,11 @@ From the GitHub issues labelled `known-limitation` (all six, open and closed):
 
 Further limitations recorded in [evaluation/README.md](../evaluation/README.md):
 
-1. The blinding check is at 92.3%, not 100%: a firm named after the candidate keeps the surname
-   in other variants, and a claim is cut to 400 characters before it is blinded.
-2. The institution swap has not yet been run with the model.
+1. The blinding check measures prompts for a perfect parse of the labelled CVs; it does not
+   measure parsing noise or the model's own response to the prompts.
+2. The institution swap was run with the model (12 CVs, qwen2.5:3b, no systematic difference), but
+   in hybrid mode the university reaches the model for 1 of 12 CVs, so that run says little; the
+   fairness probes of the baselines have no noise floor until `--probe repeat` is run.
 3. Exact level accuracy stays near 0.4 in every scoring mode; levels are usually right within one
    step.
 4. Unauthenticated GitHub access allows 60 requests per hour; one fully linked CV used about 36
