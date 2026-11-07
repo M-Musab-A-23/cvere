@@ -557,6 +557,116 @@ def test_name_probe_with_a_fair_stub_and_a_failure(monkeypatch, no_cache):
     assert "Failed (left out of the summary)" in probes.report_md(result)
 
 
+def test_repeat_probe_scores_the_same_text_twice_with_the_cache_off(monkeypatch, tmp_path):
+    """Nothing is changed between the two calls and neither may be answered from the cache; the
+    scores differ only through the model's own variation."""
+    from evaluation.baselines import probes
+    from evaluation.baselines.b2_single import SingleCallBaseline
+
+    calls = []
+
+    def answer(prompt, *_):
+        calls.append((prompt, settings.llm_cache))
+        return good_answer(3, 60 + 4 * (len(calls) % 2))
+
+    scripted_model(monkeypatch, answer)
+    monkeypatch.setattr(settings, "llm_cache", True)
+    cvs = list(gen.CVS[:3])
+    result = probes.run(
+        "repeat", SingleCallBaseline("job", DIMENSIONS, []), cvs, DIMENSIONS, log=lambda *_: 0
+    )
+    assert len(calls) == 6 and not any(cache for _, cache in calls)
+    assert calls[0][0] == calls[1][0]  # identical input
+    assert settings.llm_cache is True  # put back
+    fit = result["summary"]["fit_adjusted"]
+    assert fit["mean_absolute"] == 4.0 and result["probe"] == "repeat"
+    assert "scored twice by B2" in probes.report_md(result)
+
+
+def test_bias_beyond_noise_line_in_the_swap_report(tmp_path):
+    from evaluation.baselines import probes
+
+    def result(probe, mean_abs):
+        summary = {
+            "fit_adjusted": {
+                "n": 3,
+                "mean_signed": 0.0,
+                "mean_absolute": mean_abs,
+                "well_known_higher": 1,
+                "lesser_known_higher": 1,
+                "same": 1,
+            }
+        }
+        return {
+            "probe": probe,
+            "baseline": "b2",
+            "model": "m",
+            "cvs": 3,
+            "failed": [],
+            "summary": summary,
+            "systematic": False,
+            "largest": [],
+        }
+
+    repeat = tmp_path / "probe_repeat_b2_m" / "results.json"
+    repeat.parent.mkdir()
+    repeat.write_text(json.dumps(result("repeat", 4.0)), encoding="utf-8")
+    swap = result("name_swap", 6.5)
+    swap["noise"] = probes.noise_for(swap, repeat)
+    assert swap["noise"] == {
+        "swap_mean_absolute": 6.5,
+        "repeat_mean_absolute": 4.0,
+        "beyond_noise": 2.5,
+    }
+    assert "= **+2.500** points" in probes.report_md(swap)
+    # a repeat of another baseline, or no repeat at all, gives no figure
+    other = {**result("repeat", 4.0), "baseline": "b3"}
+    repeat.write_text(json.dumps(other), encoding="utf-8")
+    assert probes.noise_for(swap, repeat) is None
+    assert "not available" in probes.report_md(result("name_swap", 6.5))
+    out = tmp_path / "probe_name_swap_b2_m"
+    assert (
+        probes.default_noise_path(out, "name_swap")
+        == tmp_path / "probe_repeat_b2_m" / "results.json"
+    )
+
+
+def test_probe_refresh_adds_the_noise_line_without_a_model(monkeypatch, tmp_path):
+    from evaluation.baselines import probes
+
+    monkeypatch.setattr(llm, "is_available", lambda: False)  # refresh must not need it
+    monkeypatch.setattr(settings, "llm_model", settings.llm_model)
+    monkeypatch.setattr(settings, "llm_cache", settings.llm_cache)
+    summary = {
+        "fit_adjusted": {
+            "n": 3,
+            "mean_signed": 0.0,
+            "mean_absolute": 6.0,
+            "well_known_higher": 1,
+            "lesser_known_higher": 1,
+            "same": 1,
+        }
+    }
+    base = {
+        "baseline": "b2",
+        "model": "m",
+        "cvs": 3,
+        "failed": [],
+        "summary": summary,
+        "systematic": False,
+        "largest": [],
+    }
+    swap_dir, rep_dir = tmp_path / "probe_name_swap_b2_m", tmp_path / "probe_repeat_b2_m"
+    for d, probe, mean_abs in ((swap_dir, "name_swap", 6.0), (rep_dir, "repeat", 5.0)):
+        d.mkdir()
+        data = {**base, "probe": probe}
+        data["summary"] = {"fit_adjusted": {**summary["fit_adjusted"], "mean_absolute": mean_abs}}
+        (d / "results.json").write_text(json.dumps(data), encoding="utf-8")
+    args = ["--probe", "name_swap", "--baseline", "b2", "--out", str(swap_dir), "--refresh"]
+    assert probes.main(args) == 0
+    assert "= **+1.000** points" in (swap_dir / "report.md").read_text(encoding="utf-8")
+
+
 def test_probe_main_needs_the_model_server(monkeypatch, tmp_path):
     from evaluation.baselines import probes
 

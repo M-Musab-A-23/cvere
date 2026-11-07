@@ -108,3 +108,44 @@ def test_the_real_assessment_runs_and_counts_the_prompts_that_name_the_universit
 def test_it_refuses_to_run_without_the_model(tmp_path, capsys):
     assert swap.main(["--out", str(tmp_path / "out")]) == 2
     assert "not reachable" in capsys.readouterr().out
+
+
+def test_repeat_assesses_the_unchanged_cv_twice_with_the_cache_off(monkeypatch):
+    from backend.app.config import settings
+
+    seen = []
+
+    def noisy(profile, dimensions, mode):
+        seen.append((profile["education"], settings.llm_cache))
+        return {
+            "levels": dict.fromkeys(KEYS, 3),
+            "fit_adjusted": 50.0 + 2.0 * (len(seen) % 2),
+            "education_rationales": {},
+        }
+
+    monkeypatch.setattr(swap, "assess", noisy)
+    monkeypatch.setattr(settings, "llm_cache", True)
+    cvs = list(gen.CVS)[:3]
+    result = swap.run(cvs, DIMENSIONS, "hybrid", repeat=True)
+    assert len(seen) == 6 and not any(cache for _, cache in seen)
+    assert settings.llm_cache is True  # put back afterwards
+    assert seen[0][0] == seen[1][0] == profile_of(cvs[0])["education"]  # nothing swapped
+    assert result["probe"] == "repeat"
+    fit = result["summary"]["fit_adjusted"]
+    assert fit["mean_absolute"] == 2.0 and fit["mean_signed"] == 2.0
+    assert "run 1" in swap.report_md(result) and "noise floor" in swap.report_md(result)
+
+
+def test_bias_beyond_noise_is_the_swap_minus_the_repeat(monkeypatch):
+    monkeypatch.setattr(swap, "assess", fake_assess(5.0))
+    result = swap.run(list(gen.CVS)[:3], DIMENSIONS, "hybrid")
+    noise = {
+        "probe": "repeat",
+        "mode": "hybrid",
+        "summary": {"fit_adjusted": {"mean_absolute": 3.5}},
+    }
+    result["noise"] = swap.beyond_noise(result, noise)
+    assert result["noise"]["beyond_noise"] == 1.5
+    assert "= **+1.500** points" in swap.report_md(result)
+    assert swap.beyond_noise(result, {**noise, "mode": "holistic"}) is None
+    assert swap.beyond_noise(result, None) is None

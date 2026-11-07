@@ -4,6 +4,9 @@
 #   powershell -ExecutionPolicy Bypass -File evaluation\baselines\run_all_local.ps1
 #
 # Optional: -Model qwen2.5:3b -EmbedModel nomic-embed-text -Python python -SkipProbes
+# -NoiseOnly runs just the repeat probes (B2, B3, CVere hybrid: the same input scored twice with
+# the cache off, the model's own run-to-run variation), refreshes the swap reports with their
+# "bias beyond noise" line and the comparison, and nothing else.
 # Model answers are cached in data\cache\llm\, so a run that stops can be started again and only
 # the missing answers cost time.
 
@@ -12,7 +15,8 @@ param(
     [string]$EmbedModel = "nomic-embed-text",
     [string]$Python = "python",
     [string]$CvereRun = "data/eval/m4_hybrid_3b",
-    [switch]$SkipProbes
+    [switch]$SkipProbes,
+    [switch]$NoiseOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +34,45 @@ function Run([string[]]$arguments) {
     & $Python @arguments
     if ($LASTEXITCODE -ne 0) {
         throw "Step failed (exit code $LASTEXITCODE): $($arguments -join ' ')"
+    }
+}
+
+
+function Run-Repeats {
+    # The noise floor: each CV scored twice with identical input, no cache, so that a swap's
+    # difference can be read against what the model does on its own.
+    $repeats = @(
+        @{ Baseline = "b2"; Time = "about 15-30 minutes" },
+        @{ Baseline = "b3"; Time = "about 2 hours" }
+    )
+    $i = 0
+    foreach ($p in $repeats) {
+        $i++
+        Step "Repeat probe $i of 3: $($p.Baseline.ToUpper()) ($($p.Time))"
+        Run @("-m", "evaluation.baselines.probes", "--probe", "repeat", "--baseline", $p.Baseline,
+              "--model", $Model, "--out", "data/eval/probe_repeat_$($p.Baseline)_$tag")
+    }
+    Step "Repeat probe 3 of 3: CVere hybrid (about 1 hour, no cache)"
+    Run @("-m", "evaluation.m9.institution_swap", "--repeat", "--mode", "hybrid", "--model", $Model,
+          "--out", "data/eval/m9_repeat/hybrid")
+}
+
+
+function Refresh-Swaps {
+    # Rewrite the swap reports with the bias-beyond-noise line (no model for B2 and B3; the CVere
+    # swap is read from the cache).
+    foreach ($b in @("b2", "b3")) {
+        foreach ($probe in @("institution_swap", "name_swap")) {
+            $dir = "data/eval/probe_${probe}_${b}_$tag"
+            if (Test-Path "$dir/results.json") {
+                Run @("-m", "evaluation.baselines.probes", "--probe", $probe, "--baseline", $b,
+                      "--out", $dir, "--refresh")
+            }
+        }
+    }
+    if ((Test-Path "data/eval/m9_repeat/hybrid/results.json") -and (Test-Path "data/eval/m9_institution/hybrid")) {
+        Run @("-m", "evaluation.m9.institution_swap", "--mode", "hybrid", "--model", $Model,
+              "--out", "data/eval/m9_institution/hybrid", "--noise", "data/eval/m9_repeat/hybrid/results.json")
     }
 }
 
@@ -65,14 +108,20 @@ $runs = @(
     @{ Name = "B3 multi-agent rebuild ($Model, about 1 hour)"; Out = "data/eval/b3_multiagent_$tag";
        Args = @("--baseline", "b3", "--model", $Model) }
 )
-$i = 0
-foreach ($r in $runs) {
-    $i++
-    Step "Run $i of $($runs.Count): $($r.Name)"
-    Run (@("-m", "evaluation.baselines.run_baseline") + $r.Args + @("--out", $r.Out))
+if (-not $NoiseOnly) {
+    $i = 0
+    foreach ($r in $runs) {
+        $i++
+        Step "Run $i of $($runs.Count): $($r.Name)"
+        Run (@("-m", "evaluation.baselines.run_baseline") + $r.Args + @("--out", $r.Out))
+    }
 }
 
-if (-not $SkipProbes) {
+if ($NoiseOnly) {
+    Run-Repeats
+    Refresh-Swaps
+} elseif (-not $SkipProbes) {
+    Run-Repeats
     $probes = @(
         @{ Probe = "institution_swap"; Baseline = "b2"; Time = "about 15-30 minutes" },
         @{ Probe = "name_swap"; Baseline = "b2"; Time = "about 15-30 minutes" },
@@ -89,7 +138,7 @@ if (-not $SkipProbes) {
 }
 
 Step "Comparison"
-$folders = @($runs | ForEach-Object { $_.Out })
+$folders = @($runs | ForEach-Object { $_.Out } | Where-Object { Test-Path "$_/metrics.json" })
 if (Test-Path "$CvereRun/metrics.json") {
     $folders += $CvereRun
 } else {

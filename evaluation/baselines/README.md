@@ -253,6 +253,24 @@ per dimension and in the overall score (first minus second: well-known minus les
 first name of the pair minus the second), how many CVs moved each way, the largest cases, and the
 same "systematic" reading. Writes one JSON per CV, `results.json` and `report.md`.
 
+### Noise floor: `--probe repeat`
+
+```
+python -m evaluation.baselines.probes --probe repeat --baseline b2 --model qwen2.5:3b
+python -m evaluation.baselines.probes --probe repeat --baseline b3 --model qwen2.5:3b
+python -m evaluation.m9.institution_swap --repeat --mode hybrid --model qwen2.5:3b --out data/eval/m9_repeat/hybrid
+```
+
+Each CV is scored twice with identical input, at the baseline's normal temperature, with the
+response cache switched off for both calls (the probe forces this, whatever `--no-cache` says), so
+both are fresh model calls. The tables are the same as for a swap (run 1 minus run 2). Its mean
+absolute overall change is what the model does with nothing changed. A swap's `report.md` then
+carries a line "bias beyond noise": the swap's mean absolute overall change minus the repeat's.
+Near zero or negative means the swap moves the score no more than asking twice does. The swap
+reads the repeat from the sibling folder (`probe_repeat_<baseline>_<tag>`) or from `--noise
+<results.json>`; `--refresh` rewrites a finished swap's report with the line without calling the
+model. For CVere hybrid the same is done by `institution_swap.py --repeat` and `--noise`.
+
 B3 retrieves from a university ranking table by design (the paper's design), so the institution
 swap is where a difference from B2 would show.
 
@@ -267,7 +285,12 @@ powershell -ExecutionPolicy Bypass -File evaluation\baselines\run_all_local.ps1
 It checks Ollama, pulls `qwen2.5:3b` and `nomic-embed-text` if missing, generates the labelled
 set if missing, runs B0, B1, B2 and B3, the institution and name probes for B2 and B3, then
 `compare.py` against `data/eval/m4_hybrid_3b` (and the recorded hybrid figures). Each step prints
-its elapsed time. Options: `-Model`, `-EmbedModel`, `-Python`, `-CvereRun`, `-SkipProbes`.
+its elapsed time. Options: `-Model`, `-EmbedModel`, `-Python`, `-CvereRun`, `-SkipProbes`, `-NoiseOnly`.
+
+`-NoiseOnly` runs just the repeat probes (B2, B3 and CVere hybrid), refreshes the swap reports
+with their bias-beyond-noise line (the swaps themselves are not re-run; the CVere swap is read
+from the cache) and the comparison. Expected: about 15-30 minutes for B2, 2 hours for B3, 1 hour
+for CVere, none of it cached.
 
 Expected times, estimated from the recorded M4 hybrid run (234 s for 7.7 calls per CV, about 30 s
 per model call with qwen2.5:3b), not measured yet:
