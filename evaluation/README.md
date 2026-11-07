@@ -34,6 +34,59 @@ contradiction (a job that ends before it starts) and 1 sparse CV. The generator 
 technical label against the facts in the CV text and refuses to write a set that disagrees. The
 intended rank orders the CVs by their true weighted level (null counts as 0).
 
+### The harder set (`--set hard`)
+
+```
+python -m evaluation.m4.make_labelled_set --set hard      # writes data/eval/labelled_hard/
+python -m evaluation.m4.run_eval --mode hybrid --set hard --out data/eval/m4_hybrid_3b_hard
+python -m evaluation.baselines.run_baseline --baseline b2 --set hard --out data/eval/b2_single_qwen2_5_3b_hard
+python -m evaluation.baselines.compare data/eval/b0_lexical_hard ... --set hard --out data/eval/baselines_comparison_hard.md
+```
+
+The first set keeps its labels and its folder. Its labels were derived from keyword facts, so
+keyword overlap with the posting follows quality by construction (B0 reaches 0.97 pairwise). The
+second set (`evaluation/m4/hard_set.py`) has 16 CVs for the same job and rubric, written so that
+overlap does not follow quality, and its labels are not checked against keyword hits. Each label
+comes with a one-line justification per CV and dimension in `labels.json` (`justification`).
+
+| Group | CVs | Design | Intended |
+|---|---|---|---|
+| keyword_stuffed | 3 | long skills lists with every posting term, little or no supporting work (a 3-month IT support internship, a retail job, one afternoon tutorial) | low (ranks 12, 15, 16) |
+| synonym_strong | 3 | strong, written with concrete wording instead of the posting's words ("HTTP services in Python with an async framework", "relational schema design, psql migration scripts, EXPLAIN ANALYZE", "container images and Compose files", "Fargate and managed storage") | high (ranks 1, 3, 4) |
+| modest_short | 2 | strong, modest wording, 60 to 90 words | high (ranks 2, 5) |
+| contradicted | 2 | medium; one job ends before it starts (its claims count at most as level 2) and one project is claimed as "my own" but is another person's public repository (not counted) | middle (ranks 7, 11) |
+| career_changer | 2 | real, substantial projects in use by real users, little job time | middle (ranks 6, 10) |
+| paraphrase_weak | 2 | the summary copies the posting's sentences, the experience is elsewhere (warehouse, accounts) | low (ranks 13, 14) |
+| well_rounded | 2 | medium, a little of everything | middle (ranks 8, 9) |
+
+Ground truth, as before: a level 1-5 or null per dimension (by the rubric's anchors: months in
+jobs, substantial projects with tests or real use, mentoring, documentation) and an intended
+rank from the weighted level (null as 0); the generator refuses two equal scores. Because a
+synonym CV never writes "Git" or "PostgreSQL", its levels follow from what the work is (psql
+scripts and EXPLAIN ANALYZE are PostgreSQL work; rebasing and pull-request review are Git work),
+and the justification says so.
+
+`backend/tests/test_eval_hard_set.py` checks that the set is not keyword-friendly: the Spearman
+correlation between overlap with the posting and quality (minus the intended rank) must be below
+0.3, measured as the B0 TF-IDF cosine and as the share of the posting's terms present in the CV.
+Current values: -0.83 and -0.70. These are strongly negative because the stuffed and paraphrase
+CVs repeat the posting and the strong ones do not; the set is deliberately adversarial for a
+keyword method, so read B0's collapse on it (below) as what the set was built to show, not as a
+fair estimate of how B0 does on real applicants. The same caveat as for the first set applies:
+all 16 CVs were written by the author of the rubric.
+
+B0 on the hard set (no model, run 2026-11-07):
+
+| Metric | First set (12 CVs) | Hard set (16 CVs) |
+|---|---|---|
+| Pairwise ordering (overall score) | 0.97 | 0.17 |
+| Kendall tau (overall score) | 0.94 | -0.65 |
+| Precision@3 / @5 (intended top 5) | 1.00 / 0.80 | 0.00 / 0.00 |
+
+B0 ranks the three best-fitting hard-set CVs 14th, 12th and 16th and puts the keyword-stuffed
+and paraphrase CVs at ranks 1 to 5. B1, B2, B3 and CVere on the hard set are run on a laptop
+with `run_all_local.ps1 -Set hard`.
+
 ### Running
 
 ```

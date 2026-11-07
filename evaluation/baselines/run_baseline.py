@@ -20,7 +20,7 @@ from pathlib import Path
 
 from backend.app import llm
 from backend.app.config import settings
-from evaluation.m4.run_eval import DEFAULT_DATA, fmt, load_rubric
+from evaluation.m4.run_eval import DATA_DIRS, fmt, load_rubric
 
 from . import common
 
@@ -202,15 +202,26 @@ def main(argv: list[str] | None = None) -> int:
         help="embedding model for b1 (default BASELINE_EMBED_MODEL)",
     )
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument(
+        "--set",
+        dest="set_name",
+        choices=tuple(DATA_DIRS),
+        default="first",
+        help="labelled set: first (12 CVs) or hard (16 CVs, data/eval/labelled_hard)",
+    )
+    parser.add_argument("--data", type=Path, default=None, help="default: depends on --set")
     parser.add_argument(
         "--job", type=Path, default=None, help="job posting text file (default job_posting.txt)"
     )
     parser.add_argument("--no-cache", action="store_true", help="always call the model")
     parser.add_argument("--only", nargs="*", help="slugs to run (default: all)")
     args = parser.parse_args(argv)
+    args.data = args.data or DATA_DIRS[args.set_name]
     if not (args.data / "labels.json").is_file():
-        print(f"No labelled set in {args.data}. Run: python -m evaluation.m4.make_labelled_set")
+        print(
+            f"No labelled set in {args.data}. Run: python -m evaluation.m4.make_labelled_set "
+            f"--set {args.set_name}"
+        )
         return 2
     model = ""
     if args.baseline == "b1":

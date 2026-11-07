@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-from evaluation.m4.run_eval import DEFAULT_DATA, fmt
+from evaluation.m4.run_eval import DATA_DIRS, fmt
 
 from . import common
 
@@ -139,13 +139,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("runs", nargs="*", type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument(
+        "--set",
+        dest="set_name",
+        choices=tuple(DATA_DIRS),
+        default="first",
+        help="labelled set: first (12 CVs) or hard (16 CVs, data/eval/labelled_hard)",
+    )
+    parser.add_argument("--data", type=Path, default=None, help="default: depends on --set")
     parser.add_argument(
         "--recorded-cvere",
         action="store_true",
         help="add the hybrid figures recorded in evaluation/README.md as a column",
     )
     args = parser.parse_args(argv)
+    args.data = args.data or DATA_DIRS[args.set_name]
+    if args.recorded_cvere and args.set_name != "first":
+        print("The recorded CVere figures are for the first set; leaving that column out.")
+        args.recorded_cvere = False
 
     labels_path = args.data / "labels.json"
     labels = json.loads(labels_path.read_text(encoding="utf-8")) if labels_path.is_file() else None

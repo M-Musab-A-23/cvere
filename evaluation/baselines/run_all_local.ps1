@@ -7,6 +7,9 @@
 # -NoiseOnly runs just the repeat probes (B2, B3, CVere hybrid: the same input scored twice with
 # the cache off, the model's own run-to-run variation), refreshes the swap reports with their
 # "bias beyond noise" line and the comparison, and nothing else.
+# -Set hard runs B0-B3 and CVere hybrid on the harder labelled set (16 CVs, data\eval\labelled_hard,
+# results in folders ending _hard) and compares them; the fairness probes use the first set only
+# and are skipped. -Set first (the default) is the 12-CV set.
 # Model answers are cached in data\cache\llm\, so a run that stops can be started again and only
 # the missing answers cost time.
 
@@ -14,7 +17,8 @@ param(
     [string]$Model = "qwen2.5:3b",
     [string]$EmbedModel = "nomic-embed-text",
     [string]$Python = "python",
-    [string]$CvereRun = "data/eval/m4_hybrid_3b",
+    [ValidateSet("first", "hard")][string]$Set = "first",
+    [string]$CvereRun = "",
     [switch]$SkipProbes,
     [switch]$NoiseOnly
 )
@@ -22,6 +26,12 @@ param(
 $ErrorActionPreference = "Stop"
 $started = Get-Date
 $tag = ($Model -replace "[^A-Za-z0-9]+", "_").Trim("_")
+$hard = ($Set -eq "hard")
+$suffix = if ($hard) { "_hard" } else { "" }
+$dataDir = if ($hard) { "data/eval/labelled_hard" } else { "data/eval/labelled" }
+if (-not $CvereRun) { $CvereRun = "data/eval/m4_hybrid_3b$suffix" }
+if ($hard) { $SkipProbes = $true }
+if ($hard -and $NoiseOnly) { throw "-NoiseOnly uses the first set; do not combine it with -Set hard." }
 
 function Step([string]$title) {
     $elapsed = (Get-Date) - $started
@@ -93,19 +103,19 @@ foreach ($name in @($Model, $EmbedModel)) {
         Write-Host "Model $name is installed."
     }
 }
-if (-not (Test-Path "data/eval/labelled/labels.json")) {
-    Step "Generating the labelled set"
-    Run @("-m", "evaluation.m4.make_labelled_set")
+if (-not (Test-Path "$dataDir/labels.json")) {
+    Step "Generating the labelled set ($Set)"
+    Run @("-m", "evaluation.m4.make_labelled_set", "--set", $Set)
 }
 
 $runs = @(
-    @{ Name = "B0 lexical (no model, seconds)"; Out = "data/eval/b0_lexical";
+    @{ Name = "B0 lexical (no model, seconds)"; Out = "data/eval/b0_lexical$suffix";
        Args = @("--baseline", "b0") },
-    @{ Name = "B1 embedding similarity ($EmbedModel, about 1-2 minutes)"; Out = "data/eval/b1_embedding";
+    @{ Name = "B1 embedding similarity ($EmbedModel, about 1-2 minutes)"; Out = "data/eval/b1_embedding$suffix";
        Args = @("--baseline", "b1", "--embed-model", $EmbedModel) },
-    @{ Name = "B2 single model call ($Model, about 10-20 minutes)"; Out = "data/eval/b2_single_$tag";
+    @{ Name = "B2 single model call ($Model, about 10-20 minutes)"; Out = "data/eval/b2_single_$tag$suffix";
        Args = @("--baseline", "b2", "--model", $Model) },
-    @{ Name = "B3 multi-agent rebuild ($Model, about 1 hour)"; Out = "data/eval/b3_multiagent_$tag";
+    @{ Name = "B3 multi-agent rebuild ($Model, about 1 hour)"; Out = "data/eval/b3_multiagent_$tag$suffix";
        Args = @("--baseline", "b3", "--model", $Model) }
 )
 if (-not $NoiseOnly) {
@@ -113,7 +123,12 @@ if (-not $NoiseOnly) {
     foreach ($r in $runs) {
         $i++
         Step "Run $i of $($runs.Count): $($r.Name)"
-        Run (@("-m", "evaluation.baselines.run_baseline") + $r.Args + @("--out", $r.Out))
+        Run (@("-m", "evaluation.baselines.run_baseline") + $r.Args + @("--set", $Set, "--out", $r.Out))
+    }
+    if ($hard -and -not (Test-Path "$CvereRun/metrics.json")) {
+        Step "CVere hybrid on the hard set ($Model, about 1 hour)"
+        Run @("-m", "evaluation.m4.run_eval", "--mode", "hybrid", "--model", $Model, "--set", "hard",
+              "--out", $CvereRun)
     }
 }
 
@@ -145,10 +160,10 @@ if (Test-Path "$CvereRun/metrics.json") {
     Write-Host "No CVere run in $CvereRun; the recorded hybrid figures are used instead." -ForegroundColor Yellow
 }
 Run (@("-m", "evaluation.baselines.compare") + $folders +
-     @("--recorded-cvere", "--out", "data/eval/baselines_comparison.md"))
+     @("--set", $Set, "--recorded-cvere", "--out", "data/eval/baselines_comparison$suffix.md"))
 
 Step "Done"
-Write-Host "Comparison: data/eval/baselines_comparison.md"
+Write-Host "Comparison: data/eval/baselines_comparison$suffix.md"
 if (-not $SkipProbes) {
     Write-Host "Probe reports: data/eval/probe_*_$tag/report.md"
 }
