@@ -12,7 +12,7 @@ Advisor: Dr. Syed Imran Ali. Co-Advisor: Prof. Maajid Maqbool.
 agents/       rubric generator, section agents, ranking, verification
 backend/      FastAPI app, database models, pipeline stages
 frontend/     React app: careers page, candidate portal, recruiter workspace
-evaluation/   baselines B1 to B3 and the experiment harness
+evaluation/   labelled sets, scoring calibration, baselines B0 to B3, fairness probes, counterfactual checks
 docs/         SRS, SDS, test plan
 ```
 
@@ -25,10 +25,29 @@ docs/         SRS, SDS, test plan
 | [Test plan](docs/test-plan.md) | Test levels, environments, entry and exit criteria, the current test counts, risks and known limitations (IEEE 829 structure) |
 | [Traceability matrix](docs/traceability.md) | Every requirement mapped to its module, files and verifying tests |
 | [Fairness monitoring](docs/fairness.md) | What is collected, who is counted, every formula and how to read a flag |
-| [Evaluation](evaluation/README.md) | The labelled set, the scoring modes compared, ranking, verification, queue and counterfactual results |
+| [Evaluation](evaluation/README.md) | The labelled sets, the scoring modes compared, the baselines and fairness probes, ranking, verification, queue and counterfactual results |
 | [Running with Docker](docs/docker.md) | PostgreSQL, Ollama, the API and the web app with docker compose, on the CPU or a GPU |
 | [Demo guide](docs/demo-guide.md) | Loading the synthetic demo data and walking through the app |
 | [Agents](agents/README.md) | The agent packages and their modules |
+
+## Module status
+
+All ten modules are implemented, with backend and frontend tests; the real-model checks are in [evaluation/README.md](evaluation/README.md).
+
+| Module | Contents |
+|---|---|
+| M1 | Careers portal, job setup, application form, status link |
+| M2 | Dynamic rubric generator |
+| M3 | CV parsing and link extraction |
+| M4 | Section agents and evidence-based scoring (holistic, checklist, hybrid) |
+| M5 | Credential verification |
+| M6 | Ranking and shortlisting |
+| M7 | Interviews: plan, scheduling, scorecards |
+| M8 | Decision packet, decisions with four-eyes offer approval, offers, candidate feedback, human review |
+| M9 | Fairness monitoring and counterfactual checks |
+| M10 | Recruiter workspace, login and roles |
+
+Also in place: privacy and data retention (consent text v4, export and deletion, daily sweep), the security controls, Docker and setup scripts, and an end-to-end browser suite in CI.
 
 ## Quick start
 
@@ -182,7 +201,7 @@ When an assessment finishes, the job's candidates are ranked again and the resul
 
 ## Interviews
 
-M7 takes shortlisted candidates through interviews. Interview evidence is shown next to the CV-based assessment and never merged into it; the assessment and the ranking do not change (M8 combines them).
+M7 takes shortlisted candidates through interviews. Interview evidence is shown next to the CV-based assessment and never merged into it; the assessment and the ranking do not change (the M8 decision packet combines them).
 
 **Interviewers and the plan** (job page, Interviews tab). A recruiter or admin assigns interviewers to the job, then defines the interview plan: stages in order (for example "Technical", "Team fit"), each with a duration of 15 to 180 minutes, the rubric dimensions it covers (at least one; the dimensions whose evidence sources include "interview" are chosen to start with) and the interviewers who sit on it (at least one, all assigned to the job). An interviewer who sits on a stage cannot be taken off the job until they are taken off the stage.
 
@@ -202,7 +221,7 @@ The kit (`agents/interview/kit.py`) gets, blinded (no name or contact details), 
 
 - Independence: an interviewer cannot read the other scorecards of an interview until their own is submitted (403 before that). Recruiters and admins read every submitted scorecard, never drafts.
 - Bias guard: on submission the notes and the summary are checked with the rubric fairness lint's word lists. A match is shown to the interviewer with a request to revise; they may revise or submit anyway, and either way the warning is recorded (on the scorecard and in the audit log). It never blocks.
-- Interview results (candidate page, Interviews tab): per dimension, the CV-based level beside each interviewer's level and their mean, the spread between interviewers ("interviewers disagree" when two levels are 2 or more apart), the recommendations and who has not submitted yet. The CV-based assessment and the M6 ranking are not changed; M8 combines them.
+- Interview results (candidate page, Interviews tab): per dimension, the CV-based level beside each interviewer's level and their mean, the spread between interviewers ("interviewers disagree" when two levels are 2 or more apart), the recommendations and who has not submitted yet. The CV-based assessment and the M6 ranking are not changed; the M8 decision packet combines them.
 - Every scorecard action is audited (`scorecard_started`, `scorecard_draft_saved`, `scorecard_lint_warning`, `scorecard_submitted`, `scorecard_unlocked`); the timeline leaves out the autosaves.
 
 **My interviews** (`/recruiter/interviews`, every role): the interviews the user sits on, today's first, then the upcoming ones, then the past, each linking to its interview page. The interview page shows the candidate's reference (never the identity), the stage, the kit questions with their purposes and the claims they target, the dimension anchors and the scorecard form side by side. Interviewers also publish their availability there.
@@ -278,7 +297,3 @@ Everyone: `/login`, `/change-password`.
 Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin), `/recruiter/fairness` (admin), `/recruiter/retention` (admin, Data retention).
 
 Demo flow: sign in, create a job, generate and approve its rubric, publish it, then apply from `/careers`.
-
-## TODO
-
-- The decision stage (M8), which will combine the CV-based assessment and the interview evidence. The board shows it as an empty, disabled column.
