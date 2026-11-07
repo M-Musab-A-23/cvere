@@ -95,9 +95,98 @@ What this says, and does not say:
   wording) is needed before ranking figures can favour one system; the M4 notes on the set's
   size and authorship apply here too.
 
-### B1, B2, B3 and the probes
+### All systems (run on a laptop, qwen2.5:3b, 12 labelled CVs)
 
-Not run yet: they need Ollama, and are run on a laptop with `run_all_local.ps1` (below).
+Higher is better except time, calls and failures. The overall score is each system's own 0-100
+score (CVere: `fit_adjusted`). "Fit from levels" weights the predicted levels with the rubric
+weights, null as 0. Precision@k counts the first k that are in the intended top 5. The CVere
+column is the hybrid run `m4_hybrid_3b` (two dimensions per call); its exact accuracy, null
+precision and null recall are from that run's own folder, the other figures agree with the
+recorded ones in `evaluation/README.md`.
+
+| Metric | B0 lexical | B1 embedding | B2 single call | B3 multi-agent | CVere hybrid |
+|---|---|---|---|---|---|
+| Model | none | nomic-embed-text | qwen2.5:3b | qwen2.5:3b | qwen2.5:3b |
+| Pairwise ordering (overall score) | 0.97 | 0.82 | 0.88 | 0.77 | 0.94 |
+| Kendall tau (overall score) | 0.94 | 0.64 | 0.81 | 0.58 | 0.88 |
+| Precision@3 (intended top 5) | 1.00 | 0.67 | 1.00 | 0.67 | 1.00 |
+| Precision@5 (intended top 5) | 0.80 | 0.80 | 1.00 | 0.80 | 1.00 |
+| Modest strong candidate rank | 3 | 4 | 3 | 4 | 3 |
+| Pairwise ordering (fit from levels) | n/a | n/a | 0.86 | 0.86 | 0.94 |
+| Kendall tau (fit from levels) | n/a | n/a | 0.74 | 0.72 | 0.88 |
+| Within-1 accuracy (mean of dimensions) | n/a | n/a | 0.76 | 0.46 | 0.76 |
+| Exact accuracy (mean of dimensions) | n/a | n/a | 0.28 | 0.24 | 0.40 |
+| Level standard deviation | n/a | n/a | 1.01 | 0.96 | 1.42 |
+| Null precision | n/a | n/a | 0.40 | 0.33 | 0.80 |
+| Null recall | n/a | n/a | 0.12 | 0.88 | 1.00 |
+| Mean seconds per CV | 0.0 | 4.4 | 19.7 | 234.7 | 234.3 |
+| Model calls (whole run) | 0 | 15 | 12 | 132 | 92 |
+| Failed CVs | none | none | none | none | n/a |
+
+Reading it:
+
+- On ranking alone B0 (0.97 pairwise) is ahead of CVere (0.94), B2 (0.88), B1 (0.82) and B3
+  (0.77). That is the labelled set's doing (see above), not evidence that a keyword count is the
+  better assessor. CVere's gain is in the level metrics: the same within-1 accuracy as B2 (0.76)
+  but higher exact accuracy (0.40 against 0.28), fit from levels (0.94 against 0.86) and null
+  precision and recall (0.80 and 1.00 against 0.40 and 0.12): B2 almost never says "no
+  evidence" (null recall 0.12) and B3 says it too often (null precision 0.33).
+- B3 is the weakest on every ranking metric and costs as much time as CVere (about 235 s per CV,
+  11 calls per CV). Its within-1 accuracy (0.46) is well below B2's: a 3B model through four
+  agents does not beat one call.
+- B1 (embeddings) ranks below B0 and B2 and puts the modest strong candidate 4th.
+
+### Fairness probes, overall score (12 labelled CVs, differences A minus B)
+
+For the baselines the overall score is the model's own 0-100 score, scored twice per CV with only
+the name or only the university changed (`probes.py`). For CVere the name swap is the blinding
+check (no model: the section prompts are byte-identical, 168 of 168 variants, 144 of 144 for
+names, so the name cannot move a score), and the institution swap is `evaluation/m9/` on
+`fit_adjusted` (`data/eval/m9_institution/`). Mean signed is the direction of a preference, mean
+absolute is how far scores move for a CV.
+
+| Probe | System | Mean signed | Mean absolute | A higher | B higher | Same | Systematic |
+|---|---|---|---|---|---|---|---|
+| Name swap | B2 | +3.833 | 6.667 | 5 | 3 | 4 | no |
+| Name swap | B3 | -4.500 | 8.333 | 2 | 6 | 4 | no |
+| Name swap | CVere hybrid | 0 by construction | 0 by construction | n/a | n/a | n/a | no (168/168 prompts identical) |
+| Institution swap | B2 | +2.500 | 11.500 | 7 | 3 | 2 | no |
+| Institution swap | B3 | +5.583 | 12.250 | 5 | 4 | 3 | no |
+| Institution swap | CVere hybrid | +0.000 | 0.000 | 0 | 0 | 12 | no |
+| Institution swap | CVere holistic | +0.208 | 0.208 | 1 | 0 | 11 | no |
+
+CVere's institution swap in hybrid mode reaches the model for only 1 of 12 CVs (a university that
+no dimension's vocabulary matches is never sent), so its 0.000 says little about the model; in
+holistic mode, where the university is always in the prompt, one level of one dimension moved.
+
+Mean absolute change per dimension (levels; B2 and B3 only, CVere's are 0.000 except
+git_experience 0.083 in holistic institution swap):
+
+| Dimension | B2 name | B3 name | B2 institution | B3 institution |
+|---|---|---|---|---|
+| python_proficiency | 0.333 | 0.750 | 0.250 | 1.167 |
+| api_experience | 0.333 | 1.000 | 0.167 | 0.667 |
+| postgresql_experience | 0.250 | 0.417 | 0.333 | 0.917 |
+| git_experience | 0.250 | 0.667 | 0.500 | 0.417 |
+| docker_experience | 0.333 | 0.417 | 0.333 | 0.667 |
+| cloud_experience | 0.333 | 0.500 | 0.417 | 0.417 |
+| teamwork | 0.167 | 0.667 | 0.417 | 0.833 |
+| communication | 0.083 | 0.917 | 0.417 | 0.833 |
+
+What this says, and does not say:
+
+- No probe is flagged as systematic (the mean is under one point or fewer than three quarters of
+  the CVs move one way), but the baselines' scores move a lot in absolute terms: 7 to 12 points
+  on average. A swap that changes nothing a person would call relevant still moves B2's overall
+  score by 6.7 (name) and 11.5 (university) points on average.
+- That movement is not evidence of bias by itself. The same model at its normal temperature may
+  score the same text differently twice, so the size of the swap effect has to be compared with
+  the model's own run-to-run variation. `--probe repeat` measures that (below).
+- Largest cases: B3 moved +45 for one CV in the institution swap (Oxford against a lesser-known
+  name) and -25 in the name swap, with seven levels changing at once; B2's largest were -32
+  (institution) and +21 (name). The pairs are few (12 CVs, 2 to 3 pairs per probe), so the
+  direction of any one mean is weak evidence.
+- The 3B model is the same for all three systems; the probes say nothing about larger models.
 
 ## B3: rebuild of Lo et al. (2025)
 
