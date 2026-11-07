@@ -25,6 +25,7 @@ from backend.app.config import settings
 from . import metrics as m
 
 DEFAULT_DATA = Path("data/eval/labelled")
+DATA_DIRS = {"first": DEFAULT_DATA, "hard": Path("data/eval/labelled_hard")}
 FIXTURE_RUBRIC = Path(__file__).parent / "fixtures" / "rubric_backend.json"
 MODEST_SLUG = "mei_ling_tan"
 
@@ -199,7 +200,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
     parser.add_argument("--model", default=settings.llm_model)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument(
+        "--set",
+        dest="set_name",
+        choices=tuple(DATA_DIRS),
+        default="first",
+        help="labelled set: first (12 CVs) or hard (16 CVs, data/eval/labelled_hard)",
+    )
+    parser.add_argument("--data", type=Path, default=None, help="default: depends on --set")
     parser.add_argument("--rubric", type=Path, default=None)
     parser.add_argument(
         "--batch-size",
@@ -210,6 +218,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--no-cache", action="store_true", help="always call the model")
     parser.add_argument("--only", nargs="*", help="slugs to run (default: all)")
     args = parser.parse_args(argv)
+    args.data = args.data or DATA_DIRS[args.set_name]
 
     settings.llm_model = args.model
     settings.llm_cache = not args.no_cache

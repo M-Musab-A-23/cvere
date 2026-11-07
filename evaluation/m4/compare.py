@@ -17,7 +17,7 @@ from agents.assessment.claims import Claim
 from agents.assessment.features import relevant_claims
 
 from .metrics import TARGETS
-from .run_eval import DEFAULT_DATA, fmt
+from .run_eval import DATA_DIRS, fmt
 
 _T = TARGETS
 TARGET_LABELS = {
@@ -162,8 +162,16 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("runs", nargs="+", type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument(
+        "--set",
+        dest="set_name",
+        choices=tuple(DATA_DIRS),
+        default="first",
+        help="labelled set: first (12 CVs) or hard (16 CVs, data/eval/labelled_hard)",
+    )
+    parser.add_argument("--data", type=Path, default=None, help="default: depends on --set")
     args = parser.parse_args(argv)
+    args.data = args.data or DATA_DIRS[args.set_name]
 
     runs = [load_run(path) for path in args.runs]
     labels = json.loads((args.data / "labels.json").read_text(encoding="utf-8"))

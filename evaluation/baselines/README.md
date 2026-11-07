@@ -92,8 +92,26 @@ What this says, and does not say:
   tell a skill that is only listed from one used for years (the Rafael/Ngozi swap). Those are
   what the per-dimension metrics measure, and B0 has none of them.
 - A harder labelled set (paraphrased skills, keyword-stuffed weak CVs, strong CVs in plain
-  wording) is needed before ranking figures can favour one system; the M4 notes on the set's
-  size and authorship apply here too.
+  wording) now exists (`--set hard`, below); the M4 notes on the set's size and authorship apply
+  to both.
+
+### B0 on the hard set (`--set hard`, 16 CVs, run 2026-11-07)
+
+`run_baseline.py`, `compare.py` and `run_eval.py` take `--set hard` (default `first`), which reads
+`data/eval/labelled_hard/`; `run_all_local.ps1 -Set hard` runs B0-B3 and CVere on it (the probes
+stay on the first set). The set and its design are described in `evaluation/README.md`.
+
+| B0 lexical | First set | Hard set |
+|---|---|---|
+| Pairwise ordering (overall score) | 0.97 | 0.17 |
+| Kendall tau (overall score) | 0.94 | -0.65 |
+| Precision@3 / @5 | 1.00 / 0.80 | 0.00 / 0.00 |
+
+B0 puts the keyword-stuffed and paraphrase CVs first (Gareth Lowry, Helen Ashworth, Brandon
+Whitfield, Chloe Vandenberg, Victor Lindqvist are its ranks 1 to 5; their intended ranks are 14,
+13, 16, 15, 12) and the strongest candidate (a synonym-written CV) 14th. The set is built to
+do this to a keyword method; the Spearman check in the tests is -0.83 (TF-IDF cosine) and -0.70
+(share of posting terms). Whether the model baselines and CVere do better is not measured yet.
 
 ### All systems (run on a laptop, qwen2.5:3b, 12 labelled CVs)
 
@@ -285,7 +303,7 @@ powershell -ExecutionPolicy Bypass -File evaluation\baselines\run_all_local.ps1
 It checks Ollama, pulls `qwen2.5:3b` and `nomic-embed-text` if missing, generates the labelled
 set if missing, runs B0, B1, B2 and B3, the institution and name probes for B2 and B3, then
 `compare.py` against `data/eval/m4_hybrid_3b` (and the recorded hybrid figures). Each step prints
-its elapsed time. Options: `-Model`, `-EmbedModel`, `-Python`, `-CvereRun`, `-SkipProbes`, `-NoiseOnly`.
+its elapsed time. Options: `-Model`, `-EmbedModel`, `-Python`, `-CvereRun`, `-SkipProbes`, `-NoiseOnly`, `-Set first|hard`.
 
 `-NoiseOnly` runs just the repeat probes (B2, B3 and CVere hybrid), refreshes the swap reports
 with their bias-beyond-noise line (the swaps themselves are not re-run; the CVere swap is read

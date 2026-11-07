@@ -1,6 +1,6 @@
 """Generate the labelled CV set used to calibrate scoring (M4).
 
-    python -m evaluation.m4.make_labelled_set [--out data/eval/labelled]
+    python -m evaluation.m4.make_labelled_set [--set first|hard] [--out data/eval/labelled]
 
 Writes 12 synthetic CVs as PDFs for the Junior Backend Engineer job, labels.json (the intended
 level 1-5, or null, for every rubric dimension, plus the intended overall rank) and a copy of the
@@ -10,6 +10,10 @@ Each CV is written so that the true level of every dimension follows from its te
 rubric in fixtures/rubric_backend.json. For the technical dimensions the intended level is also
 re-derived from the CV's own facts by `derive_level` and the script refuses to write a set whose
 labels disagree with it, so a typo in a label cannot slip through.
+
+`--set hard` writes the second, harder set (evaluation/m4/hard_set.py, 16 CVs, into
+data/eval/labelled_hard/) whose labels are justified in writing per dimension instead of being
+derived from keyword hits.
 """
 
 import argparse
@@ -76,6 +80,7 @@ class CV:
     extra: list[tuple[str, list[str]]] = field(default_factory=list)  # more sections
     note: str = ""  # why a label is what it is, when it is not obvious
     skip_check: tuple[str, ...] = ()  # dimensions whose label is not derivable from the facts
+    why: dict[str, str] = field(default_factory=dict)  # hard set: justification per dimension
 
     @property
     def email(self) -> str:
@@ -656,16 +661,36 @@ def render_pdf(cv: CV, path: Path) -> None:
     pdf.output(str(path))
 
 
-def build(out: Path) -> None:
+SETS = ("first", "hard")
+DEFAULT_OUT = {"first": "data/eval/labelled", "hard": "data/eval/labelled_hard"}
+
+
+def cvs_of(set_name: str) -> list[CV]:
+    """The CVs of a set. The hard set is imported only when asked for."""
+    if set_name == "first":
+        return CVS
+    if set_name == "hard":
+        from .hard_set import HARD_CVS
+
+        return HARD_CVS
+    raise ValueError(f"unknown set {set_name!r}")
+
+
+def build(out: Path, set_name: str = "first") -> None:
+    cvs = cvs_of(set_name)
     rubric = json.loads(RUBRIC.read_text(encoding="utf-8"))
     weights = {d["key"]: d["weight"] for d in rubric["dimensions"]}
     assert list(weights) == DIMS
-    check(CVS)
-    ranking = intended_ranking(CVS, weights)
+    if set_name == "first":
+        check(cvs)  # the first set's labels are re-derived from keyword hits
+    else:
+        for cv in cvs:
+            assert set(cv.labels) == set(cv.why) == set(DIMS), cv.slug
+    ranking = intended_ranking(cvs, weights)
 
     out.mkdir(parents=True, exist_ok=True)
     labels = {}
-    for cv in CVS:
+    for cv in cvs:
         render_pdf(cv, out / f"{cv.slug}.pdf")
         labels[cv.slug] = {
             "name": cv.name,
@@ -675,9 +700,11 @@ def build(out: Path) -> None:
             "truth_fit_adjusted": round(truth_score(cv.labels, weights) / 5 * 100, 1),
             "note": cv.note,
         }
+        if cv.why:
+            labels[cv.slug]["justification"] = cv.why
     (out / "labels.json").write_text(json.dumps(labels, indent=2), encoding="utf-8")
     shutil.copyfile(RUBRIC, out / "rubric_backend.json")
-    print(f"Wrote {len(CVS)} CVs, labels.json and rubric_backend.json to {out}")
+    print(f"Wrote {len(cvs)} CVs, labels.json and rubric_backend.json to {out}")
     for slug in ranking:
         item = labels[slug]
         print(f"  {item['intended_rank']:>2}. {item['name']:<20} {item['truth_fit_adjusted']:>5}")
@@ -685,8 +712,10 @@ def build(out: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", default="data/eval/labelled")
-    build(Path(parser.parse_args().out))
+    parser.add_argument("--set", dest="set_name", choices=SETS, default="first")
+    parser.add_argument("--out", default=None, help="default: depends on --set")
+    args = parser.parse_args()
+    build(Path(args.out or DEFAULT_OUT[args.set_name]), args.set_name)
 
 
 if __name__ == "__main__":
