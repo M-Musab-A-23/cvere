@@ -223,9 +223,31 @@ Taken from the paper (its description of the framework):
   reasoning).
 - No blinding of names or institutions and no verification of claims; none is added here.
 
+Checked against the full text (arXiv 2504.02870, fetched on 2026-11-07; the abstract page and the
+PDF were both readable). The four agents, the evaluator's retrieval-augmented context from
+industry expertise, certifications, university rankings and company hiring criteria, and the
+comparison with HR professionals' ratings of anonymised resumes match the abstract. The full text
+differs from this rebuild in these ways, which are deliberate simplifications for an offline 3B
+model, not claims about the paper:
+
+| | Paper | This rebuild |
+|---|---|---|
+| Scoring | Evaluator scores five categories (self-evaluation 0-1, skills and specialties 0-2, work experience 0-4, basic information 0-1, education 0-2), weighted by the applied job and its level | The CVere rubric: a level 1-5 or null per dimension, 0-100 overall, so B3 can be scored like B2 and CVere |
+| Evaluator | One evaluator agent over the extracted resume | One call per rubric dimension (8), each with its own retrieval |
+| Retrieval | Dense: OpenAI embeddings, cosine similarity, a document chunk is retrieved when similarity is at least 0.3; the store also holds historical resumes of outstanding candidates | TF-IDF (`tfidf.py`), top-3 documents per call; no resume store |
+| Summarizer | Three sub-agents (CEO, CTO, HR) that discuss and agree the feedback | One summarizer call |
+| Extractor | Position and level, skills, education, work experience, certifications | JSON extraction of skills, certifications, education, experience |
+| Models | GPT-4o and DeepSeek-V3 compared with single-LLM baselines (a local Ollama run is mentioned for privacy) | The local model given by `--model` (qwen2.5:3b) |
+| Evaluation | 105 anonymised online resumes (HR roles) rated by HR professionals; correlations and MAE | CVere's 12 and 16 labelled CVs for a backend job |
+| Knowledge base | Industry, certification, university-ranking and company-criteria sources, not published | Written for this rebuild (below) |
+
+So B3 is a rebuild of the framework's shape (four agents, retrieval into the evaluator), not a
+reproduction: the retriever, scale, summarizer design and model all differ, and the paper's
+results (GPT-4o class models, HR resumes) should not be compared with B3's. The statement "the
+rebuild follows the paper" in this README means the agent structure and the retrieval sources.
+
 Assumed, because the paper does not specify it or because this rebuild has to run offline on
-a 3B local model (these details were not checked against the full text and should be before the
-results are cited):
+a 3B local model:
 
 - **Knowledge base.** Written for this rebuild, in `b3_kb/`: `skills_backend.json` (10 notes on
   backend skills and junior hiring), `certifications.json` (11 real certification programmes and

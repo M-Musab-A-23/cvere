@@ -192,20 +192,21 @@ Counted on `main` with `pytest backend --collect-only -q` and `npx vitest list` 
 
 | Suite | Files | Test functions | Collected or executed tests | Result of the run |
 |---|---|---|---|---|
-| Backend (`pytest backend`) | 53 | 818 | 1231 collected (parametrised cases counted) | 1231 passed |
+| Backend (`pytest backend`) | 67 | 994 | 1489 collected (parametrised cases counted) | 1485 passed, 4 skipped (full run 2026-11-07) |
 | Frontend (`vitest`) | 26 | 251 listed | 253 executed (one `it.each` with 3 cases is listed once) | 253 passed |
 
 ### 6.2 Backend by level
 
 | Level | Files | Test functions | Collected |
 |---|---|---|---|
-| Unit: agents and pure functions | 16 | 372 | 457 |
-| API and integration | 28 | 377 | 415 |
-| Security: route protection matrix | 1 | 5 | 195 |
+| Unit: agents and pure functions | 16 | 379 | 466 |
+| API and integration | 31 | 414 | 472 |
+| Security: route protection matrix | 1 | 5 | 203 |
+| Security controls (CORS, headers, uploads, error bodies, sensitive data, start-up checks) | 6 | 52 | 90 |
 | Static: fairness isolation | 1 | 4 | 85 |
 | Migrations | 1 | 7 | 7 |
-| Evaluation harness and tooling | 6 | 53 | 72 |
-| **Total** | **53** | **818** | **1231** |
+| Evaluation harness and tooling | 11 | 133 | 166 |
+| **Total** | **67** | **994** | **1489** |
 
 Unit files: `test_assessment_agents.py`, `test_assessment_claims.py`, `test_checklist.py`,
 `test_features.py`, `test_ranking.py`, `test_decision_packet.py`, `test_fairness_metrics.py`,
@@ -220,11 +221,16 @@ API and integration files: `test_api.py`, `test_portal.py`, `test_assessment_api
 `test_review_requests.py`, `test_demographics.py`, `test_fairness_api.py`,
 `test_workspace_api.py`, `test_candidate_page.py`, `test_notes.py`, `test_activity.py`,
 `test_actors.py`, `test_access.py`, `test_users.py`, `test_auth.py`, `test_queue.py`,
-`test_queue_api.py`, `test_cli.py`.
+`test_queue_api.py`, `test_cli.py`, `test_data_rights.py`, `test_retention.py`,
+`test_retention_api.py`.
+
+Security control files: `test_cors.py`, `test_error_responses.py`, `test_security_headers.py`,
+`test_sensitive_data.py`, `test_upload_security.py`, `test_startup_checks.py`.
 
 Evaluation and tooling files: `test_eval_harness.py`, `test_eval_m6.py`,
-`test_eval_m9_blinding.py`, `test_eval_m9_institution.py`, `test_seed_fairness_demo.py`,
-`test_commit_hygiene.py`.
+`test_eval_m9_blinding.py`, `test_eval_m9_institution.py`, `test_eval_hard_set.py`,
+`test_baselines.py`, `test_seed_fairness_demo.py`, `test_seed_demo.py`, `test_fake_ollama.py`,
+`test_setup_scripts.py`, `test_commit_hygiene.py`.
 
 ### 6.3 Frontend by area
 
