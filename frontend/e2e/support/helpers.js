@@ -39,8 +39,10 @@ export function needState(...keys) {
 export async function login(page, who) {
   const user = USERS[who];
   await page.goto("/login");
-  await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill(user.password);
+  // The page holds the sign-in and request access forms side by side; the role query only sees
+  // the one that is showing.
+  await page.getByRole("textbox", { name: "Work email" }).fill(user.email);
+  await page.locator('input[autocomplete="current-password"]').fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/recruiter/);
   return user;

@@ -8,7 +8,7 @@ const JOB_TITLE = "Backend Engineer (E2E)";
 
 test("login page is accessible", async ({ page }, testInfo) => {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "CVere" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await checkA11y(page, testInfo, "login");
 });
 
