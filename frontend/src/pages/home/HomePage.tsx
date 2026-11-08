@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { Glow } from "../../components/art";
 import { Container } from "../../components/Container";
 import { Badge, ButtonLink, Icon, type IconName } from "../../components/ui";
@@ -6,6 +6,7 @@ import { DEMO_HREF, DOCS } from "../../site";
 import { cn } from "../../utils/cn";
 import { AssessVisual, BlindVisual, DecideVisual, ParseVisual, RankVisual, VerifyVisual, VisualFrame } from "./BeatVisuals";
 import { HeroVisual } from "./HeroVisual";
+import { BeatCopy, ScrollStory, type StoryBeat, useStoryEnabled } from "./ScrollStory";
 
 function Overline({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cn("text-overline text-accent", className)}>{children}</p>;
@@ -13,7 +14,7 @@ function Overline({ children, className }: { children: ReactNode; className?: st
 
 function Hero() {
   return (
-    <Container className="grid items-center gap-12 pb-16 pt-12 lg:grid-cols-[600px_1fr] lg:gap-8 lg:pt-14">
+    <Container className="grid items-center gap-12 pb-16 pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-8 lg:pt-14 xl:grid-cols-[minmax(0,1fr)_440px]">
       <div className="flex flex-col items-start gap-7">
         <p className="inline-flex items-center gap-[10px] rounded-full border border-line-subtle bg-glass px-3 py-[7px] text-label-s text-ink-secondary backdrop-blur-md">
           <Badge tone="accent" className="hidden sm:inline-flex">New</Badge>
@@ -21,8 +22,10 @@ function Hero() {
           <span className="hidden sm:inline">Evidence-based screening that runs on your own servers</span>
           <span className="sm:hidden">Evidence-based screening on your own servers</span>
         </p>
-        <h1 className="text-h1 text-ink sm:text-display-l lg:max-w-[480px] lg:text-display-xl">
-          Hire on <span className="text-accent">evidence</span>, not on keywords.
+        {/* Two lines from tablet up: the break is explicit, and the type size is the largest that
+            lets the longer line fit its column. Phones let it wrap. */}
+        <h1 className="text-h1 text-ink sm:text-display-l xl:text-display-xl">
+          Hire on <span className="text-accent">evidence</span>,<br className="hidden sm:inline" /> not on keywords.
         </h1>
         <p className="max-w-[540px] text-body-m text-ink-muted lg:text-body-l">
           CVere’s AI agents read every CV like a careful reviewer: they break it into claims, check each one against
@@ -57,19 +60,10 @@ function Hero() {
   );
 }
 
-type Beat = {
-  n: string;
-  label: string;
-  title: string;
-  body: string;
-  bullets: string[];
-  visual: ReactNode;
-  id?: string;
-};
-
-const beats: Beat[] = [
+const beats: StoryBeat[] = [
   {
     n: "01",
+    icon: "file-text",
     label: "Parse",
     title: "Every CV becomes a set of checkable claims.",
     body: "The parser reads the PDF on your own server and turns it into short, specific claims, each with an ID you can trace back to the original text.",
@@ -82,6 +76,7 @@ const beats: Beat[] = [
   },
   {
     n: "02",
+    icon: "cpu",
     label: "Assess",
     title: "Specialist agents score each section against your rubric.",
     body: "Separate agents read education, experience, projects, skills and credentials. Each one answers yes or no questions for every rubric level, and every score cites the claims behind it.",
@@ -94,6 +89,7 @@ const beats: Beat[] = [
   },
   {
     n: "03",
+    icon: "shield-check",
     label: "Verify",
     title: "Claims are checked against the evidence candidates link.",
     body: "CVere follows only the links a candidate provides: GitHub repositories, certificate pages and DOIs. A failed check means unverifiable, never false, and a mismatch becomes a question for the interview.",
@@ -106,6 +102,7 @@ const beats: Beat[] = [
   },
   {
     n: "04",
+    icon: "eye-off",
     label: "Blind",
     id: "fairness",
     title: "Names never reach the model.",
@@ -119,6 +116,7 @@ const beats: Beat[] = [
   },
   {
     n: "05",
+    icon: "bar-chart",
     label: "Rank",
     title: "Ranked with honest uncertainty.",
     body: "Candidates are grouped into tiers with an uncertainty band. When two candidates’ bands overlap, CVere shows them as tied instead of pretending one point matters.",
@@ -131,6 +129,7 @@ const beats: Beat[] = [
   },
   {
     n: "06",
+    icon: "scale",
     label: "Decide",
     title: "A person makes every decision.",
     body: "CVere prepares the decision packet: CV evidence and interview scores side by side, open questions and the panel’s view. Offers need a second reviewer, and candidates can ask for a human review.",
@@ -142,28 +141,6 @@ const beats: Beat[] = [
     visual: <DecideVisual />,
   },
 ];
-
-function BeatCopy({ beat }: { beat: Beat }) {
-  return (
-    <div className="flex max-w-[480px] flex-col gap-5">
-      <p className="flex items-center gap-3 font-mono text-overline text-ink-muted">
-        <span className="text-accent">{beat.n}</span>
-        <span aria-hidden="true" className="h-px w-10 bg-line-strong" />
-        {beat.label}
-      </p>
-      <h3 className="text-h2 text-ink">{beat.title}</h3>
-      <p className="text-body-m text-ink-muted">{beat.body}</p>
-      <ul className="m-0 flex list-none flex-col gap-[10px] p-0 text-body-s text-ink-secondary">
-        {beat.bullets.map((b) => (
-          <li key={b} className="flex items-start gap-[10px]">
-            <span aria-hidden="true" className="mt-[9px] h-[6px] w-[6px] shrink-0 rounded-full bg-accent" />
-            {b}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 // The stacked cards shown below the xl breakpoint, where the wide illustrations do not fit. The
 // same six steps as the illustrated version, with no pinning or scroll effects.
@@ -177,6 +154,13 @@ const compactSteps: { n: string; label: string; icon: IconName; text: string }[]
 ];
 
 function HowItWorks() {
+  // The pinned 3D story needs a capable device and a wide window. Everywhere else (phones, tablets,
+  // low-end devices, reduced motion, no WebGL) the six steps are the stacked cards below xl and the
+  // static illustrated rows at xl, with no pinning and no scroll effects.
+  const storyCapable = useStoryEnabled();
+  const [storyFailed, setStoryFailed] = useState(false);
+  const onStoryFail = useCallback(() => setStoryFailed(true), []);
+  const pinned = storyCapable && !storyFailed;
   return (
     <section id="how-it-works" aria-labelledby="how-title" className="scroll-mt-6 py-16 xl:py-24">
       <Container>
@@ -186,8 +170,9 @@ function HowItWorks() {
             From CV to decision, every step shows its working.
           </h2>
           <p className="hidden max-w-[640px] text-body-m text-ink-muted xl:block">
-            Scroll through the pipeline. Each stage is a step the 3D scene animates, and each one leaves a record a
-            recruiter can open.
+            {pinned
+              ? "Scroll through the pipeline. Each stage is a step the 3D scene animates, and each one leaves a record a recruiter can open."
+              : "Six stages from upload to decision, and each one leaves a record a recruiter can open."}
           </p>
         </div>
 
@@ -208,22 +193,26 @@ function HowItWorks() {
           ))}
         </ol>
 
-        <div className="mt-20 hidden flex-col gap-[120px] xl:flex">
-          {beats.map((b, i) => (
-            <div
-              key={b.n}
-              id={b.id}
-              className={cn("grid items-center justify-between", i % 2 === 1 ? "grid-cols-[600px_480px]" : "grid-cols-[480px_600px]", b.id && "scroll-mt-6")}
-            >
-              <div className={cn(i % 2 === 1 && "order-2")}>
-                <BeatCopy beat={b} />
+        {pinned && <ScrollStory beats={beats} onFail={onStoryFail} />}
+
+        {!pinned && (
+          <div className="mt-20 hidden flex-col gap-[120px] xl:flex">
+            {beats.map((b, i) => (
+              <div
+                key={b.n}
+                id={b.id}
+                className={cn("grid items-center justify-between", i % 2 === 1 ? "grid-cols-[600px_480px]" : "grid-cols-[480px_600px]", b.id && "scroll-mt-6")}
+              >
+                <div className={cn(i % 2 === 1 && "order-2")}>
+                  <BeatCopy beat={b} />
+                </div>
+                <div className={cn(i % 2 === 1 && "order-1")}>
+                  <VisualFrame>{b.visual}</VisualFrame>
+                </div>
               </div>
-              <div className={cn(i % 2 === 1 && "order-1")}>
-                <VisualFrame>{b.visual}</VisualFrame>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Container>
     </section>
   );
