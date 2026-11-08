@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Icon } from "../../components/ui/Icon.tsx";
 import Alert from "../../components/Alert.jsx";
 import { api } from "../../api.js";
 import JobForm from "./JobForm.jsx";
@@ -21,7 +22,10 @@ export default function NewJob() {
   return (
     <div className="page--narrow" style={{ margin: "0 auto" }}>
       <p>
-        <Link to="/recruiter/jobs">← All jobs</Link>
+        <Link to="/recruiter/jobs" className="link-icon">
+          <Icon name="arrow-left" />
+          All jobs
+        </Link>
       </p>
       <h1>New job</h1>
       <p className="muted">The job is saved as a draft. Generate and approve a rubric, then publish.</p>

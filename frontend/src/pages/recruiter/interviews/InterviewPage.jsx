@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../../../components/ui/Icon.tsx";
 import Alert from "../../../components/Alert.jsx";
 import { Loading } from "../../../components/Spinner.jsx";
 import { api } from "../../../api.js";
@@ -55,7 +56,10 @@ export default function InterviewPage() {
   return (
     <div className="stack">
       <p>
-        <Link to="/recruiter/interviews">← My interviews</Link>
+        <Link to="/recruiter/interviews" className="link-icon">
+          <Icon name="arrow-left" />
+          My interviews
+        </Link>
       </p>
       <div className="page-head">
         <div>
