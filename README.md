@@ -297,8 +297,12 @@ The public home page (`frontend/src/pages/home/`) has a 3D hero and a pinned six
 
 - **Own chunk.** The scene (`scene/SceneCanvas.tsx`) and three.js load through one `import()` in `LazyScene.tsx` and are never in the main bundle. `scene/chunking.test.ts` fails if something imports three.js or `SceneCanvas` statically. Fetching starts only after the page has loaded and the browser is idle.
 - **Who gets it.** `scene/capability.ts` decides: not for reduced motion, not below 1024px (hero) or 1280px (story), not on a touch device, not with data saver, not on a low-end device (under 4 GB of memory or 4 cores, when reported), not without WebGL. Everyone else gets the static SVG art (the stacked cards, or the illustrated rows at wide widths) and never downloads the 3D code. A lost context or a failed start falls back to the same static art.
-- **Render cost.** The pixel ratio is capped at 1.5, the loop stops when the canvas is off screen or the tab is hidden (`data-rendering` on the canvas holder shows it), the story stops once it has caught up with the scroll position, and there are no textures or model files: every shape is basic geometry. Poses for the six steps are plain data in `scene/poses.ts`.
+- **Render cost.** The pixel ratio is capped at 1.5, the loop stops when the canvas is off screen or the tab is hidden (`data-rendering` on the canvas holder shows it), the story stops once it has caught up with the scroll position, and there are no textures or model files: every shape is basic geometry. The cards are real HTML placed in 3D with the same camera (CSS 3D, `scene/SceneSlots.tsx`), so their text is sharp; discs, connectors and score bars are WebGL. The canvas is allowed to bleed past its column, and the scene checks that every pose fits inside it (`data-fit`). The camera floats slowly and follows the pointer a little (neither under reduced motion). Poses for the six steps are plain data in `scene/poses.ts`.
 - **Page transitions** (`components/PageTransition.tsx`, timings from `src/motion.ts`): the old page fades and blurs out in 240ms, then the new page's blocks rise in 60ms apart. `/login` and `/register` are one screen: no page transition between them, only the blade slide. Reduced motion gets an opacity-only fade.
+
+## Signed-out visitors
+
+The app asks the server who is signed in (`/api/auth/me`) only when the readable `cvere_csrf` cookie is present, which is set at login and removed at logout. A visitor to a public page with no cookie makes no such call and sees no 401 in the console; an expired session (cookie still there) still gets the 401 and is sent to sign in.
 
 ## Routes
 
