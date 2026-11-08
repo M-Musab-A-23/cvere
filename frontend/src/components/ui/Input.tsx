@@ -55,10 +55,12 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   helper?: string;
   /** Shown in place of the helper, in the danger colour, and announced to screen readers. */
   error?: string;
+  /** Sits inside the field at the end, for example a show or hide button. */
+  trailing?: ReactNode;
 };
 
 export const Input = forwardRef<HTMLInputElement, Props>(function Input(
-  { label, helper, error, className, id, disabled, ...rest },
+  { label, helper, error, trailing, className, id, disabled, ...rest },
   ref
 ) {
   const auto = useId();
@@ -75,6 +77,7 @@ export const Input = forwardRef<HTMLInputElement, Props>(function Input(
           className="w-full min-w-0 border-0 bg-transparent p-0 text-body-s text-ink outline-none placeholder:text-ink-subtle disabled:cursor-not-allowed"
           {...rest}
         />
+        {trailing}
       </div>
     </FieldShell>
   );
