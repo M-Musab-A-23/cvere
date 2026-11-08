@@ -27,6 +27,7 @@ import NewJob from "./pages/recruiter/NewJob.jsx";
 
 // Developer-only pages; the route does not exist in a production build.
 const TokenGallery = import.meta.env.DEV ? lazy(() => import("./dev/TokenGallery.tsx")) : null;
+const ComponentGallery = import.meta.env.DEV ? lazy(() => import("./dev/ComponentGallery.tsx")) : null;
 
 const STAFF = ["admin", "recruiter"];
 
@@ -39,6 +40,16 @@ function Home() {
 export default function App() {
   return (
     <Routes>
+      {ComponentGallery && (
+        <Route
+          path="/dev/components"
+          element={
+            <Suspense fallback={null}>
+              <ComponentGallery />
+            </Suspense>
+          }
+        />
+      )}
       {TokenGallery && (
         <Route
           path="/dev/tokens"
