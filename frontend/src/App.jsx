@@ -3,16 +3,17 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
 import Login from "./auth/Login.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
-import Layout from "./components/Layout.jsx";
+import SiteLayout from "./components/SiteLayout.tsx";
 import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import DataRetention from "./pages/admin/DataRetention.jsx";
 import Fairness from "./pages/admin/Fairness.jsx";
 import Users from "./pages/admin/Users.jsx";
-import ApplyForm from "./pages/candidate/ApplyForm.jsx";
-import CareersList from "./pages/candidate/CareersList.jsx";
-import JobDetail from "./pages/candidate/JobDetail.jsx";
-import StatusPage from "./pages/candidate/StatusPage.jsx";
-import Submitted from "./pages/candidate/Submitted.jsx";
+import ApplyForm from "./pages/candidate/ApplyForm.tsx";
+import CareersList from "./pages/candidate/CareersList.tsx";
+import JobDetail from "./pages/candidate/JobDetail.tsx";
+import StatusPage from "./pages/candidate/StatusPage.tsx";
+import Submitted from "./pages/candidate/Submitted.tsx";
+import HomePage from "./pages/home/HomePage.tsx";
 import Activity from "./pages/recruiter/Activity.jsx";
 import Board from "./pages/recruiter/board/Board.jsx";
 import Dashboard from "./pages/recruiter/Dashboard.jsx";
@@ -60,9 +61,9 @@ export default function App() {
           }
         />
       )}
-      {/* The careers site is public and has its own layout. */}
-      <Route element={<Layout />}>
-        <Route path="/" element={<Navigate to="/careers" replace />} />
+      {/* The public site (home and careers) has its own layout. */}
+      <Route element={<SiteLayout />}>
+        <Route path="/" element={<HomePage />} />
         <Route path="/careers" element={<CareersList />} />
         <Route path="/careers/:jobId" element={<JobDetail />} />
         <Route path="/careers/:jobId/apply" element={<ApplyForm />} />

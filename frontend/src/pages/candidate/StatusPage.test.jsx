@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api.js";
-import StatusPage from "./StatusPage.jsx";
+import StatusPage from "./StatusPage";
 
 const OFFER = {
   status: "sent",
@@ -63,21 +63,24 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("the progress indicator", () => {
-  it("has a final step, lit once an offer is answered", async () => {
+  const names = (steps) => steps.map((s) => s.textContent.replace(/^\d/, "").replace(" (done)", ""));
+
+  it("has a final step, shown once there is an offer and current once it is answered", async () => {
     vi.spyOn(api, "applicationStatus").mockResolvedValue(status({ stage_label: "Offer accepted", offer: { ...OFFER, status: "accepted", can_respond: false } }));
     renderPage();
     const steps = within(await screen.findByRole("list", { name: "Progress" })).getAllByRole("listitem");
-    expect(steps.map((s) => s.textContent)).toEqual(["Received", "Under review", "Interview", "Decision", "Outcome"]);
+    expect(names(steps)).toEqual(["Received", "Under review", "Interview", "Decision", "Outcome"]);
     expect(steps[4]).toHaveAttribute("aria-current", "step");
-    expect(steps.every((s) => s.className.includes("done"))).toBe(true);
+    expect(steps.slice(0, 4).every((s) => s.dataset.state === "done")).toBe(true);
   });
 
   it("stops at Decision for a candidate who was not selected", async () => {
     vi.spyOn(api, "applicationStatus").mockResolvedValue(status({ stage_label: "Decision made" }));
     renderPage();
     const steps = within(await screen.findByRole("list", { name: "Progress" })).getAllByRole("listitem");
+    expect(names(steps)).toEqual(["Received", "Under review", "Interview", "Decision"]);
     expect(steps[3]).toHaveAttribute("aria-current", "step");
-    expect(steps[4].className).not.toContain("done");
+    expect(steps.slice(0, 3).every((s) => s.dataset.state === "done")).toBe(true);
   });
 
   it("describes the right to a review as the app offers it", async () => {
@@ -220,7 +223,7 @@ describe("the human review", () => {
   it("is not offered when there is no decision, and not again once asked", async () => {
     vi.spyOn(api, "applicationStatus").mockResolvedValueOnce(status());
     const { unmount } = renderPage();
-    await screen.findByText("Application status");
+    await screen.findByRole("heading", { level: 1, name: "Backend engineer" });
     expect(screen.queryByText("Human review")).not.toBeInTheDocument();
     unmount();
 

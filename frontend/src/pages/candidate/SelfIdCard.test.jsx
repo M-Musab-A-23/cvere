@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api.js";
-import SelfIdCard from "./SelfIdCard.jsx";
+import SelfIdCard from "./SelfIdCard";
 
 const ANSWERS = { gender: "woman", age_band: "25_34", disability: "no", first_generation_graduate: "yes" };
 

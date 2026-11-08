@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../api.js";
 import { byDay, formatRange, zoneLabel } from "../../utils/time.js";
-import BookInterview from "./BookInterview.jsx";
+import BookInterview from "./BookInterview";
 
 const INVITE = { invitation_id: 4, stage: "Technical", duration_minutes: 60, booking: null, reschedules_left: 1 };
 const SLOTS = {
