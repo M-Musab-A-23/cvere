@@ -93,7 +93,7 @@ function Controls() {
           { value: "pt", label: "Part time" },
         ]}
       />
-      <Search aria-label="Search" shortcut="⌘K" placeholder="Search candidates, jobs, claims…" />
+      <Search aria-label="Search" shortcut="K" placeholder="Search candidates, jobs, claims…" />
       <Textarea label="Reason" placeholder="Reason (required when you disagree with the suggestion)" />
       <Checkbox checked={checked} onChange={(e) => setChecked(e.target.checked)} label="I agree to the processing described above" />
       <Checkbox defaultChecked={false} label="Not ticked" />
@@ -218,7 +218,7 @@ export default function ComponentGallery() {
             </Row>
           </Section>
 
-          <Section title="Buttons" note="Primary / Secondary / Ghost / Danger × M / L, icon button, text link, disabled, loading">
+          <Section title="Buttons" note="Primary, Secondary, Ghost and Danger, each in M and L, icon button, text link, disabled, loading">
             <Row>
               <Dark className="flex-col">
                 {(["primary", "secondary", "ghost", "danger"] as const).map((v) => (
