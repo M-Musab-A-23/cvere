@@ -41,12 +41,36 @@ describe("Home", () => {
     expect(container.querySelector("#how-it-works")).not.toBeNull();
   });
 
+  it("lists the same six steps as stacked cards for narrow screens", () => {
+    const { container } = renderHome();
+    const cards = container.querySelectorAll("#how-it-works ol > li");
+    expect(Array.from(cards).map((li) => li.querySelector("p")?.textContent?.replace(/^\d+/, ""))).toEqual([
+      "Parse",
+      "Assess",
+      "Verify",
+      "Blind",
+      "Rank",
+      "Decide",
+    ]);
+  });
+
   it("states the measured numbers it can back with the evaluation", () => {
     renderHome();
     const proof = screen.getByRole("region", { name: /Numbers from our own evaluation/ });
     expect(within(proof).getByText("0.94")).toBeInTheDocument();
+    expect(within(proof).getByText("0.88")).toBeInTheDocument();
+    expect(within(proof).getByText("5/5")).toBeInTheDocument();
     expect(within(proof).getByText("100%")).toBeInTheDocument();
-    expect(within(proof).getByText("168 name and pronoun variants")).toBeInTheDocument();
+    expect(within(proof).getByText("168 of 168 name and pronoun variants")).toBeInTheDocument();
+    // Claims the evaluation README does not state are not shown as measured.
+    expect(within(proof).queryByText(/external AI APIs/)).toBeNull();
+  });
+
+  it("points Book a demo at an email to the project owner", () => {
+    renderHome();
+    const demo = screen.getAllByRole("link", { name: "Book a demo" })[0];
+    expect(demo).toHaveAttribute("href", "mailto:mmusab.bese23seecs@seecs.edu.pk");
+    expect(demo).not.toHaveAttribute("target");
   });
 
   it("has a skip link, a sign-in link and footer links that open the project documents", () => {

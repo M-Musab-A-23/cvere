@@ -165,12 +165,15 @@ function BeatCopy({ beat }: { beat: Beat }) {
   );
 }
 
-// The four-card version shown below the xl breakpoint, where the wide illustrations do not fit.
+// The stacked cards shown below the xl breakpoint, where the wide illustrations do not fit. The
+// same six steps as the illustrated version, with no pinning or scroll effects.
 const compactSteps: { n: string; label: string; icon: IconName; text: string }[] = [
   { n: "01", label: "Parse", icon: "file-text", text: "Every CV becomes a set of checkable claims, read on your own server." },
   { n: "02", label: "Assess", icon: "cpu", text: "Specialist agents score each rubric dimension and cite the claims behind every level." },
   { n: "03", label: "Verify", icon: "shield-check", text: "Links are checked against GitHub, Crossref and Credly. Unreachable is never treated as negative." },
-  { n: "04", label: "Decide", icon: "scale", text: "Recruiters see ranked, blind shortlists with reasons, and every decision needs a person." },
+  { n: "04", label: "Blind", icon: "eye-off", text: "Names, contact details and pronouns are removed before any claim is scored." },
+  { n: "05", label: "Rank", icon: "bar-chart", text: "Candidates are grouped into tiers with an uncertainty band, and ties are shown as ties." },
+  { n: "06", label: "Decide", icon: "scale", text: "Recruiters see ranked, blind shortlists with reasons, and every decision needs a person." },
 ];
 
 function HowItWorks() {
@@ -226,11 +229,12 @@ function HowItWorks() {
   );
 }
 
+// Only what evaluation/README.md states, in its own words.
 const metrics = [
-  { value: "0.94", label: "pairwise ranking accuracy", note: "12-CV labelled set, local 3B model" },
-  { value: "100%", label: "identical prompts after name swaps", note: "168 name and pronoun variants" },
-  { value: "0", label: "external AI APIs", note: "every model runs on your own hardware" },
-  { value: "7", label: "hiring stages in one workspace", note: "posting to offer, with an audit trail" },
+  { value: "0.94", label: "pairwise ordering accuracy", note: "Hybrid run with qwen2.5:3b on 12 labelled CVs" },
+  { value: "0.88", label: "Kendall tau", note: "Hybrid run with qwen2.5:3b on 12 labelled CVs" },
+  { value: "5/5", label: "acceptance targets met", note: "Hybrid run, 2 dimensions per call" },
+  { value: "100%", label: "variants with byte-identical prompts", note: "168 of 168 name and pronoun variants" },
 ];
 
 function Proof() {
