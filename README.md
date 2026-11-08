@@ -291,6 +291,15 @@ The apply form's consent text mentions the checks, and the stored consent versio
 
 Candidate CVs and evaluation data live in `data/` and model weights in `models/`. Both are excluded from git and must never be committed.
 
+## Home page: 3D scene, scroll story and page transitions
+
+The public home page (`frontend/src/pages/home/`) has a 3D hero and a pinned six-step scroll story (Parse, Assess, Verify, Blind, Rank, Decide). Both are an enhancement over static art and follow a performance budget:
+
+- **Own chunk.** The scene (`scene/SceneCanvas.tsx`) and three.js load through one `import()` in `LazyScene.tsx` and are never in the main bundle. `scene/chunking.test.ts` fails if something imports three.js or `SceneCanvas` statically. Fetching starts only after the page has loaded and the browser is idle.
+- **Who gets it.** `scene/capability.ts` decides: not for reduced motion, not below 1024px (hero) or 1280px (story), not on a touch device, not with data saver, not on a low-end device (under 4 GB of memory or 4 cores, when reported), not without WebGL. Everyone else gets the static SVG art (the stacked cards, or the illustrated rows at wide widths) and never downloads the 3D code. A lost context or a failed start falls back to the same static art.
+- **Render cost.** The pixel ratio is capped at 1.5, the loop stops when the canvas is off screen or the tab is hidden (`data-rendering` on the canvas holder shows it), the story stops once it has caught up with the scroll position, and there are no textures or model files: every shape is basic geometry. Poses for the six steps are plain data in `scene/poses.ts`.
+- **Page transitions** (`components/PageTransition.tsx`, timings from `src/motion.ts`): the old page fades and blurs out in 240ms, then the new page's blocks rise in 60ms apart. `/login` and `/register` are one screen: no page transition between them, only the blade slide. Reduced motion gets an opacity-only fade.
+
 ## Routes
 
 Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.

@@ -1,0 +1,244 @@
+// The home page: headline, the 3D hero and pinned story with their performance fallbacks, and the
+// page transitions between routes.
+import { expect, test } from "@playwright/test";
+
+const SOFTWARE_GL = { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] };
+
+// Software WebGL, so the 3D scene can start in a headless browser with no GPU.
+test.use({ launchOptions: SOFTWARE_GL });
+
+/** Records the URLs of the 3D chunk when the page asks for it. */
+function watchSceneChunk(page) {
+  const urls = [];
+  page.on("request", (r) => /SceneCanvas/.test(r.url()) && urls.push(r.url()));
+  return urls;
+}
+
+async function headlineLines(page) {
+  return page.evaluate(() => {
+    const h1 = document.querySelector("h1");
+    return Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight));
+  });
+}
+
+test.describe("headline", () => {
+  for (const [name, width, height] of [
+    ["wide desktop", 1440, 900],
+    ["desktop", 1280, 800],
+    ["small desktop", 1024, 768],
+    ["tablet landscape", 1180, 820],
+    ["tablet portrait", 820, 1100],
+    ["small tablet", 768, 1024],
+  ]) {
+    test(`fits in two lines on ${name} (${width}px) with no sideways scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hire on evidence, not on keywords.");
+      expect(await headlineLines(page)).toBe(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+});
+
+test.describe("3D scene on a capable desktop", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 3 });
+
+  test("loads after first paint in its own chunk, caps the pixel ratio and stops when hidden", async ({ page }) => {
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    const hero = page.locator("[data-pixel-ratio]").first();
+    await expect(hero).toBeAttached({ timeout: 20_000 });
+    test.skip(!(await page.locator("canvas").count()), "this browser could not create a WebGL context");
+    expect(chunk.length).toBeGreaterThan(0);
+    // The device reports a pixel ratio of 3; the scene renders at no more than 1.5.
+    expect(Number(await hero.getAttribute("data-pixel-ratio"))).toBeLessThanOrEqual(1.5);
+    await expect(hero).toHaveAttribute("data-rendering", "true");
+
+    // Off screen: the loop stops.
+    await page.locator("#how-it-works").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(hero).toHaveAttribute("data-rendering", "false");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(hero).toHaveAttribute("data-rendering", "true");
+
+    // Hidden tab: the loop stops, and it resumes on return.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(hero).toHaveAttribute("data-rendering", "false");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(hero).toHaveAttribute("data-rendering", "true");
+  });
+
+  test("pins the six steps and moves through them as the page scrolls", async ({ page }) => {
+    await page.goto("/");
+    const story = page.locator("[data-scroll-story]");
+    await expect(story).toBeAttached();
+    const steps = page.getByRole("list", { name: "Steps" }).getByRole("button");
+    await expect(steps).toHaveCount(6);
+    await expect(steps.nth(0)).toHaveAttribute("aria-current", "step");
+
+    // The content stays on screen while the section scrolls past.
+    await story.scrollIntoViewIfNeeded();
+    const pinned = page.locator("[data-scroll-story] > .sticky");
+    const topAt = async () => Math.round((await pinned.boundingBox()).y);
+    await page.evaluate(() => {
+      const el = document.querySelector("[data-scroll-story]");
+      window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + 300);
+    });
+    const a = await topAt();
+    await page.evaluate(() => window.scrollBy(0, 700));
+    expect(await topAt()).toBe(a);
+
+    for (const [index, title] of [
+      [1, "Specialist agents score each section against your rubric."],
+      [3, "Names never reach the model."],
+      [5, "A person makes every decision."],
+    ]) {
+      await steps.nth(index).click();
+      await expect(steps.nth(index)).toHaveAttribute("aria-current", "step", { timeout: 10_000 });
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    }
+    // The fairness link lands on the Blind step.
+    await expect(page.locator("#fairness")).toHaveCount(1);
+  });
+});
+
+test.describe("fallbacks", () => {
+  test("a phone gets the stacked cards and never downloads the 3D chunk", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(chunk).toEqual([]);
+    await expect(page.locator("#how-it-works ol > li")).toHaveCount(6);
+    await expect(page.locator("[data-scroll-story]")).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test("a tablet gets the static hero and never downloads the 3D chunk", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(chunk).toEqual([]);
+    await ctx.close();
+  });
+
+  test("reduced motion gets static art, no pinning and no 3D download", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const page = await ctx.newPage();
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(chunk).toEqual([]);
+    await expect(page.locator("[data-scroll-story]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Names never reach the model." })).toBeVisible();
+    await ctx.close();
+  });
+
+  test("a device that asks to save data gets the static art", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } });
+    });
+    const page = await ctx.newPage();
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(chunk).toEqual([]);
+    await ctx.close();
+  });
+
+  test("a low-end device gets the static art", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => {
+      Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, value: 2 });
+    });
+    const page = await ctx.newPage();
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("canvas")).toHaveCount(0);
+    expect(chunk).toEqual([]);
+    await ctx.close();
+  });
+});
+
+test.describe("page transitions", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("the old page blurs out for about 240ms, then the new one is shown", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // Sample the filter on the page area, from before the click until well after the navigation.
+    await page.evaluate(() => {
+      window.__seen = new Set();
+      const until = performance.now() + 6000;
+      const tick = () => {
+        const el = document.querySelector("main > div");
+        if (el) window.__seen.add(getComputedStyle(el).filter.startsWith("blur") ? "blur" : "none");
+        if (performance.now() < until) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.getByRole("link", { name: "Careers" }).first().click();
+    await expect(page).toHaveURL(/\/careers$/);
+    await expect(page.getByRole("heading", { name: /Open roles/i }).first()).toBeVisible();
+    expect(await page.evaluate(() => [...window.__seen])).toContain("blur");
+    // Nothing is left behind: a stuck filter would break sticky and fixed elements.
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("main > div")).filter)).toBe("none");
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("main > div > div > *")).filter)).toBe("none");
+  });
+
+  test("an in-page link from another page still scrolls to its section", async ({ page }) => {
+    await page.goto("/careers");
+    await page.getByRole("link", { name: "How it works" }).first().click();
+    await expect(page).toHaveURL(/#how-it-works$/);
+    await expect(page.locator("#how-it-works")).toBeInViewport({ timeout: 8_000 });
+  });
+
+  test("/login and /register keep their own blade animation and get no page transition", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.locator(".auth-card")).toBeVisible();
+    const handle = await page.locator(".auth-card").elementHandle();
+    await page.getByRole("link", { name: "Request access" }).click();
+    await expect(page).toHaveURL(/\/register$/);
+    // The same card element is still on the page: it was not removed and rebuilt for a transition,
+    // and the screen was never blurred.
+    expect(await handle.evaluate((el) => el.isConnected)).toBe(true);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("#root > div")).filter)).toBe("none");
+    await page.getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect(await handle.evaluate((el) => el.isConnected)).toBe(true);
+  });
+
+  test("leaving the sign-in page uses the exit", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.locator(".auth-card")).toBeVisible();
+    const blurred = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const t0 = performance.now();
+          const tick = () => {
+            if (getComputedStyle(document.querySelector("#root > div")).filter.startsWith("blur")) return resolve(true);
+            if (performance.now() - t0 < 900) requestAnimationFrame(tick);
+            else resolve(false);
+          };
+          requestAnimationFrame(tick);
+        })
+    );
+    await page.getByRole("link", { name: "CVere" }).first().click();
+    expect(await blurred).toBe(true);
+  });
+});
