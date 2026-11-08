@@ -78,13 +78,13 @@ function report() {
     response_rate: 0.8,
     group_labels: LABELS,
     transitions: [
-      step("applied_shortlisted", "Applied → shortlisted", [GENDER, DISABILITY]),
-      step("shortlisted_interviewed", "Shortlisted → invited to interview", [{ ...DISABILITY, bands: undefined }]),
+      step("applied_shortlisted", "Applied, then shortlisted", [GENDER, DISABILITY]),
+      step("shortlisted_interviewed", "Shortlisted, then invited to interview", [{ ...DISABILITY, bands: undefined }]),
     ],
     flags: [
       {
         transition: "applied_shortlisted",
-        transition_label: "Applied → shortlisted",
+        transition_label: "Applied, then shortlisted",
         attribute: "gender",
         attribute_label: "Gender",
         group: "woman",

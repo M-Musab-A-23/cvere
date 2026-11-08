@@ -48,10 +48,10 @@ The report covers four steps of each job:
 
 | Step | Starting point | Selected |
 |---|---|---|
-| Applied → shortlisted | every applicant | shortlisted (or any later stage) |
-| Shortlisted → invited to interview | shortlisted | invited to at least one interview stage |
-| Interviewed → offered | interviewed (every scorecard in, or a decision made) | an approved offer |
-| Applied → offered (overall) | every applicant | an approved offer |
+| Applied, then shortlisted | every applicant | shortlisted (or any later stage) |
+| Shortlisted, then invited to interview | shortlisted | invited to at least one interview stage |
+| Interviewed, then offered | interviewed (every scorecard in, or a decision made) | an approved offer |
+| Applied, then offered (overall) | every applicant | an approved offer |
 
 A candidate is **considered** at a step once they reached its starting point *and the step has
 been decided for them*: they were selected, or their application was rejected. Candidates still

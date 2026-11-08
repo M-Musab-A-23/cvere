@@ -54,10 +54,10 @@ INTERVIEWED_OR_LATER = {
 OFFERED = {S.offered, S.hired, S.offer_declined}
 
 TRANSITIONS = (
-    ("applied_shortlisted", "Applied → shortlisted"),
-    ("shortlisted_interviewed", "Shortlisted → invited to interview"),
-    ("interviewed_offered", "Interviewed → offered"),
-    ("applied_offered", "Applied → offered (overall)"),
+    ("applied_shortlisted", "Applied, then shortlisted"),
+    ("shortlisted_interviewed", "Shortlisted, then invited to interview"),
+    ("interviewed_offered", "Interviewed, then offered"),
+    ("applied_offered", "Applied, then offered (overall)"),
 )
 ATTRIBUTE_LABELS = {
     "gender": "Gender",
