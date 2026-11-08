@@ -74,12 +74,62 @@ test.describe("3D scene on a capable desktop", () => {
     await expect(hero).toHaveAttribute("data-rendering", "true");
   });
 
+  for (const [width, height] of [
+    [1280, 800],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    test(`the hero scene is never cut by its canvas edge at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const holder = page.locator("[data-pixel-ratio]").first();
+      await expect(holder).toHaveAttribute("data-fit", /ok|clipped/, { timeout: 30_000 });
+      // The scene's own check, over the hero pose at the extremes of the float and the parallax.
+      await expect(holder).toHaveAttribute("data-fit", "ok");
+      // And a direct look: every card, label and marker lies inside the canvas box.
+      const box = await holder.boundingBox();
+      const rects = await holder.evaluate((el) =>
+        [...el.querySelectorAll("[data-scene-el]")]
+          .filter((n) => getComputedStyle(n).display !== "none" && Number(getComputedStyle(n).opacity) > 0.05)
+          .map((n) => {
+            const r = n.getBoundingClientRect();
+            return { id: n.dataset.sceneEl, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          })
+      );
+      expect(rects.length).toBeGreaterThan(3);
+      for (const r of rects) {
+        expect(r.left, r.id).toBeGreaterThanOrEqual(box.x);
+        expect(r.right, r.id).toBeLessThanOrEqual(box.x + box.width);
+        expect(r.top, r.id).toBeGreaterThanOrEqual(box.y);
+        expect(r.bottom, r.id).toBeLessThanOrEqual(box.y + box.height);
+      }
+      // The canvas bleeds past its column without making the page scroll sideways.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await headlineLines(page)).toBe(2);
+    });
+  }
+
+  test("the camera drifts with the pointer", async ({ page }) => {
+    await page.goto("/");
+    const card = page.locator('[data-scene-el="claim0"]').first();
+    await expect(card).toBeAttached({ timeout: 30_000 });
+    await page.mouse.move(100, 100);
+    await page.waitForTimeout(1200);
+    const a = await card.boundingBox();
+    await page.mouse.move(1300, 800);
+    await page.waitForTimeout(1200);
+    const b = await card.boundingBox();
+    expect(Math.abs(a.x - b.x) + Math.abs(a.y - b.y)).toBeGreaterThan(2);
+  });
+
   test("pins the six steps and moves through them as the page scrolls", async ({ page }) => {
     await page.goto("/");
     const story = page.locator("[data-scroll-story]");
     await expect(story).toBeAttached();
     const steps = page.getByRole("list", { name: "Steps" }).getByRole("button");
     await expect(steps).toHaveCount(6);
+    // Every pose of all six steps fits inside the story's canvas (the scene checks this itself).
+    await expect(page.locator("[data-scroll-story] [data-fit]")).toHaveAttribute("data-fit", "ok", { timeout: 30_000 });
     await expect(steps.nth(0)).toHaveAttribute("aria-current", "step");
 
     // The content stays on screen while the section scrolls past.
