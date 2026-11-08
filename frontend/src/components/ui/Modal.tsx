@@ -60,7 +60,7 @@ export function Modal({ open, title, onClose, children, className }: ModalProps)
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#030d1f99] p-ds-md"
+      className="ds fixed inset-0 z-50 flex items-center justify-center bg-[#030d1f99] p-ds-md"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
