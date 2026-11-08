@@ -139,6 +139,7 @@ The end-to-end suite (Playwright, the whole pipeline in a browser against the ba
   ```
 
 - Frontend build: `cd frontend; npm ci; npm run build`.
+- Text and icons: no emoji, and no text symbols standing in for icons (ticks, crosses, arrows, bullets) in the UI, docs, code comments or commit messages. Draw icons with `<Icon name="..." />` from `frontend/src/components/ui/Icon.tsx` (lucide-react, sizes 16, 18, 20 and 24, one stroke width, named as in Figma). An icon-only button needs an `aria-label`; an icon beside text is decorative. `frontend/src/noEmoji.test.ts` fails the frontend tests when a forbidden character appears.
 - Open a pull request against `main`. The `commit-hygiene`, `backend`, `frontend` and `e2e` CI checks must pass and 1 review is required before merging. `commit-hygiene` (`scripts/commit_hygiene.py`) fails if a commit message or the pull request description has a `Co-authored-by:` trailer, tool attribution text or a tool session link; reword the commits (`git rebase`) and edit the description to fix it; an edit of the description runs the check again. `docker-build` (`.github/workflows/docker.yml`) builds both images, starts them with docker compose and seeds the demo on PostgreSQL; `setup-scripts` (`.github/workflows/scripts.yml`) runs the setup scripts on Ubuntu and Windows when they or the dependency files change.
 
 ## Database
