@@ -3,7 +3,10 @@
    to the "On glass card" mode (ink text and borders on a light surface). Names are prefixed so
    they never collide with the legacy variables in variables.css. */
 
-:root {
+/* .on-dark restores the default mode inside an .on-card or .glass-card, for a dark surface that
+   sits on a light card (the blade on the sign-in page). */
+:root,
+.on-dark {
   /* Surfaces */
   --color-bg-canvas: #08193a;
   --color-bg-surface: #ffffff14;
@@ -89,6 +92,10 @@
   --font-heading: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
   --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+.on-dark {
+  color: var(--color-text-primary);
 }
 
 /* "On glass card" mode (also applied by .glass-card). Values read from Figma; the danger ink is
