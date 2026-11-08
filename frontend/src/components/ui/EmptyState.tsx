@@ -21,7 +21,7 @@ export function EmptyState({ title, children, icon = "briefcase", action, classN
       )}
     >
       <span className="flex rounded-full bg-overlay p-3 text-ink-secondary">
-        <Icon name={icon} size={22} />
+        <Icon name={icon} size={24} />
       </span>
       <h3 className="text-h4 text-ink">{title}</h3>
       {children && <p className="max-w-[300px] text-body-s text-ink-muted">{children}</p>}

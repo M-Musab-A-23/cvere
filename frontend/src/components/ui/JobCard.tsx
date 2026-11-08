@@ -43,13 +43,13 @@ export function JobCard({
         <span className="flex flex-wrap gap-[14px] text-label-s text-ink-muted">
           {team && (
             <span className="inline-flex items-center gap-[6px]">
-              <Icon name="briefcase" size={14} />
+              <Icon name="briefcase" size={16} />
               {team}
             </span>
           )}
           {workType && (
             <span className="inline-flex items-center gap-[6px]">
-              <Icon name="clock" size={14} />
+              <Icon name="clock" size={16} />
               {workType}
             </span>
           )}

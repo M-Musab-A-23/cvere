@@ -15,7 +15,7 @@ export function Toast({ message, actionLabel, onAction }: ToastInput) {
   return (
     <div className="flex items-center gap-[10px] rounded-full bg-[#0b1324] py-ds-sm pl-[14px] pr-[18px] text-white shadow-panel">
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#4ade9b] text-[#0b1324]">
-        <Icon name="check" size={14} strokeWidth={3} />
+        <Icon name="check" size={16} />
       </span>
       <p className="text-label-m">{message}</p>
       {actionLabel && (

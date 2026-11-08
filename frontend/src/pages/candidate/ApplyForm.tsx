@@ -49,7 +49,7 @@ function Steps({ values }: { values: Values }) {
               s.done ? "bg-[#4ade9b] text-[#0b1324]" : i === current ? "bg-nav-active text-ink-on-accent" : "bg-overlay text-ink-muted"
             )}
           >
-            {s.done ? <Icon name="check" size={14} strokeWidth={3} /> : i + 1}
+            {s.done ? <Icon name="check" size={16} /> : i + 1}
           </span>
           <span className="flex flex-col">
             <span className="text-label-m text-ink">

@@ -46,7 +46,7 @@ export function AppTopBar({ search, queue, user, onHelp, onMessages, className }
         className="hidden shrink-0 items-center gap-2 rounded-full bg-overlay px-3 py-[7px] text-label-s text-ink-secondary md:inline-flex"
       >
         <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", dot[queue.state])} />
-        <Icon name="cpu" size={14} />
+        <Icon name="cpu" size={16} />
         {queue.label}
       </span>
       {onHelp && <RoundButton icon="info" label="Help" onClick={onHelp} />}

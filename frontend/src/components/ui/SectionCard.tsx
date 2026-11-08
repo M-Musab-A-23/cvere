@@ -27,7 +27,7 @@ export function SectionCard({ title, tone = "dark", icon, aside, subtitle, child
         className
       )}
     >
-      {icon && <Icon name={icon} size={22} className="text-accent" />}
+      {icon && <Icon name={icon} size={24} className="text-accent" />}
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 className={tone === "light" ? "text-h3 text-ink" : "text-h4 text-ink"}>{title}</h2>

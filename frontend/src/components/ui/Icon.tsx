@@ -1,5 +1,6 @@
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   Award,
   BookOpen,
@@ -20,6 +21,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Flag,
   Filter,
   GitBranch,
   Info,
@@ -53,6 +55,7 @@ import type { ComponentType } from "react";
 const icons = {
   activity: Activity,
   "alert-triangle": TriangleAlert,
+  "arrow-left": ArrowLeft,
   "arrow-right": ArrowRight,
   award: Award,
   "bar-chart": ChartColumn,
@@ -61,7 +64,7 @@ const icons = {
   briefcase: Briefcase,
   calendar: Calendar,
   check: Check,
-  "circle-check": CircleCheck,
+  "check-circle": CircleCheck,
   "chevron-down": ChevronDown,
   "chevron-left": ChevronLeft,
   "chevron-right": ChevronRight,
@@ -75,6 +78,7 @@ const icons = {
   "eye-off": EyeOff,
   "file-text": FileText,
   filter: Filter,
+  flag: Flag,
   "git-branch": GitBranch,
   info: Info,
   layers: Layers,
@@ -101,16 +105,27 @@ const icons = {
 export type IconName = keyof typeof icons;
 export const iconNames = Object.keys(icons) as IconName[];
 
-type Props = Omit<LucideProps, "ref"> & { name: IconName; size?: number };
+/** The only sizes icons are drawn at. */
+export type IconSize = 16 | 18 | 20 | 24;
 
-/** Decorative by default (aria-hidden). Pass `aria-label` when the icon stands alone. */
-export function Icon({ name, size = 16, strokeWidth = 1.75, ...rest }: Props) {
+/** One stroke width for every icon, so the set looks like one family. */
+const STROKE = 1.75;
+
+type Props = Omit<LucideProps, "ref" | "size" | "strokeWidth" | "absoluteStrokeWidth"> & {
+  name: IconName;
+  size?: IconSize;
+};
+
+/** The single way to draw an icon (lucide-react, named as in Figma). It is decorative by default
+ *  and hidden from assistive technology; pass `aria-label` only when the icon stands alone, and
+ *  prefer a labelled button around it. */
+export function Icon({ name, size = 16, ...rest }: Props) {
   const Cmp = icons[name];
   const labelled = rest["aria-label"] !== undefined;
   return (
     <Cmp
       size={size}
-      strokeWidth={strokeWidth}
+      strokeWidth={STROKE}
       aria-hidden={labelled ? undefined : true}
       role={labelled ? "img" : undefined}
       focusable="false"

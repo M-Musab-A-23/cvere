@@ -14,7 +14,7 @@ const tones: Record<CalloutTone, { box: string; icon: IconName; iconColor: strin
   fairness: { box: "bg-tint-accent-bg border-tint-accent-border", icon: "scale", iconColor: "text-accent" },
   success: {
     box: "bg-tint-success-bg border-tint-success-border",
-    icon: "circle-check",
+    icon: "check-circle",
     iconColor: "text-status-success",
   },
   danger: {

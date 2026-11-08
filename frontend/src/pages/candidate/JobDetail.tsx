@@ -118,7 +118,7 @@ export default function JobDetail() {
             Apply for this role
           </ButtonLink>
           <p className="flex items-center gap-2 text-label-s text-ink-muted">
-            <Icon name="shield-check" size={14} className="text-accent" />
+            <Icon name="shield-check" size={16} className="text-accent" />
             Names never reach the model.
           </p>
         </aside>

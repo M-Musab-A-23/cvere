@@ -86,7 +86,7 @@ export function CvUpload({ file, onChange, progress, error, disabled, maxBytes =
           }}
         />
         <span className="flex rounded-full bg-tint-accent-bg p-[10px] text-accent">
-          <Icon name={file ? "file-text" : "upload"} size={22} />
+          <Icon name={file ? "file-text" : "upload"} size={24} />
         </span>
         {file ? (
           <>

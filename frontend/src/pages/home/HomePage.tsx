@@ -16,7 +16,7 @@ function Hero() {
       <div className="flex flex-col items-start gap-7">
         <p className="inline-flex items-center gap-[10px] rounded-full border border-line-subtle bg-glass px-3 py-[7px] text-label-s text-ink-secondary backdrop-blur-md">
           <Badge tone="accent" className="hidden sm:inline-flex">New</Badge>
-          <Icon name="shield-check" size={14} className="text-accent sm:hidden" />
+          <Icon name="shield-check" size={16} className="text-accent sm:hidden" />
           <span className="hidden sm:inline">Evidence-based screening that runs on your own servers</span>
           <span className="sm:hidden">Evidence-based screening on your own servers</span>
         </p>
@@ -44,7 +44,7 @@ function Hero() {
             ] as [IconName, string][]
           ).map(([icon, text]) => (
             <li key={text} className="flex items-center gap-2">
-              <Icon name="circle-check" size={16} className="hidden text-[#5b8def] md:block" />
+              <Icon name="check-circle" size={16} className="hidden text-[#5b8def] md:block" />
               <Icon name={icon} size={16} className="md:hidden" />
               {text}
             </li>
