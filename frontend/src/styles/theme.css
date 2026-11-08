@@ -1,6 +1,69 @@
 /* Page background, glass surfaces and focus ring. These are opt-in classes: the legacy pages keep
    their own look until they are moved onto them. */
 
+/* A reset for the new surfaces only (.bg-page and .ds), because Tailwind's preflight is off while
+   the legacy pages are still on their own stylesheets. :where() keeps it at zero specificity so
+   every utility class wins over it. Delete this block when preflight is turned back on. */
+@layer base {
+  :where(.bg-page, .ds),
+  :where(.bg-page, .ds) *,
+  :where(.bg-page, .ds) ::before,
+  :where(.bg-page, .ds) ::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: currentColor;
+  }
+  :where(.bg-page, .ds) :is(h1, h2, h3, h4, h5, h6) {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  :where(.bg-page, .ds) :is(p, dl, dd, figure, blockquote, pre) {
+    margin: 0;
+  }
+  :where(.bg-page, .ds) :is(ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :where(.bg-page, .ds) a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  :where(.bg-page, .ds) :is(button, input, select, textarea) {
+    margin: 0;
+    padding: 0;
+    font-family: inherit;
+    font-size: 100%;
+    line-height: inherit;
+    color: inherit;
+  }
+  :where(.bg-page, .ds) button {
+    -webkit-appearance: button;
+    appearance: button;
+    background-color: transparent;
+    background-image: none;
+    cursor: pointer;
+  }
+  :where(.bg-page, .ds) button:disabled {
+    cursor: default;
+  }
+  :where(.bg-page, .ds) kbd {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :where(.bg-page, .ds) table {
+    border-collapse: collapse;
+    border-color: inherit;
+  }
+  :where(.bg-page, .ds) :is(svg, img) {
+    display: block;
+  }
+}
+
 @layer components {
   /* Gradient page with soft, blurred sky-blue glow blobs behind the content. */
   .bg-page {
