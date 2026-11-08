@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api.js";
-import ApplyForm from "./ApplyForm.jsx";
+import ApplyForm from "./ApplyForm";
 
 vi.mock("../../api.js", () => ({
   api: { publicJob: vi.fn(), apply: vi.fn() },
@@ -34,7 +34,7 @@ const pdf = (size = 1000, name = "cv.pdf", type = "application/pdf") => {
 async function fill(user, { name = "Jane Doe", email = "jane@example.com", file = pdf(), consent = true } = {}) {
   if (name) await user.type(screen.getByLabelText(/full name/i), name);
   if (email) await user.type(screen.getByLabelText(/^email/i), email);
-  if (file) await user.upload(screen.getByLabelText(/^cv/i), file);
+  if (file) await user.upload(screen.getByLabelText(/drop your cv/i), file);
   if (consent) await user.click(screen.getByRole("checkbox"));
 }
 
@@ -115,7 +115,7 @@ describe("ApplyForm", () => {
     await screen.findByText(/Backend Engineer/);
     await fill(user, { file: pdf(1000, "cv.docx", "application/msword") });
     await submit(user);
-    expect(screen.getByText("Your CV must be a PDF file.")).toBeInTheDocument();
+    expect(screen.getByText("Only PDF files are accepted.")).toBeInTheDocument();
     expect(api.apply).not.toHaveBeenCalled();
   });
 
@@ -125,7 +125,7 @@ describe("ApplyForm", () => {
     await screen.findByText(/Backend Engineer/);
     await fill(user, { file: pdf(5 * 1024 * 1024 + 1) });
     await submit(user);
-    expect(screen.getByText("Your CV must be 5 MB or smaller.")).toBeInTheDocument();
+    expect(screen.getByText("The file is larger than 5 MB.")).toBeInTheDocument();
     expect(api.apply).not.toHaveBeenCalled();
   });
 
