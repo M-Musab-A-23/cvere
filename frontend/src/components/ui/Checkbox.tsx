@@ -43,7 +43,7 @@ export const Checkbox = forwardRef<HTMLInputElement, Props>(function Checkbox(
               "[&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100"
             )}
           >
-            <Icon name="check" size={14} strokeWidth={3} />
+            <Icon name="check" size={16} />
           </span>
         </span>
         <span>{label}</span>

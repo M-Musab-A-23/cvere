@@ -42,7 +42,7 @@ export default function Submitted() {
     <Container className="flex max-w-[680px] flex-col gap-6 pb-8 pt-16">
       <div className="flex flex-col gap-4">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#4ade9b] text-[#0b1324]">
-          <Icon name="check" size={24} strokeWidth={3} />
+          <Icon name="check" size={24} />
         </span>
         <h1 className="text-h1 text-ink">Application received</h1>
         <p className="text-body-m text-ink-muted">

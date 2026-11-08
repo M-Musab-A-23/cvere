@@ -52,7 +52,7 @@ function Progress({ current, withOutcome }: { current: number; withOutcome: bool
                       : "bg-overlay text-ink-muted"
                 )}
               >
-                {i < current ? <Icon name="check" size={16} strokeWidth={3} /> : i + 1}
+                {i < current ? <Icon name="check" size={16} /> : i + 1}
               </span>
               {!last && (
                 <span
