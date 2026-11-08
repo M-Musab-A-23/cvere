@@ -74,9 +74,9 @@ describe("login and redirects", () => {
     const user = userEvent.setup();
     renderAt("/recruiter/jobs");
 
-    expect(await screen.findByRole("heading", { name: "CVere" })).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Email/), "sara@example.com");
-    await user.type(screen.getByLabelText(/Password/), "correct horse battery");
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Work email" }), "sara@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("heading", { name: "Jobs" })).toBeInTheDocument();
@@ -90,8 +90,8 @@ describe("login and redirects", () => {
     });
     const user = userEvent.setup();
     renderAt("/login");
-    await user.type(await screen.findByLabelText(/Email/), "sara@example.com");
-    await user.type(screen.getByLabelText(/Password/), "nope");
+    await user.type(await screen.findByRole("textbox", { name: "Work email" }), "sara@example.com");
+    await user.type(screen.getByLabelText("Password"), "nope");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password");
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
@@ -104,8 +104,8 @@ describe("login and redirects", () => {
     });
     const user = userEvent.setup();
     renderAt("/login");
-    await user.type(await screen.findByLabelText(/Email/), "sara@example.com");
-    await user.type(screen.getByLabelText(/Password/), "x");
+    await user.type(await screen.findByRole("textbox", { name: "Work email" }), "sara@example.com");
+    await user.type(screen.getByLabelText("Password"), "x");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many failed attempts");
   });
@@ -117,7 +117,7 @@ describe("login and redirects", () => {
     });
     renderAt("/careers");
     expect(await screen.findByRole("heading", { name: /Open positions|Careers/i })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "CVere" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
   it("a user who must change the password is sent to that page first", async () => {
@@ -166,7 +166,7 @@ describe("a 401 from any call", () => {
       "GET /api/jobs": res(401, { detail: "Not logged in" }),
     });
     renderAt("/recruiter/jobs");
-    expect(await screen.findByRole("heading", { name: "CVere" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByText(/Your session ended/)).toBeInTheDocument();
   });
 
