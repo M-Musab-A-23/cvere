@@ -52,6 +52,12 @@ function renderAt(path) {
   );
 }
 
+// The login cookie pair that a signed-in browser holds. The app only asks who is signed in when
+// the readable one is there.
+function signedIn() {
+  document.cookie = "cvere_csrf=test-token";
+}
+
 beforeEach(() => {
   document.cookie = "cvere_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
 });
@@ -110,6 +116,21 @@ describe("login and redirects", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many failed attempts");
   });
 
+  it("does not ask the server who is signed in when there is no login cookie", async () => {
+    const calls = fakeServer({ "GET /api/jobs": [] });
+    renderAt("/careers");
+    await screen.findByRole("heading", { level: 1 });
+    expect(calls.some((c) => c.url === "/api/auth/me")).toBe(false);
+  });
+
+  it("asks once when the login cookie is there, and a rejected session still ends the login", async () => {
+    signedIn();
+    const calls = fakeServer({ "GET /api/auth/me": res(401, { detail: "Not logged in" }), "GET /api/jobs": [] });
+    renderAt("/recruiter/jobs");
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(calls.filter((c) => c.url === "/api/auth/me")).toHaveLength(1);
+  });
+
   it("keeps the careers pages public", async () => {
     fakeServer({
       "GET /api/auth/me": res(401, { detail: "Not logged in" }),
@@ -121,6 +142,7 @@ describe("login and redirects", () => {
   });
 
   it("a user who must change the password is sent to that page first", async () => {
+    signedIn();
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, must_change_password: true },
     });
@@ -129,6 +151,7 @@ describe("login and redirects", () => {
   });
 
   it("an interviewer has no dashboard: /recruiter goes to the jobs", async () => {
+    signedIn();
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
       "GET /api/jobs": [],
@@ -138,6 +161,7 @@ describe("login and redirects", () => {
   });
 
   it("only an admin has the fairness monitor in the sidebar and can open it", async () => {
+    signedIn();
     fakeServer({ "GET /api/auth/me": { ...RECRUITER, role: "admin" }, "GET /api/jobs": [] });
     const { unmount } = renderAt("/recruiter/jobs");
     const nav = await screen.findByRole("navigation", { name: "Workspace" });
@@ -151,6 +175,7 @@ describe("login and redirects", () => {
   });
 
   it("an interviewer is told the page is not theirs", async () => {
+    signedIn();
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
     });
@@ -161,6 +186,7 @@ describe("login and redirects", () => {
 
 describe("a 401 from any call", () => {
   it("returns to /login and says the session ended", async () => {
+    signedIn();
     fakeServer({
       "GET /api/auth/me": RECRUITER,
       "GET /api/jobs": res(401, { detail: "Not logged in" }),

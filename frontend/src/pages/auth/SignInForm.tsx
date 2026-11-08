@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { homeFor, useAuth } from "../../auth/AuthContext.jsx";
 import { Button, Icon, Input } from "../../components/ui";
 import { AUTH_PATHS } from "./authMode";
 import { FormNotice } from "./FormNotice";
 import { validateSignIn, type FieldErrors } from "./validation";
+import { Redirect } from "../../components/Redirect";
 
 const TOO_MANY = "Too many failed attempts. Try again in a few minutes.";
 
@@ -35,7 +36,7 @@ export function SignInForm() {
   const target = from ? `${from.pathname}${from.search ?? ""}` : null;
 
   if (user && !busy) {
-    return <Navigate to={user.must_change_password ? "/change-password" : (target ?? homeFor(user))} replace />;
+    return <Redirect to={user.must_change_password ? "/change-password" : (target ?? homeFor(user))} />;
   }
 
   async function submit(event: FormEvent) {

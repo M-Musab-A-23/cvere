@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
 import { RouteExit } from "./components/PageTransition.tsx";
@@ -26,6 +26,7 @@ import MyInterviews from "./pages/recruiter/interviews/MyInterviews.jsx";
 import JobPage from "./pages/recruiter/JobPage.jsx";
 import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
+import { Redirect } from "./components/Redirect.tsx";
 
 // Developer-only pages; the route does not exist in a production build.
 const TokenGallery = import.meta.env.DEV ? lazy(() => import("./dev/TokenGallery.tsx")) : null;
@@ -40,7 +41,7 @@ const authPage = <AuthPage />;
 // /recruiter is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
 function Home() {
   const { user } = useAuth();
-  return STAFF.includes(user.role) ? <Dashboard /> : <Navigate to="/recruiter/jobs" replace />;
+  return STAFF.includes(user.role) ? <Dashboard /> : <Redirect to="/recruiter/jobs" />;
 }
 
 export default function App() {
@@ -121,7 +122,7 @@ function AppRoutes({ location }) {
           <Route path="/recruiter/retention" element={<DataRetention />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/careers" replace />} />
+      <Route path="*" element={<Redirect to="/careers" />} />
     </Routes>
   );
 }

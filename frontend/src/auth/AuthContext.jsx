@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Alert from "../components/Alert.jsx";
 import { Loading } from "../components/Spinner.jsx";
-import { api, setAuthHandlers } from "../api.js";
+import { api, hasSessionHint, setAuthHandlers } from "../api.js";
+import { Redirect } from "../components/Redirect.tsx";
 
 const AuthContext = createContext(null);
 
@@ -29,6 +30,12 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
+    // No login cookie: signed out, and nothing to ask the server. A stale cookie (an expired
+    // session) still gets the call, and its 401 is handled below as before.
+    if (!hasSessionHint()) {
+      setLoading(false);
+      return;
+    }
     api
       .me()
       .then((me) => !cancelled && setUser(me))
@@ -84,9 +91,9 @@ export function RequireAuth({ roles, children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <Loading />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (!user) return <Redirect to="/login" state={{ from: location }} />;
   if (user.must_change_password && location.pathname !== "/change-password") {
-    return <Navigate to="/change-password" replace state={{ from: location }} />;
+    return <Redirect to="/change-password" state={{ from: location }} />;
   }
   if (roles && !roles.includes(user.role)) {
     return (
