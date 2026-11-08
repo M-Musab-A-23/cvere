@@ -1,13 +1,13 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
-import Login from "./auth/Login.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
 import SiteLayout from "./components/SiteLayout.tsx";
 import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import DataRetention from "./pages/admin/DataRetention.jsx";
 import Fairness from "./pages/admin/Fairness.jsx";
 import Users from "./pages/admin/Users.jsx";
+import AuthPage from "./pages/auth/AuthPage.tsx";
 import ApplyForm from "./pages/candidate/ApplyForm.tsx";
 import CareersList from "./pages/candidate/CareersList.tsx";
 import JobDetail from "./pages/candidate/JobDetail.tsx";
@@ -31,6 +31,10 @@ const TokenGallery = import.meta.env.DEV ? lazy(() => import("./dev/TokenGallery
 const ComponentGallery = import.meta.env.DEV ? lazy(() => import("./dev/ComponentGallery.tsx")) : null;
 
 const STAFF = ["admin", "recruiter"];
+
+// One element for /login and /register: the page stays mounted when the URL changes between
+// them, so the blade slides instead of the page reloading.
+const authPage = <AuthPage />;
 
 // /recruiter is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
 function Home() {
@@ -71,7 +75,9 @@ export default function App() {
         <Route path="/status/:token" element={<StatusPage />} />
       </Route>
 
-      <Route path="/login" element={<Login />} />
+      {/* /login is the canonical sign-in route; /register is its request access state. */}
+      <Route path="/login" element={authPage} />
+      <Route path="/register" element={authPage} />
       <Route
         path="/change-password"
         element={
