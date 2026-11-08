@@ -35,7 +35,7 @@ export function CvUpload({ file, onChange, progress, error, disabled, maxBytes =
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [own, setOwn] = useState<string | null>(null);
-  const shown = error ?? own;
+  const shown = own ?? error;
 
   const take = (picked: File | undefined) => {
     if (!picked) return;
@@ -78,6 +78,7 @@ export function CvUpload({ file, onChange, progress, error, disabled, maxBytes =
           accept="application/pdf,.pdf"
           disabled={disabled}
           aria-describedby={`${inputId}-note`}
+          aria-invalid={shown ? true : undefined}
           className="sr-only"
           onChange={(e) => {
             take(e.target.files?.[0]);
