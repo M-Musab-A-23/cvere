@@ -147,8 +147,8 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="bg-page flex flex-col px-ds-md pb-12 pt-6 sm:px-6 md:pt-12">
-      <header className="mx-auto flex w-[min(1120px,100%)] items-center justify-between">
+    <div className="bg-page auth-page flex flex-col">
+      <header className="auth-header">
         <Link to="/" className="focus-ring flex rounded-sm no-underline" aria-label="CVere home">
           <Logo />
         </Link>
@@ -160,7 +160,7 @@ export default function AuthPage() {
         </Link>
       </header>
 
-      <main id="main" className="mt-8 md:mt-[50px]">
+      <main id="main" className="auth-main mt-8 md:mt-0">
         <section className="glass-card auth-card" data-mode={mode} aria-label="Account access">
           <div className="auth-switcher">
             <Segmented
