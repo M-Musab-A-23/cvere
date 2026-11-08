@@ -38,6 +38,14 @@ export function csrfToken() {
   return match ? decodeURIComponent(match[1]) : "";
 }
 
+// True when this browser holds a login cookie pair: the CSRF cookie is readable and is set at login
+// and removed at logout, together with the session cookie. Without it nobody can be signed in, so
+// there is no point asking the server who they are (and an anonymous visitor to a public page would
+// otherwise get a 401 in the console for it).
+export function hasSessionHint() {
+  return csrfToken() !== "";
+}
+
 async function request(path, { method = "GET", json, body, quiet = false } = {}) {
   const init = { method, headers: {}, credentials: "same-origin" };
   if (method !== "GET") init.headers["X-CSRF-Token"] = csrfToken();
