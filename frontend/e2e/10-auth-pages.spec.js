@@ -5,11 +5,11 @@ import { checkA11y, USERS } from "./support/helpers.js";
 const card = (page) => page.locator(".auth-card");
 const blade = (page) => page.locator(".auth-blade");
 
-// The blade's left edge as a fraction of the card width, once it has stopped. The card now scales
-// with the viewport, so positions are fractions: 380/1120 at rest for sign in and (380-500)/1120
-// for request access, as in the Figma frames.
-const SIGNIN_AT = 380 / 1120;
-const REQUEST_AT = -120 / 1120;
+// The blade's left edge as a fraction of the card width, once it has stopped. The card scales with
+// the viewport, so positions are fractions: the blade starts at 50% for sign in and one blade
+// width (62%) to the left, at -12%, for request access, as in the Figma frames.
+const SIGNIN_AT = 0.5;
+const REQUEST_AT = -0.12;
 async function bladeLeft(page) {
   return page.evaluate(() => {
     const c = document.querySelector(".auth-card").getBoundingClientRect();
@@ -28,7 +28,7 @@ test("the links switch the state both ways and the back button returns", async (
   await page.getByRole("link", { name: "Request access" }).click();
   await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByRole("heading", { name: "Request access" })).toBeVisible();
-  // The blade slides 500px left; afterwards the first field of the new form has focus.
+  // The blade slides one blade width left; afterwards the first field of the new form has focus.
   await expect.poll(async () => near(REQUEST_AT)(await bladeLeft(page))).toBe(true);
   await expect(page.getByRole("textbox", { name: "Full name" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Request access form" })).toHaveCount(1);
@@ -291,3 +291,67 @@ test("on a short window the page scrolls instead of clipping", async ({ page }) 
   await page.getByRole("link", { name: "Request access" }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("link", { name: "Request access" })).toBeInViewport();
 });
+
+// Where the blade is, measured in the page: its top edge and its slanted edges, in fractions of
+// the card, and whether a box sits wholly inside the light area.
+async function bladeGeometry(page) {
+  return page.evaluate(() => {
+    const c = document.querySelector(".auth-card").getBoundingClientRect();
+    const b = document.querySelector(".auth-blade").getBoundingClientRect();
+    const left = (b.left - c.left) / c.width;
+    const width = b.width / c.width;
+    return {
+      left,
+      width,
+      // The top edge of the parallelogram: 90.3226% of the blade's width.
+      topEdgeWidth: width * 0.903226,
+      // What is visible of that edge inside the card.
+      topEdgeVisible: Math.max(0, Math.min(1, left + width * 0.903226) - Math.max(0, left)),
+    };
+  });
+}
+
+for (const path of ["/login", "/register"]) {
+  test(`${path}: the blade covers no more than 56% of the card width along the top edge`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: path === "/login" ? "Sign in" : "Request access" })).toBeVisible();
+    await expect.poll(async () => near(path === "/login" ? SIGNIN_AT : REQUEST_AT)(await bladeLeft(page))).toBe(true);
+    const g = await bladeGeometry(page);
+    expect(g.width).toBeCloseTo(0.62, 2);
+    expect(g.topEdgeWidth).toBeLessThanOrEqual(0.56 + 0.002);
+    expect(g.topEdgeVisible).toBeLessThanOrEqual(0.56 + 0.002);
+  });
+}
+
+for (const [width, height] of SIZES) {
+  for (const path of ["/login", "/register"]) {
+    test(`${path} keeps the form wholly in the light area at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      const request = path === "/register";
+      await expect(page.getByRole("heading", { name: request ? "Request access" : "Sign in" })).toBeVisible();
+      await expect.poll(async () => near(request ? REQUEST_AT : SIGNIN_AT)(await bladeLeft(page))).toBe(true);
+      const pane = page.locator(request ? ".auth-form--request" : ".auth-form--signin");
+      const clear = await pane.evaluate((el, isRequest) => {
+        const c = document.querySelector(".auth-card").getBoundingClientRect();
+        const b = document.querySelector(".auth-blade").getBoundingClientRect();
+        // Blade edges at height y (card coordinates): the left edge runs from the blade's left to
+        // 9.6774% of its width further; the right edge from 90.3226% to 100%.
+        const leftEdge = (y) => b.left - c.left + b.width * 0.096774 * (y / c.height);
+        const rightEdge = (y) => b.left - c.left + b.width * (0.903226 + 0.096774 * (y / c.height));
+        const parts = [...el.querySelectorAll("input, button, a, h1, p")].filter((n) => n.getClientRects().length);
+        return parts.every((n) => {
+          const r = n.getBoundingClientRect();
+          const x1 = r.left - c.left;
+          const x2 = r.right - c.left;
+          const top = r.top - c.top;
+          const bottom = r.bottom - c.top;
+          // Sign in: right of the form must be left of the blade's left edge at the box's top.
+          // Request access: left of the form must be right of the blade's right edge at the bottom.
+          return isRequest ? x1 >= rightEdge(bottom) : x2 <= leftEdge(top);
+        });
+      }, request);
+      expect(clear).toBe(true);
+    });
+  }
+}
