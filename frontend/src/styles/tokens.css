@@ -1,0 +1,118 @@
+/* Design tokens, taken from the Figma variable collections.
+   Default mode is "On dark". Add the `on-card` class to an element to switch everything inside it
+   to the "On glass card" mode (ink text and borders on a light surface). Names are prefixed so
+   they never collide with the legacy variables in variables.css. */
+
+:root {
+  /* Surfaces */
+  --color-bg-canvas: #08193a;
+  --color-bg-surface: #ffffff14;
+  --color-bg-raised: #ffffff24;
+  --color-bg-overlay: #ffffff38;
+  --color-surface-glass: #ffffff24;
+
+  /* Text */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #ffffffd9;
+  --color-text-muted: #ffffffa6;
+  --color-text-subtle: #8b9ab4;
+  --color-text-on-action: #0b1324;
+  --color-text-on-accent: #0b1324;
+
+  /* Brand and action */
+  --color-action-primary: #ffffff;
+  --color-action-primary-hover: #ffffffd9;
+  --color-accent-default: #38bdf8;
+  --color-accent-hover: #7dd3fc;
+  --color-accent-soft: #7dd3fc;
+  --color-nav-active: #0ea5e9;
+  --color-glow-accent: #38bdf859;
+
+  /* Status: verdicts and flags only, never decoration */
+  --color-status-success: #4ade9b;
+  --color-status-info: #9b8cff;
+  --color-status-warning: #f5b544;
+  --color-status-danger: #f27272;
+
+  /* Tints (same in both modes) */
+  --color-tint-success-bg: #4ade9b24;
+  --color-tint-success-border: #4ade9b59;
+  --color-tint-info-bg: #9b8cff24;
+  --color-tint-info-border: #9b8cff59;
+  --color-tint-neutral-bg: #8b9ab424;
+  --color-tint-neutral-border: #8b9ab459;
+  --color-tint-warning-bg: #f5b54424;
+  --color-tint-warning-border: #f5b54459;
+  --color-tint-danger-bg: #f2727224;
+  --color-tint-danger-border: #f2727259;
+  --color-tint-accent-bg: #38bdf833;
+  --color-tint-accent-border: #38bdf859;
+
+  /* Borders and focus */
+  --color-border-subtle: #ffffff24;
+  --color-border-strong: #ffffff4d;
+  --color-focus-ring: #38bdf8;
+
+  /* Page background */
+  --page-gradient: linear-gradient(160deg, #051024 0%, #0c2752 52%, #1a5390 100%);
+
+  /* Spacing */
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+
+  /* Radius */
+  --radius-lg: 16px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
+  --radius-full: 999px;
+
+  /* Elevation and blur (Glass/Card, Glass/Card hover, Glass/Panel) */
+  --blur-card: 20px;
+  --blur-panel: 32px;
+  --shadow-card: 0 10px 28px -8px #030d1f2e;
+  --shadow-card-hover: 0 18px 36px -8px #030d1f47;
+  --shadow-panel: 0 16px 40px -12px #030d1f40;
+
+  /* Motion durations and easing. */
+  --motion-exit: 240ms;
+  --motion-enter: 420ms;
+  --motion-hover: 160ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Fonts */
+  --font-heading: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+/* "On glass card" mode (also applied by .glass-card). Values read from Figma where the file defines them; the info, warning
+   and danger status inks are darker shades chosen for AA contrast on the light card surface. */
+.on-card,
+.glass-card {
+  --color-bg-raised: #ffffffd9;
+  --color-bg-overlay: #0b132414;
+
+  --color-text-primary: #0b1324;
+  --color-text-secondary: #334155;
+  --color-text-muted: #5b6b82;
+  --color-text-subtle: #8392a6;
+
+  --color-action-primary: #0b1324;
+  --color-action-primary-hover: #0b1324d9;
+  --color-text-on-action: #ffffff;
+  --color-accent-default: #0284c7;
+  --color-accent-hover: #0369a1;
+
+  --color-status-success: #15803d;
+  --color-status-info: #5b4bd6;
+  --color-status-warning: #a16207;
+  --color-status-danger: #b91c1c;
+
+  --color-border-subtle: #0b132414;
+  --color-border-strong: #0b132424;
+  --color-focus-ring: #0ea5e9;
+
+  color: var(--color-text-primary);
+}
