@@ -31,6 +31,7 @@ The files run in order, one at a time, and share one job and two candidates (`.s
 | `07-permissions` | an interviewer cannot open recruiter pages or their data; logging out returns to `/login` |
 | `08-fairness-report` | the admin's fairness monitor |
 | `09-privacy` | security headers on the API; a candidate downloads their data, deletes the application before any decision (withdrawn) and the status link stops working |
+| `10-auth-pages` | `/login` and `/register` switch with the links and the back button, the hidden form is inert, axe on both states, reduced motion is instant, a real sign-in reaches the workspace, the 429 and network messages, the request access mailto link, the mobile segmented control |
 
 Every main page (careers, job, apply, status, login, dashboard, ranking, board, candidate page, interviews, decision tab, approvals, review requests, fairness) is checked with [axe](https://github.com/dequelabs/axe-core) for WCAG 2.1 A and AA; a serious or critical violation fails the test. All violations, of any impact, are attached to the HTML report.
 
