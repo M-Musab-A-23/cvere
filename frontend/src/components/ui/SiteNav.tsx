@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { SmartLink } from "./SmartLink";
 import { cn } from "../../utils/cn";
 import { ButtonLink } from "./Button";
 import { Icon } from "./Icon";
@@ -42,13 +43,13 @@ export function SiteNav({ links, signIn, cta, className }: Props) {
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
           {links.map((l) => (
-            <Link
+            <SmartLink
               key={l.to + l.label}
               to={l.to}
               className="focus-ring whitespace-nowrap rounded-sm text-label-m text-ink-secondary no-underline transition-colors duration-fast ease-out hover:text-ink"
             >
               {l.label}
-            </Link>
+            </SmartLink>
           ))}
         </nav>
         <div className="hidden items-center gap-[10px] md:flex">
@@ -76,14 +77,14 @@ export function SiteNav({ links, signIn, cta, className }: Props) {
           className="glass-panel absolute inset-x-0 top-[72px] flex flex-col gap-1 !rounded-card p-ds-md md:hidden"
         >
           {links.map((l) => (
-            <Link
+            <SmartLink
               key={l.to + l.label}
               to={l.to}
               onClick={() => setOpen(false)}
               className="focus-ring rounded-[12px] px-ds-sm py-3 text-label-m text-ink no-underline hover:bg-overlay"
             >
               {l.label}
-            </Link>
+            </SmartLink>
           ))}
           <div className="mt-2 flex flex-col gap-2 border-t border-line-subtle pt-3">
             <ButtonLink variant="secondary" to={signIn.to} onClick={() => setOpen(false)}>

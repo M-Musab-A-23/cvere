@@ -29,3 +29,4 @@ export * from "./Tabs";
 export * from "./Textarea";
 export * from "./Toast";
 export * from "./Toggle";
+export * from "./SmartLink";

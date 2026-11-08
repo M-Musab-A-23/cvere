@@ -1,7 +1,8 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Link, type LinkProps } from "react-router-dom";
+import type { LinkProps } from "react-router-dom";
 import { cn } from "../../utils/cn";
 import { Icon, type IconName } from "./Icon";
+import { SmartLink } from "./SmartLink";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "M" | "L";
@@ -59,15 +60,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-type ButtonLinkProps = Common & LinkProps;
+type ButtonLinkProps = Common & Omit<LinkProps, "to"> & { to: string };
 
-/** A router link that looks like a Button. */
+/** A link (route or web address) that looks like a Button. */
 export function ButtonLink({ variant = "primary", size = "M", icon, className, children, ...rest }: ButtonLinkProps) {
   return (
-    <Link className={buttonClasses(variant, size, className)} {...rest}>
+    <SmartLink className={buttonClasses(variant, size, className)} {...rest}>
       {icon && <Icon name={icon} size={size === "L" ? 18 : 16} />}
       {children}
-    </Link>
+    </SmartLink>
   );
 }
 
@@ -98,12 +99,12 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   );
 });
 
-type TextLinkProps = LinkProps & { icon?: IconName };
+type TextLinkProps = Omit<LinkProps, "to"> & { to: string; icon?: IconName };
 
 /** Accent text link with an arrow, e.g. "View evidence". */
 export function TextLink({ icon = "arrow-right", className, children, ...rest }: TextLinkProps) {
   return (
-    <Link
+    <SmartLink
       className={cn(
         "focus-ring inline-flex items-center gap-[6px] rounded-sm font-body text-[14px] font-semibold leading-[1.3] text-accent no-underline",
         "transition-colors duration-fast ease-out hover:text-accent-hover",
@@ -113,6 +114,6 @@ export function TextLink({ icon = "arrow-right", className, children, ...rest }:
     >
       {children}
       <Icon name={icon} size={16} />
-    </Link>
+    </SmartLink>
   );
 }
