@@ -91,8 +91,8 @@
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Consolas, monospace;
 }
 
-/* "On glass card" mode (also applied by .glass-card). Values read from Figma where the file defines them; the info, warning
-   and danger status inks are darker shades chosen for AA contrast on the light card surface. */
+/* "On glass card" mode (also applied by .glass-card). Values read from Figma; the danger ink is
+   a darker shade chosen for AA contrast, as Figma does not define it for the card. */
 .on-card,
 .glass-card {
   --color-bg-raised: #ffffffd9;
@@ -110,8 +110,8 @@
   --color-accent-hover: #0369a1;
 
   --color-status-success: #15803d;
-  --color-status-info: #5b4bd6;
-  --color-status-warning: #a16207;
+  --color-status-info: #6d28d9;
+  --color-status-warning: #b45309;
   --color-status-danger: #b91c1c;
 
   --color-border-subtle: #0b132414;
