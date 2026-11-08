@@ -32,6 +32,7 @@ The files run in order, one at a time, and share one job and two candidates (`.s
 | `08-fairness-report` | the admin's fairness monitor |
 | `09-privacy` | security headers on the API; a candidate downloads their data, deletes the application before any decision (withdrawn) and the status link stops working |
 | `10-auth-pages` | `/login` and `/register` switch with the links and the back button, the hidden form is inert, axe on both states, reduced motion is instant, a real sign-in reaches the workspace, the 429 and network messages, the request access mailto link, the mobile segmented control |
+| `11-home` | the hero headline fits two lines from 768px up, the 3D scene loads lazily from its own chunk with the pixel ratio capped and the loop paused off screen and in a hidden tab, the pinned six-step story, the static fallbacks (phone, tablet, reduced motion, data saver, low-end), and the page transitions including the `/login` and `/register` exemption |
 
 Every main page (careers, job, apply, status, login, dashboard, ranking, board, candidate page, interviews, decision tab, approvals, review requests, fairness) is checked with [axe](https://github.com/dequelabs/axe-core) for WCAG 2.1 A and AA; a serious or critical violation fails the test. All violations, of any impact, are attached to the HTML report.
 
