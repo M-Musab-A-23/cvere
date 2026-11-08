@@ -9,15 +9,18 @@ export function modeForPath(pathname: string): AuthMode {
   return pathname.replace(/\/+$/, "") === AUTH_PATHS.request ? "request" : "signin";
 }
 
-// The blade is 830px wide inside a 1120px card and slides 500px to the left for request access.
-// Written as fractions of the widths so the layout follows the card width.
-export const CARD_WIDTH = 1120;
-export const BLADE_WIDTH = 830;
-export const BLADE_SHIFT = 500;
-/** translateX of the blade, in percent of its own width (about 60.2). */
-export const BLADE_SHIFT_PERCENT = (BLADE_SHIFT / BLADE_WIDTH) * 100;
-/** The counter-translate of the inner layer (as wide as the card), in percent of its width. */
-export const INNER_SHIFT_PERCENT = (BLADE_SHIFT / CARD_WIDTH) * 100;
+// The blade is a parallelogram 62% of the card wide, starting at the card's middle. For request
+// access it slides its own width to the left, so its right edge ends at the middle. All of this
+// is in fractions of the card width, so it scales with the card.
+export const BLADE_LEFT = 0.5;
+export const BLADE_WIDTH = 0.62;
+/** The top edge of the parallelogram is 56% of the card wide; the slant adds 6% at the bottom. */
+export const BLADE_TOP_EDGE = 0.56;
+/** translateX of the blade, in percent of its own width. */
+export const BLADE_SHIFT_PERCENT = 100;
+/** The counter-translate of the inner layer (as wide as the card), in percent of its width: the
+ *  distance the blade moves, which is its own width. */
+export const INNER_SHIFT_PERCENT = BLADE_WIDTH * 100;
 
 export function bladeTransform(mode: AuthMode): string {
   return mode === "request" ? `translateX(-${BLADE_SHIFT_PERCENT}%)` : "translateX(0)";
