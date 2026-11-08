@@ -30,3 +30,4 @@ export * from "./Textarea";
 export * from "./Toast";
 export * from "./Toggle";
 export * from "./SmartLink";
+export * from "./SectionCard";

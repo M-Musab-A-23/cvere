@@ -16,7 +16,11 @@ export const SmartLink = forwardRef<HTMLAnchorElement, Props>(function SmartLink
 ) {
   if (isExternal(to)) {
     const web = /^https?:/i.test(to);
-    const { replace: _replace, state: _state, preventScrollReset: _p, relative: _r, reloadDocument: _d, viewTransition: _v, ...anchor } = rest as Record<string, unknown>;
+    // Router-only props must not reach a plain anchor.
+    const anchor: Record<string, unknown> = { ...rest };
+    for (const key of ["replace", "state", "preventScrollReset", "relative", "reloadDocument", "viewTransition"]) {
+      delete anchor[key];
+    }
     return (
       <a
         ref={ref}
