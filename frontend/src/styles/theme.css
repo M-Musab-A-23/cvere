@@ -56,8 +56,8 @@
     backdrop-filter: blur(var(--blur-card));
     box-shadow: var(--shadow-card);
     transition:
-      transform var(--motion-hover) var(--motion-ease),
-      box-shadow var(--motion-hover) var(--motion-ease);
+      transform var(--motion-duration-fast) var(--motion-ease-out),
+      box-shadow var(--motion-duration-fast) var(--motion-ease-out);
   }
   .glass-card:is(a, button, [data-interactive]):hover {
     transform: translateY(-4px);
@@ -73,7 +73,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .glass-card {
-    transition: opacity var(--motion-hover) linear;
+    transition: opacity var(--motion-duration-fast) linear;
   }
   .glass-card:is(a, button, [data-interactive]):hover {
     transform: none;

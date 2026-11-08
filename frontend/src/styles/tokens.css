@@ -75,11 +75,15 @@
   --shadow-card-hover: 0 18px 36px -8px #030d1f47;
   --shadow-panel: 0 16px 40px -12px #030d1f40;
 
-  /* Motion durations and easing. */
-  --motion-exit: 240ms;
-  --motion-enter: 420ms;
-  --motion-hover: 160ms;
-  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Motion (Figma collection "Motion"). Same values live in src/motion.ts. */
+  --motion-duration-fast: 160ms;
+  --motion-duration-base: 240ms;
+  --motion-duration-enter: 420ms;
+  --motion-duration-page: 600ms;
+  --motion-duration-stagger: 60ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   /* Fonts */
   --font-heading: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
