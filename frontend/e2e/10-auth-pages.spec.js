@@ -137,6 +137,8 @@ test("a visitor sent to /login lands back on the page they wanted", async ({ pag
   await page.getByRole("link", { name: "Request access" }).click();
   await expect(page).toHaveURL(/\/register$/);
   await page.getByRole("link", { name: "Sign in" }).click();
+  // Wait for the sign-in side to be the one showing, or the fill could land in the other form.
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByRole("textbox", { name: "Work email" }).fill(user.email);
   await page.locator('input[autocomplete="current-password"]').fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
