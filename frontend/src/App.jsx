@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
 import Login from "./auth/Login.jsx";
@@ -24,6 +25,9 @@ import JobPage from "./pages/recruiter/JobPage.jsx";
 import JobsList from "./pages/recruiter/JobsList.jsx";
 import NewJob from "./pages/recruiter/NewJob.jsx";
 
+// Developer-only pages; the route does not exist in a production build.
+const TokenGallery = import.meta.env.DEV ? lazy(() => import("./dev/TokenGallery.tsx")) : null;
+
 const STAFF = ["admin", "recruiter"];
 
 // /recruiter is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
@@ -35,6 +39,16 @@ function Home() {
 export default function App() {
   return (
     <Routes>
+      {TokenGallery && (
+        <Route
+          path="/dev/tokens"
+          element={
+            <Suspense fallback={null}>
+              <TokenGallery />
+            </Suspense>
+          }
+        />
+      )}
       {/* The careers site is public and has its own layout. */}
       <Route element={<Layout />}>
         <Route path="/" element={<Navigate to="/careers" replace />} />
