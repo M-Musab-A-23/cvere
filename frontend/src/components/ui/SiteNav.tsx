@@ -45,7 +45,7 @@ export function SiteNav({ links, signIn, cta, className }: Props) {
             <Link
               key={l.to + l.label}
               to={l.to}
-              className="focus-ring rounded-sm text-label-m text-ink-secondary no-underline transition-colors duration-fast ease-out hover:text-ink"
+              className="focus-ring whitespace-nowrap rounded-sm text-label-m text-ink-secondary no-underline transition-colors duration-fast ease-out hover:text-ink"
             >
               {l.label}
             </Link>
