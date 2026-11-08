@@ -34,7 +34,7 @@ export function AppTopBar({ search, queue, user, onHelp, onMessages, className }
     <header className={cn("glass-panel flex h-[60px] items-center gap-ds-sm !rounded-card px-[14px] py-[10px]", className)}>
       <Search
         aria-label="Search candidates, jobs and claims"
-        shortcut="⌘K"
+        shortcut="K"
         placeholder={search.placeholder ?? "Search candidates, jobs, claims…"}
         value={search.value}
         onChange={(e) => search.onChange(e.target.value)}

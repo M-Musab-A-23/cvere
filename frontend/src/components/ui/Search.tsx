@@ -3,7 +3,8 @@ import { cn } from "../../utils/cn";
 import { Icon } from "./Icon";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
-  /** Hint shown at the right, for example "⌘K". The shortcut (Cmd or Ctrl plus the letter) focuses the field. */
+  /** A letter, for example "K". Cmd or Ctrl plus that letter focuses the field, and the key
+   *  combination is shown at the right ("Cmd K" on a Mac, "Ctrl K" elsewhere). */
   shortcut?: string;
   "aria-label": string;
 };
@@ -17,6 +18,8 @@ export const Search = forwardRef<HTMLInputElement, Props>(function Search(
   useImperativeHandle(ref, () => inner.current as HTMLInputElement);
 
   const key = shortcut?.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const hint = key ? `${isMac ? "Cmd" : "Ctrl"} ${key.toUpperCase()}` : null;
   useEffect(() => {
     if (!key) return;
     const onKey = (e: KeyboardEvent) => {
@@ -45,12 +48,12 @@ export const Search = forwardRef<HTMLInputElement, Props>(function Search(
         className="min-w-0 flex-1 border-0 bg-transparent p-0 text-body-s text-ink outline-none placeholder:text-ink-subtle"
         {...rest}
       />
-      {shortcut && (
+      {hint && (
         <kbd
           aria-hidden="true"
           className="hidden shrink-0 rounded-[6px] border border-line-strong px-[6px] py-[2px] font-mono text-mono-s text-ink-subtle sm:block"
         >
-          {shortcut}
+          {hint}
         </kbd>
       )}
     </div>
