@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../utils/cn";
 import { Icon, type IconName } from "./Icon";
 
-export type CalloutTone = "info" | "warning" | "fairness" | "danger";
+export type CalloutTone = "info" | "warning" | "fairness" | "danger" | "success";
 
 const tones: Record<CalloutTone, { box: string; icon: IconName; iconColor: string }> = {
   info: { box: "bg-tint-info-bg border-tint-info-border", icon: "info", iconColor: "text-status-info" },
@@ -12,6 +12,11 @@ const tones: Record<CalloutTone, { box: string; icon: IconName; iconColor: strin
     iconColor: "text-status-warning",
   },
   fairness: { box: "bg-tint-accent-bg border-tint-accent-border", icon: "scale", iconColor: "text-accent" },
+  success: {
+    box: "bg-tint-success-bg border-tint-success-border",
+    icon: "circle-check",
+    iconColor: "text-status-success",
+  },
   danger: {
     box: "bg-tint-danger-bg border-tint-danger-border",
     icon: "alert-triangle",
