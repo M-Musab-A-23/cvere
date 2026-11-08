@@ -7,7 +7,7 @@ test.describe.configure({ mode: "serial" });
 
 async function openJob(page, title) {
   await page.goto("/careers");
-  await expect(page.getByRole("heading", { name: "Open positions" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Open roles" })).toBeVisible();
   await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
@@ -15,7 +15,7 @@ async function openJob(page, title) {
 async function apply(page, candidate) {
   await page.getByLabel("Full name").fill(candidate.name);
   await page.getByLabel("Email").fill(candidate.email);
-  await page.getByLabel("CV").setInputFiles({
+  await page.getByLabel(/drop your cv/i).setInputFiles({
     name: `${candidate.name.replace(" ", "_")}_CV.pdf`,
     mimeType: "application/pdf",
     buffer: makePdf(candidate.cv),
@@ -37,7 +37,7 @@ test("careers list and job page show the criteria", async ({ page }, testInfo) =
 
   await openJob(page, jobTitle);
   await expect(page).toHaveURL(new RegExp(`/careers/${jobId}$`));
-  const criteria = page.getByRole("region", { name: "How you will be assessed" });
+  const criteria = page.getByRole("complementary", { name: "How you will be assessed" });
   const items = criteria.getByRole("listitem");
   await expect(items).toHaveCount(5);
   for (const name of ["Python", "API development", "PostgreSQL", "Docker", "Communication"]) {
@@ -51,7 +51,7 @@ test("the apply form explains what is missing, then accepts a PDF", async ({ pag
   const { jobTitle } = needState("jobTitle");
   await openJob(page, jobTitle);
   await page.getByRole("link", { name: "Apply for this role" }).click();
-  await expect(page.getByRole("heading", { name: `Apply: ${jobTitle}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: jobTitle })).toBeVisible();
   await checkA11y(page, testInfo, "apply");
 
   await page.getByRole("button", { name: "Submit application" }).click();
@@ -63,7 +63,7 @@ test("the apply form explains what is missing, then accepts a PDF", async ({ pag
   await expect(page.getByLabel("Full name")).toHaveAttribute("aria-invalid", "true");
 
   // The consent text says how long the data is kept and which rights the candidate has.
-  const consent = page.locator(".consent-text");
+  const consent = page.getByRole("group", { name: "Consent" });
   await expect(consent).toContainText("180 days after this role closes");
   await expect(consent).toContainText("download a copy of your data");
   await expect(consent).toContainText("delete your application whenever you wish");
@@ -80,8 +80,7 @@ test("the apply form explains what is missing, then accepts a PDF", async ({ pag
   saveState({ strongToken: strong.token });
 
   await page.getByRole("link", { name: "Open your status page" }).click();
-  await expect(page.getByRole("heading", { name: "Application status" })).toBeVisible();
-  await expect(page.getByText(jobTitle)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: jobTitle })).toBeVisible();
   const yourData = page.getByRole("region", { name: "Your data" });
   await expect(yourData).toContainText("until 180 days after this job closes");
   await expect(yourData.getByRole("button", { name: "Download my data" })).toBeVisible();
