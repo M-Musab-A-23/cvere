@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { DEMO_HREF, DOCS, SITE_LINKS } from "../site";
 import { Container } from "./Container";
+import { PageTransition } from "./PageTransition";
 import { Logo, SiteNav, SmartLink } from "./ui";
 
 const footerLinks = [
@@ -13,15 +14,26 @@ const footerLinks = [
 ];
 
 /** Scrolls to the element a #hash in the address points at, because a router link to "/#x" does
- *  not do it by itself. */
+ *  not do it by itself. When the link comes from another page, the new page only appears after the
+ *  old one has faded out, so the element is looked for again for a moment. */
 function useHashScroll() {
   const { hash, pathname } = useLocation();
   useEffect(() => {
     if (!hash) return;
-    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (!el) return;
+    const id = decodeURIComponent(hash.slice(1));
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    const scroll = () => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      return !!el;
+    };
+    if (scroll()) return;
+    const timer = window.setInterval(() => scroll() && window.clearInterval(timer), 60);
+    const giveUp = window.setTimeout(() => window.clearInterval(timer), 1500);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(giveUp);
+    };
   }, [hash, pathname]);
 }
 
@@ -40,7 +52,7 @@ export default function SiteLayout() {
         <SiteNav links={SITE_LINKS} signIn={{ to: "/login" }} cta={{ to: DEMO_HREF, label: "Book a demo" }} />
       </Container>
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
-        <Outlet />
+        <PageTransition />
       </main>
       <footer className="mt-16">
         <Container className="flex flex-col gap-6 pb-10 pt-8 md:flex-row md:items-center md:justify-between">

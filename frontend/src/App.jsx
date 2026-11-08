@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
+import { RouteExit } from "./components/PageTransition.tsx";
 import SiteLayout from "./components/SiteLayout.tsx";
 import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import DataRetention from "./pages/admin/DataRetention.jsx";
@@ -43,8 +44,14 @@ function Home() {
 }
 
 export default function App() {
+  return <RouteExit>{(location) => <AppRoutes location={location} />}</RouteExit>;
+}
+
+// RouteExit hands over the location it rendered with, so that a screen that is fading out keeps
+// showing its own page while the URL has already moved on.
+function AppRoutes({ location }) {
   return (
-    <Routes>
+    <Routes location={location}>
       {ComponentGallery && (
         <Route
           path="/dev/components"

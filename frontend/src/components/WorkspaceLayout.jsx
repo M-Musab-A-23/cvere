@@ -1,5 +1,6 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { STAFF, useAuth } from "../auth/AuthContext.jsx";
+import { PageTransition } from "./PageTransition.tsx";
 import QueueIndicator from "./QueueIndicator.jsx";
 
 const ROLE_LABELS = { admin: "Admin", recruiter: "Recruiter", interviewer: "Interviewer" };
@@ -43,7 +44,7 @@ export default function WorkspaceLayout() {
           </div>
         </header>
         <main className="page workspace__page">
-          <Outlet />
+          <PageTransition />
         </main>
       </div>
     </div>
