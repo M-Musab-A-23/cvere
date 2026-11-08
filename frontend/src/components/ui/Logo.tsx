@@ -19,7 +19,8 @@ type Props = {
   className?: string;
 };
 
-/** The CVere logo: document mark with a verified lens, and the CV·ere wordmark. */
+/** The CVere logo: the sky mark with the C and the tick, then the wordmark. "CV" takes the primary
+ *  text colour of wherever it sits and "ere" the accent. Use tone "on-white" for a white page. */
 export function Logo({ size = "md", tone = "default", markOnly = false, className }: Props) {
   const s = sizes[size];
   return (
@@ -36,7 +37,7 @@ export function Logo({ size = "md", tone = "default", markOnly = false, classNam
           className="whitespace-nowrap font-heading font-bold"
           style={{ fontSize: s.text, letterSpacing: "-0.03em", lineHeight: 1 }}
         >
-          <span style={{ color: tone === "on-white" ? "#0a1430" : "var(--color-text-primary)" }}>CV</span>
+          <span style={{ color: tone === "on-white" ? "#08193a" : "var(--color-text-primary)" }}>CV</span>
           <span style={{ color: "#38bdf8" }}>ere</span>
         </span>
       )}
