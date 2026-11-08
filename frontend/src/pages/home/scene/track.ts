@@ -4,8 +4,10 @@
 export type Vec3 = [number, number, number];
 
 /** One object's pose at one step. `o` is opacity, `s` is uniform scale, `tone` runs from 0
- *  (accent) to 1 (neutral) and shows the Blind step stripping identity cues. */
-export type Pose = { p: Vec3; r: Vec3; s: number; o: number; tone: number };
+ *  (accent) to 1 (neutral) for the evidence nodes, and `v` is three free channels that the object
+ *  type reads (for a claim card: how much detail it shows, how far its verdict has lit up, and
+ *  whether the rubric pips are showing; for the CV: how far the name block is covered). */
+export type Pose = { p: Vec3; r: Vec3; s: number; o: number; tone: number; v: Vec3 };
 
 export const STEP_COUNT = 6;
 
@@ -23,7 +25,7 @@ const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(
 
 /** Blend two poses. */
 export function mixPose(a: Pose, b: Pose, t: number): Pose {
-  return { p: lerp3(a.p, b.p, t), r: lerp3(a.r, b.r, t), s: lerp(a.s, b.s, t), o: lerp(a.o, b.o, t), tone: lerp(a.tone, b.tone, t) };
+  return { p: lerp3(a.p, b.p, t), r: lerp3(a.r, b.r, t), s: lerp(a.s, b.s, t), o: lerp(a.o, b.o, t), tone: lerp(a.tone, b.tone, t), v: lerp3(a.v, b.v, t) };
 }
 
 /** The pose at a scroll position. `progress` runs from 0 (first step) to frames.length - 1 (last);

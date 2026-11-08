@@ -136,7 +136,7 @@ export function ScrollStory({ beats, onFail }: { beats: StoryBeat[]; onFail: () 
           </div>
         </div>
 
-        <div aria-hidden="true" className="glass-panel relative h-[520px] overflow-hidden !rounded-[32px]">
+        <div aria-hidden="true" className="glass-panel relative h-[520px] overflow-hidden !rounded-[32px] !bg-[#06122e]/90">
           <Glow className="absolute left-1/2 top-1/2 h-[480px] w-[480px] -translate-x-1/2 -translate-y-1/2 text-accent" strength={0.2} />
           {/* The static illustration of the current step shows until the 3D scene has drawn. */}
           <div className={cn("absolute inset-0 flex items-center justify-center transition-opacity duration-base ease-out", ready && "opacity-0")}>
