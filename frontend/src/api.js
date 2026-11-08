@@ -73,6 +73,34 @@ async function request(path, { method = "GET", json, body, quiet = false } = {})
   return data;
 }
 
+// Like request(), but over XMLHttpRequest because fetch cannot report upload progress. Used for
+// the CV upload only. `onProgress` receives a number from 0 to 100.
+function upload(path, { body, onProgress }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("X-CSRF-Token", csrfToken());
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.min(100, (event.loaded / event.total) * 100));
+    };
+    xhr.onerror = () =>
+      reject(new ApiError("Could not reach the server. Check your connection and try again.", 0));
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      if (xhr.status === 401) handlers.onUnauthorized?.();
+      reject(new ApiError(describe(data && data.detail, `Request failed (${xhr.status})`), xhr.status));
+    };
+    xhr.send(body);
+  });
+}
+
 function query(params) {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -159,8 +187,11 @@ export const api = {
       method: "POST",
       json: message ? { message } : {},
     }),
-  apply: (jobId, formData) =>
-    request(`/jobs/${jobId}/applications`, { method: "POST", body: formData }),
+  // With `onProgress` the CV is sent over XMLHttpRequest so the page can show upload progress.
+  apply: (jobId, formData, onProgress) =>
+    onProgress
+      ? upload(`/jobs/${jobId}/applications`, { body: formData, onProgress })
+      : request(`/jobs/${jobId}/applications`, { method: "POST", body: formData }),
 
   // recruiter
   jobs: () => request("/jobs"),
