@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Icon } from "../../../components/ui/Icon.tsx";
 import Alert from "../../../components/Alert.jsx";
 import Button from "../../../components/Button.jsx";
 import DimensionTable from "../../../components/DimensionTable.jsx";
@@ -303,8 +304,12 @@ export default function CandidatePage() {
   return (
     <div className="stack candidate">
       <p>
-        <Link to={app ? `/recruiter/jobs/${app.job_id}${staff ? "/board" : ""}` : "/recruiter/jobs"}>
-          ← Back to {staff ? "the board" : "the job"}
+        <Link
+          to={app ? `/recruiter/jobs/${app.job_id}${staff ? "/board" : ""}` : "/recruiter/jobs"}
+          className="link-icon"
+        >
+          <Icon name="arrow-left" />
+          Back to {staff ? "the board" : "the job"}
         </Link>
       </p>
       <div className="page-head">

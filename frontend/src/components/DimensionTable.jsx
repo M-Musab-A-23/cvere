@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "./ui/Icon.tsx";
 import VerdictBadge from "./VerdictBadge.jsx";
 
 // Level as five pips, or "Insufficient evidence" when the level is null (never shown as 1).
@@ -95,7 +96,7 @@ export default function DimensionTable({ dimensions }) {
                     aria-controls={panel}
                     onClick={() => toggle(dim.dimension_key)}
                   >
-                    {expanded ? "▾" : "▸"} {dim.name}
+                    <Icon name={expanded ? "chevron-down" : "chevron-right"} className="icon-inline" /> {dim.name}
                   </button>
                   {dim.must_have && <span className="muted"> (must have)</span>}
                 </td>

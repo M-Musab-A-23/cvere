@@ -702,3 +702,17 @@ table.compare tr.differs td {
 .nowrap {
   white-space: nowrap;
 }
+
+/* Icons (lucide, through components/ui/Icon) beside text on the pages that still use these
+   stylesheets. */
+.icon-inline {
+  display: inline-block;
+  vertical-align: -0.2em;
+  margin-right: 0.25em;
+}
+
+.link-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}

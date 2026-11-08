@@ -1,3 +1,4 @@
+import { Icon } from "./ui/Icon.tsx";
 const VERDICTS = {
   supported: { label: "Supported", tone: "ok" },
   partly_supported: { label: "Partly supported", tone: "info" },
@@ -15,7 +16,8 @@ export default function VerdictBadge({ verdict, external = false }) {
       <span className={`badge ${tone ? `badge--${tone}` : ""}`.trim()}>{label}</span>
       {external && (
         <span className="badge badge--verified" title="Confirmed by a public source, not only by the CV">
-          <span aria-hidden="true">✓ </span>verified
+          <Icon name="check" className="icon-inline" />
+          verified
         </span>
       )}
     </>

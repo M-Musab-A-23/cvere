@@ -9,6 +9,7 @@ import {
 } from "@dnd-kit/core";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../../../components/ui/Icon.tsx";
 import Alert from "../../../components/Alert.jsx";
 import Button from "../../../components/Button.jsx";
 import { Loading } from "../../../components/Spinner.jsx";
@@ -63,7 +64,7 @@ function CardBody({ card, columns, moves, onMove, subLabel }) {
         )}
         {card.flags.map((flag) => (
           <span key={flag} className="badge badge--warn" title={FLAG_LABELS[flag] ?? flag} aria-label={FLAG_LABELS[flag] ?? flag}>
-            ⚑ {FLAG_SHORT[flag] ?? flag}
+            <Icon name="flag" className="icon-inline" /> {FLAG_SHORT[flag] ?? flag}
           </span>
         ))}
       </div>
@@ -299,7 +300,10 @@ export function BoardView({ jobId, data, error, loading }) {
   return (
     <div className="stack board">
       <p>
-        <Link to="/recruiter/jobs">← All jobs</Link>
+        <Link to="/recruiter/jobs" className="link-icon">
+          <Icon name="arrow-left" />
+          All jobs
+        </Link>
       </p>
       <div className="page-head">
         <div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Icon } from "../../components/ui/Icon.tsx";
 import Alert from "../../components/Alert.jsx";
 import Button from "../../components/Button.jsx";
 import { Loading } from "../../components/Spinner.jsx";
@@ -58,7 +59,10 @@ export default function JobPage() {
   return (
     <div className="stack">
       <p>
-        <Link to="/recruiter/jobs">← All jobs</Link>
+        <Link to="/recruiter/jobs" className="link-icon">
+          <Icon name="arrow-left" />
+          All jobs
+        </Link>
       </p>
       <div className="page-head">
         <h1>{job.title}</h1>
