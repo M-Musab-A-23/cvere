@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ArrowArt, BandArt, DocLines, Glow, PipsArt } from "../../components/art";
 import { Badge, ClaimCard, buttonClasses, type BadgeTone } from "../../components/ui";
 import { cn } from "../../utils/cn";
 
@@ -10,19 +11,9 @@ export function VisualFrame({ children }: { children: ReactNode }) {
       aria-hidden="true"
       className="glass-panel relative flex h-[400px] items-center justify-center overflow-hidden !rounded-[32px]"
     >
-      <span className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,#38bdf833_0%,transparent_70%)]" />
+      <Glow className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 text-accent" strength={0.2} />
       <div className="relative">{children}</div>
     </div>
-  );
-}
-
-function Pips({ level }: { level: number }) {
-  return (
-    <span className="flex gap-[5px]">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <span key={n} className={cn("h-2 w-[22px] rounded-[4px]", n <= level ? "bg-accent" : "bg-line-strong")} />
-      ))}
-    </span>
   );
 }
 
@@ -40,15 +31,9 @@ export function ParseVisual() {
     <div className="flex w-[560px] items-center gap-6">
       <div className="glass-card h-[190px] w-[170px] shrink-0 p-[19px]">
         <p className={cn(mono, "text-ink-subtle")}>CV.PDF</p>
-        <div className="mt-3 flex flex-col gap-[10px]">
-          {[130, 100, 120, 80, 125, 90, 110, 70].map((w, i) => (
-            <span key={i} className="block h-[7px] rounded-full bg-line-strong" style={{ width: w }} />
-          ))}
-        </div>
+        <DocLines rows={[100, 77, 92, 62, 96, 69, 85, 54]} gap={17} thickness={7} className="mt-3 text-line-strong" />
       </div>
-      <svg width="28" height="14" viewBox="0 0 28 14" fill="none" className="shrink-0 text-[#5b8def]">
-        <path d="M0 7h26M20 1l6 6-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <ArrowArt className="text-accent" />
       <ul className="m-0 flex list-none flex-col gap-[10px] p-0">
         {claims.map(([id, text]) => (
           <li
@@ -80,7 +65,7 @@ export function AssessVisual() {
             <span className="text-label-m text-ink">{name}</span>
             <span className="text-label-s text-ink-muted">{by}</span>
           </div>
-          {level === null ? <Badge tone="neutral">Insufficient evidence</Badge> : <Pips level={level} />}
+          {level === null ? <Badge tone="neutral">Insufficient evidence</Badge> : <PipsArt level={level} className="text-line-strong" filledClassName="text-accent" />}
         </div>
       ))}
     </div>
@@ -100,9 +85,9 @@ export function VerifyVisual() {
   return (
     <div className="relative h-[400px] w-[600px]">
       <svg className="absolute inset-0" width="600" height="400" viewBox="0 0 600 400" fill="none">
-        <path d="M180 92 C 220 120, 280 120, 300 150" stroke="#5b8def" strokeWidth="1.5" />
-        <path d="M490 122 C 520 170, 480 190, 450 200" stroke="#5b8def" strokeWidth="1.5" />
-        <path d="M300 262 C 330 290, 390 300, 420 330" stroke="#8b9ab4" strokeWidth="1.5" strokeDasharray="4 4" />
+        <path d="M180 92 C 220 120, 280 120, 300 150" stroke="var(--color-accent-default)" strokeWidth="1.5" />
+        <path d="M490 122 C 520 170, 480 190, 450 200" stroke="var(--color-accent-default)" strokeWidth="1.5" />
+        <path d="M300 262 C 330 290, 390 300, 420 330" stroke="var(--color-text-subtle)" strokeWidth="1.5" strokeDasharray="4 4" />
       </svg>
       <Source source="github.com/aisha-r/booking-api" detail="owner · 214 commits" className="left-[40px] top-[30px]" />
       <Source source="api.crossref.org" detail="title and author match" className="left-[420px] top-[60px]" />
@@ -111,7 +96,7 @@ export function VerifyVisual() {
       </div>
       <Source
         source="credly.com/badges/…"
-        detail="page not reachable → unverifiable"
+        detail="page not reachable, so unverifiable"
         className="left-[330px] top-[320px] !border-line-strong"
       />
     </div>
@@ -131,9 +116,7 @@ export function BlindVisual() {
             “She built the booking API…”
           </p>
         </div>
-        <svg width="36" height="14" viewBox="0 0 36 14" fill="none" className="shrink-0 text-[#5b8def]">
-          <path d="M0 7h34M28 1l6 6-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ArrowArt length={36} className="text-accent" />
         <div className="glass-card h-[168px] w-[250px] border-accent p-[21px]">
           <p className="font-mono text-overline text-accent">What the model sees</p>
           <p className="mt-3 font-heading text-h4 text-ink">Candidate #0142</p>
@@ -154,19 +137,19 @@ export function BlindVisual() {
 
 export function RankVisual() {
   const rows: { id: string; from: number; to: number; tone: BadgeTone; label: string; note?: string; bar: string }[] = [
-    { id: "#0142", from: 72, to: 90, tone: "accent", label: "Strong match", bar: "bg-accent" },
-    { id: "#0087", from: 58, to: 76, tone: "info", label: "Possible", note: "tied 2–3", bar: "bg-status-info" },
-    { id: "#0113", from: 55, to: 73, tone: "info", label: "Possible", note: "tied 2–3", bar: "bg-status-info" },
-    { id: "#0021", from: 30, to: 54, tone: "neutral", label: "Insufficient evidence", bar: "bg-ink-subtle" },
-    { id: "#0164", from: 10, to: 22, tone: "danger", label: "Unlikely", bar: "bg-status-danger" },
+    { id: "#0142", from: 72, to: 90, tone: "accent", label: "Strong match", bar: "text-accent" },
+    { id: "#0087", from: 58, to: 76, tone: "info", label: "Possible", note: "tied 2–3", bar: "text-status-info" },
+    { id: "#0113", from: 55, to: 73, tone: "info", label: "Possible", note: "tied 2–3", bar: "text-status-info" },
+    { id: "#0021", from: 30, to: 54, tone: "neutral", label: "Insufficient evidence", bar: "text-ink-subtle" },
+    { id: "#0164", from: 10, to: 22, tone: "danger", label: "Unlikely", bar: "text-status-danger" },
   ];
   return (
     <div className="glass-card flex w-[520px] flex-col gap-3 p-[21px]">
       {rows.map((r) => (
         <div key={r.id} className="flex items-center gap-4">
           <span className={cn(mono, "w-[130px] shrink-0 text-ink")}>Candidate {r.id}</span>
-          <span className="relative h-2 w-[170px] shrink-0 rounded-full bg-line-strong">
-            <span className={cn("absolute top-0 h-2 rounded-full", r.bar)} style={{ left: `${r.from}%`, width: `${r.to - r.from}%` }} />
+          <span className="w-[170px] shrink-0">
+            <BandArt from={r.from} to={r.to} className="text-line-strong" bandClassName={r.bar} />
           </span>
           <Badge tone={r.tone}>{r.label}</Badge>
           {r.note && <span className="text-label-s text-ink-muted">{r.note}</span>}
