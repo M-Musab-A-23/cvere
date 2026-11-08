@@ -61,7 +61,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="signin-title" className="flex flex-col gap-ds-md">
+    <form onSubmit={submit} noValidate aria-labelledby="signin-title" className="auth-fields">
       <div className="flex flex-col gap-[6px]">
         <h1 id="signin-title" className="text-h2 text-ink">
           Sign in

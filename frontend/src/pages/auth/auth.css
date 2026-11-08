@@ -1,33 +1,108 @@
 /* The sign-in and request access page. One card, two forms fixed in their halves, and one navy
-   blade that slides across them. Only transform is animated; nothing fades. Positions are the
-   Figma card coordinates (1120 x 640) written as fractions, so the layout follows the card. */
+   blade that slides across them. Only transform is animated; nothing fades. Everything inside
+   the card is placed in fractions of the card, so the layout scales with it. */
 
+/* ---- The page: a header row and the card centred in the rest. On a desktop screen it fits the
+   viewport with no scroll. Below 700px of height (or when zoomed in so it cannot fit) it scrolls
+   normally instead of clipping. ---- */
+.auth-page {
+  min-height: 100dvh;
+  padding: 24px 16px 32px;
+}
+.auth-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(1240px, 100%);
+  margin-inline: auto;
+}
+.auth-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-height: 0;
+}
+@media (min-width: 768px) {
+  .auth-page {
+    padding-inline: 24px;
+    padding-top: 0;
+    padding-bottom: 24px;
+  }
+  .auth-header {
+    height: 72px;
+    padding-top: 24px;
+    flex: none;
+  }
+  .auth-main {
+    width: 100%;
+  }
+}
+@media (min-width: 768px) and (min-height: 700px) {
+  .auth-page {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* .glass-card.auth-card (two classes) so the border and radius win over .glass-card whatever
+   order the stylesheets load in. */
 .glass-card.auth-card {
   position: relative;
   overflow: hidden;
-  width: min(1120px, 100%);
-  height: 640px;
+  width: min(1240px, 100%);
+  height: clamp(480px, calc(100dvh - 190px), 600px);
   margin-inline: auto;
   border: 0;
   border-radius: 28px;
-  container-type: inline-size;
+  /* Size containment: the forms can tighten when the card is short (container height queries),
+     and cqw follows the card width. Both width and height are set above. */
+  container-type: size;
+  --auth-gap: 16px;
+}
+@container (max-height: 540px) {
+  .auth-form {
+    --auth-gap: 12px;
+  }
+}
+@container (max-height: 500px) {
+  .auth-form {
+    --auth-gap: 9px;
+  }
 }
 
-/* The forms never move. 56px and 750px from the card edge, 330px wide. */
+/* The forms never move. Sign in starts 5% in, request access 67% in, each 29% wide, centred
+   vertically. The pane has 4px of room each side so focus rings are not clipped; it scrolls only
+   if a message makes the form taller than a very short card. */
 .auth-form {
   position: absolute;
-  width: 29.4643%;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: calc(29% + 8px);
+  padding: 12px 4px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.auth-form::-webkit-scrollbar {
+  display: none;
+}
+.auth-form > * {
+  margin-block: auto;
 }
 .auth-form--signin {
-  left: 5%;
-  top: 128px;
+  left: calc(5% - 4px);
 }
 .auth-form--request {
-  left: 66.9643%;
-  top: 117px;
+  left: calc(67% - 4px);
+}
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--auth-gap);
 }
 
-/* The blade: one parallelogram, 830px wide, starting 380px in. */
+/* The blade: one parallelogram, 74.1% of the card wide, starting 33.9% in. */
 .auth-blade {
   position: absolute;
   top: 0;
@@ -67,20 +142,22 @@
   will-change: transform;
 }
 
+/* Each copy block fills the card's height and centres its text. */
 .auth-copy {
   position: absolute;
+  top: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: center;
+  gap: clamp(8px, 2.6cqh, 14px);
   width: 30.3571%;
 }
 .auth-copy--signin {
   left: 57.1429%;
-  top: 205px;
 }
 .auth-copy--request {
   left: 5.3571%;
-  top: 193px;
 }
 /* The copy that is not showing is taken out once the blade has stopped. During the slide both
    stay, and the blade clip reveals one and hides the other. */
@@ -102,7 +179,8 @@
   }
 }
 
-/* Below 768px: no blade. One column, one form at a time, chosen by the segmented control. */
+/* Below 768px: no blade. One column, one form at a time, chosen by the segmented control. The
+   page may scroll (for example with the keyboard open). */
 .auth-switcher {
   display: none;
 }
@@ -111,6 +189,7 @@
     height: auto;
     padding: 24px 20px 28px;
     overflow: visible;
+    container-type: inline-size;
   }
   .auth-blade {
     display: none;
@@ -118,6 +197,11 @@
   .auth-form {
     position: static;
     width: 100%;
+    padding: 0;
+    overflow: visible;
+  }
+  .auth-form > * {
+    margin-block: 0;
   }
   .auth-form[data-active="false"] {
     display: none;
