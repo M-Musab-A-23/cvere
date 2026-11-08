@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../utils/cn";
+import { DocLines, Glow, LensRing, Orbits } from "../../components/art";
 import { Badge, ClaimCard, VerdictBadge } from "../../components/ui";
 
 /** A small dark pill naming a source that is being checked. */
@@ -18,31 +19,18 @@ function EvidenceNode({ children, tone = "accent", className }: { children: Reac
   );
 }
 
-function CvLines({ rows }: { rows: number[] }) {
-  return (
-    <div className="mt-3 flex flex-col gap-[10px]">
-      {rows.map((w, i) => (
-        <span key={i} className="block h-[9px] rounded-full bg-line-strong" style={{ width: `${w}%` }} />
-      ))}
-    </div>
-  );
-}
-
 /** The wide scene: a CV card, three claim cards, an agent lens and the evidence it checks. This is
  *  the static version of the hero. It stays as the fallback when the 3D scene is not shown. */
 function Scene() {
   return (
     <div className="relative mx-auto hidden h-[620px] w-[640px] lg:block" aria-hidden="true">
-      <span className="absolute left-[70px] top-[50px] h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,#38bdf859_0%,transparent_70%)]" />
-      <span className="absolute left-[330px] top-[330px] h-[300px] w-[300px] rounded-full bg-[radial-gradient(circle,#5b8def40_0%,transparent_70%)]" />
-      <svg className="absolute left-[40px] top-[30px]" width="560" height="560" viewBox="0 0 560 560" fill="none">
-        <ellipse cx="280" cy="280" rx="270" ry="120" stroke="#38bdf8" strokeOpacity="0.18" strokeDasharray="2 6" transform="rotate(-8 280 280)" />
-        <ellipse cx="280" cy="280" rx="200" ry="270" stroke="#38bdf8" strokeOpacity="0.14" strokeDasharray="2 6" transform="rotate(14 280 280)" />
-      </svg>
+      <Glow className="absolute left-[70px] top-[50px] h-[520px] w-[520px] text-accent" strength={0.35} />
+      <Glow className="absolute left-[330px] top-[330px] h-[300px] w-[300px] text-accent" strength={0.2} />
+      <Orbits className="absolute left-[40px] top-[30px] text-accent" />
 
       <div className="glass-card absolute left-[50px] top-[170px] h-[247px] w-[268px] p-[23px] [transform:rotate(7deg)]">
         <p className="font-mono text-overline text-accent">Candidate #0142</p>
-        <CvLines rows={[100, 77, 92, 62, 97, 72, 87]} />
+        <DocLines rows={[100, 77, 92, 62, 97, 72, 87]} className="mt-3 text-line-strong" />
       </div>
 
       <div className="absolute left-[290px] top-[60px] w-[300px] [transform:rotate(-5deg)]">
@@ -55,7 +43,9 @@ function Scene() {
         <ClaimCard claimId="CERT-0" verdict="unverifiable" claim="AWS Cloud Practitioner certificate." />
       </div>
 
-      <span className="absolute left-[470px] top-[230px] h-[150px] w-[150px] rounded-full border-2 border-accent bg-[#38bdf81a] backdrop-blur-[3px]" />
+      <span className="absolute left-[470px] top-[230px] h-[150px] w-[150px] overflow-hidden rounded-full backdrop-blur-[3px]">
+        <LensRing className="h-full w-full text-accent" />
+      </span>
       <span className="absolute left-[490px] top-[392px] text-label-s text-accent">API agent · level 4</span>
 
       <EvidenceNode className="absolute left-[420px] top-[20px]">github.com/…/booking-api</EvidenceNode>
@@ -72,7 +62,7 @@ function Scene() {
 function Compact() {
   return (
     <div className="glass-panel relative overflow-hidden !rounded-[28px] p-5 lg:hidden" aria-hidden="true">
-      <span className="absolute left-1/2 top-1/3 h-[260px] w-[260px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,#38bdf840_0%,transparent_70%)]" />
+      <Glow className="absolute left-1/2 top-1/3 h-[260px] w-[260px] -translate-x-1/2 text-accent" strength={0.25} />
       <div className="glass-card relative w-[88%] p-5 [transform:rotate(-4deg)]">
         <p className="font-mono text-overline text-ink-subtle">Candidate #0142</p>
         <dl className="mt-3 flex flex-col gap-2">

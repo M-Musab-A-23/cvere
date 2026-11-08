@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Glow } from "../../components/art";
 import { Container } from "../../components/Container";
 import { Badge, ButtonLink, Icon, type IconName } from "../../components/ui";
 import { DEMO_HREF, DOCS } from "../../site";
@@ -44,7 +45,7 @@ function Hero() {
             ] as [IconName, string][]
           ).map(([icon, text]) => (
             <li key={text} className="flex items-center gap-2">
-              <Icon name="check-circle" size={16} className="hidden text-[#5b8def] md:block" />
+              <Icon name="check-circle" size={16} className="hidden text-accent md:block" />
               <Icon name={icon} size={16} className="md:hidden" />
               {text}
             </li>
@@ -299,7 +300,7 @@ function Cta() {
     <section aria-labelledby="cta-title" className="py-12 xl:py-16">
       <Container>
         <div className="glass-panel relative hidden overflow-hidden !rounded-[32px] px-8 py-[72px] text-center md:block">
-          <span className="absolute left-1/2 top-1/2 h-[300px] w-[700px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse,#38bdf866_0%,transparent_70%)]" />
+          <Glow className="absolute left-1/2 top-1/2 h-[300px] w-[700px] -translate-x-1/2 -translate-y-1/2 text-accent" strength={0.4} />
           <div className="relative mx-auto flex max-w-[760px] flex-col items-center gap-5">
             <h2 id="cta-title" className="text-h1 text-ink">
               See your next hire’s evidence, not just their keywords.
