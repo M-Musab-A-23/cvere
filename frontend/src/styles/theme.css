@@ -1,0 +1,81 @@
+/* Page background, glass surfaces and focus ring. These are opt-in classes: the legacy pages keep
+   their own look until they are moved onto them. */
+
+@layer components {
+  /* Gradient page with soft, blurred sky-blue glow blobs behind the content. */
+  .bg-page {
+    position: relative;
+    min-height: 100vh;
+    isolation: isolate;
+    overflow: clip;
+    color: var(--color-text-primary);
+    background: var(--page-gradient);
+    background-color: var(--color-bg-canvas);
+    font-family: var(--font-body);
+  }
+  .bg-page::before,
+  .bg-page::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border-radius: 50%;
+    pointer-events: none;
+    background: var(--color-glow-accent);
+    filter: blur(120px);
+  }
+  .bg-page::before {
+    width: 520px;
+    height: 520px;
+    top: -140px;
+    right: -120px;
+  }
+  .bg-page::after {
+    width: 640px;
+    height: 640px;
+    bottom: -220px;
+    left: -200px;
+    opacity: 0.7;
+  }
+
+  /* Translucent panel: app shell, floating nav, modals' backdrop surfaces. Radius 24. */
+  .glass-panel {
+    background: var(--color-surface-glass);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-panel);
+    -webkit-backdrop-filter: blur(var(--blur-panel));
+    backdrop-filter: blur(var(--blur-panel));
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* Light raised card. Switches the tokens to the "On glass card" mode. Radius 20. */
+  .glass-card {
+    background: var(--color-bg-raised);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-card);
+    -webkit-backdrop-filter: blur(var(--blur-card));
+    backdrop-filter: blur(var(--blur-card));
+    box-shadow: var(--shadow-card);
+    transition:
+      transform var(--motion-hover) var(--motion-ease),
+      box-shadow var(--motion-hover) var(--motion-ease);
+  }
+  .glass-card:is(a, button, [data-interactive]):hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  /* Keyboard focus: a 2px sky ring, only for keyboard users. */
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-card {
+    transition: opacity var(--motion-hover) linear;
+  }
+  .glass-card:is(a, button, [data-interactive]):hover {
+    transform: none;
+  }
+}
