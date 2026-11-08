@@ -70,7 +70,7 @@
   }
 }
 
-/* The forms never move. Sign in starts 5% in, request access 67% in, each 29% wide, centred
+/* The forms never move. Sign in starts 5% in, request access 59% in, each 29% wide, centred
    vertically. The pane has 4px of room each side so focus rings are not clipped; it scrolls only
    if a message makes the form taller than a very short card. */
 .auth-form {
@@ -94,7 +94,7 @@
   left: calc(5% - 4px);
 }
 .auth-form--request {
-  left: calc(67% - 4px);
+  left: calc(59% - 4px);
 }
 .auth-fields {
   display: flex;
@@ -102,15 +102,16 @@
   gap: var(--auth-gap);
 }
 
-/* The blade: one parallelogram, 74.1% of the card wide, starting 33.9% in. */
+/* The blade: one parallelogram, 62% of the card wide, starting at the middle. Its top edge is 56%
+   of the card and the slant adds 6%. */
 .auth-blade {
   position: absolute;
   top: 0;
-  left: 33.9286%;
-  width: 74.1071%;
+  left: 50%;
+  width: 62%;
   height: 100%;
   background: var(--color-bg-canvas);
-  clip-path: polygon(0 0, 91.6% 0, 100% 100%, 8.4% 100%);
+  clip-path: polygon(0 0, 90.3226% 0, 100% 100%, 9.6774% 100%);
   pointer-events: none;
   transition: transform var(--motion-duration-page) var(--motion-ease-in-out);
   will-change: transform;
@@ -135,8 +136,8 @@
 .auth-blade__inner {
   position: absolute;
   top: 0;
-  left: -45.7831%;
-  width: 134.9398%;
+  left: -80.6452%;
+  width: 161.2903%;
   height: 100%;
   transition: transform var(--motion-duration-page) var(--motion-ease-in-out);
   will-change: transform;
@@ -151,13 +152,13 @@
   flex-direction: column;
   justify-content: center;
   gap: clamp(8px, 2.6cqh, 14px);
-  width: 30.3571%;
+  width: 30%;
 }
 .auth-copy--signin {
-  left: 57.1429%;
+  left: 58%;
 }
 .auth-copy--request {
-  left: 5.3571%;
+  left: 5.4%;
 }
 /* The copy that is not showing is taken out once the blade has stopped. During the slide both
    stay, and the blade clip reveals one and hides the other. */

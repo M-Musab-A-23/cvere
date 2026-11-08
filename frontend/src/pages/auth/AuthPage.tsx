@@ -183,8 +183,8 @@ export default function AuthPage() {
 
           <div className="auth-blade on-dark" style={{ transform: bladeTransform(mode) }} onTransitionEnd={bladeEnded}>
             <svg className="auth-blade__seams" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-              <line x1="0" y1="0" x2="8.4" y2="100" />
-              <line x1="91.6" y1="0" x2="100" y2="100" />
+              <line x1="0" y1="0" x2="9.6774" y2="100" />
+              <line x1="90.3226" y1="0" x2="100" y2="100" />
             </svg>
             <div className="auth-blade__inner" style={{ transform: innerTransform(mode) }}>
               <BladeCopy
