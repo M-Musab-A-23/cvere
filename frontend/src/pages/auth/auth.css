@@ -1,0 +1,133 @@
+/* The sign-in and request access page. One card, two forms fixed in their halves, and one navy
+   blade that slides across them. Only transform is animated; nothing fades. Positions are the
+   Figma card coordinates (1120 x 640) written as fractions, so the layout follows the card. */
+
+.glass-card.auth-card {
+  position: relative;
+  overflow: hidden;
+  width: min(1120px, 100%);
+  height: 640px;
+  margin-inline: auto;
+  border: 0;
+  border-radius: 28px;
+  container-type: inline-size;
+}
+
+/* The forms never move. 56px and 750px from the card edge, 330px wide. */
+.auth-form {
+  position: absolute;
+  width: 29.4643%;
+}
+.auth-form--signin {
+  left: 5%;
+  top: 128px;
+}
+.auth-form--request {
+  left: 66.9643%;
+  top: 117px;
+}
+
+/* The blade: one parallelogram, 830px wide, starting 380px in. */
+.auth-blade {
+  position: absolute;
+  top: 0;
+  left: 33.9286%;
+  width: 74.1071%;
+  height: 100%;
+  background: var(--color-bg-canvas);
+  clip-path: polygon(0 0, 91.6% 0, 100% 100%, 8.4% 100%);
+  pointer-events: none;
+  transition: transform var(--motion-duration-page) var(--motion-ease-in-out);
+  will-change: transform;
+}
+
+/* Two thin sky lines on the slanted edges. The stroke is centred on the edge and the clip keeps
+   the half inside the blade, so 3px drawn shows as 1.5px. */
+.auth-blade__seams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.auth-blade__seams line {
+  stroke: var(--color-accent-default);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* As wide as the card and starting at the card's left edge, so the copy is placed in card
+   coordinates. It moves the opposite way to the blade, by the same distance at the same pace. */
+.auth-blade__inner {
+  position: absolute;
+  top: 0;
+  left: -45.7831%;
+  width: 134.9398%;
+  height: 100%;
+  transition: transform var(--motion-duration-page) var(--motion-ease-in-out);
+  will-change: transform;
+}
+
+.auth-copy {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 30.3571%;
+}
+.auth-copy--signin {
+  left: 57.1429%;
+  top: 205px;
+}
+.auth-copy--request {
+  left: 5.3571%;
+  top: 193px;
+}
+/* The copy that is not showing is taken out once the blade has stopped. During the slide both
+   stay, and the blade clip reveals one and hides the other. */
+.auth-copy[data-visible="false"] {
+  visibility: hidden;
+}
+.auth-copy__headline {
+  font-size: clamp(28px, 3.9286cqw, 44px);
+}
+.auth-copy__body {
+  font-size: clamp(14px, 1.4286cqw, 16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-blade,
+  .auth-blade__inner {
+    transition: none;
+    will-change: auto;
+  }
+}
+
+/* Below 768px: no blade. One column, one form at a time, chosen by the segmented control. */
+.auth-switcher {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .glass-card.auth-card {
+    height: auto;
+    padding: 24px 20px 28px;
+    overflow: visible;
+  }
+  .auth-blade {
+    display: none;
+  }
+  .auth-form {
+    position: static;
+    width: 100%;
+  }
+  .auth-form[data-active="false"] {
+    display: none;
+  }
+  .auth-switcher {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .auth-switch {
+    display: none;
+  }
+}
