@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../utils/cn";
 import { DocLines, Glow, LensRing, Orbits } from "../../components/art";
 import { Badge, ClaimCard, VerdictBadge } from "../../components/ui";
+import { LazySceneCanvas } from "./LazyScene";
+import { MIN_WIDTH } from "./scene/capability";
+import { useAfterIdle, useSceneEnabled } from "./useSceneEnabled";
 
 /** A small dark pill naming a source that is being checked. */
 function EvidenceNode({ children, tone = "accent", className }: { children: ReactNode; tone?: "accent" | "neutral"; className?: string }) {
@@ -19,11 +22,15 @@ function EvidenceNode({ children, tone = "accent", className }: { children: Reac
   );
 }
 
+const SCENE_W = 640;
+const SCENE_H = 620;
+
 /** The wide scene: a CV card, three claim cards, an agent lens and the evidence it checks. This is
- *  the static version of the hero. It stays as the fallback when the 3D scene is not shown. */
+ *  the static version of the hero. It is the fallback whenever the 3D scene is not shown, and the
+ *  placeholder while the 3D code loads. It is drawn at 640 by 620 and scaled to the column. */
 function Scene() {
   return (
-    <div className="relative mx-auto hidden h-[620px] w-[640px] lg:block" aria-hidden="true">
+    <div className="relative h-[620px] w-[640px]" aria-hidden="true">
       <Glow className="absolute left-[70px] top-[50px] h-[520px] w-[520px] text-accent" strength={0.35} />
       <Glow className="absolute left-[330px] top-[330px] h-[300px] w-[300px] text-accent" strength={0.2} />
       <Orbits className="absolute left-[40px] top-[30px] text-accent" />
@@ -54,6 +61,49 @@ function Scene() {
       <Badge tone="accent" className="absolute left-[10px] top-[600px]">
         Strong match · tied 2–3
       </Badge>
+    </div>
+  );
+}
+
+/** The scene frame: as wide as its column (never wider than the drawing), with the aspect ratio of
+ *  the drawing. The static scene is scaled to fit; the 3D canvas, when shown, fills the same box. */
+function SceneFrame() {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const measure = useCallback(() => {
+    const w = box.current?.clientWidth;
+    if (w) setScale(Math.min(1, w / SCENE_W));
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+    if (typeof ResizeObserver === "undefined" || !box.current) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [measure]);
+
+  const capable = useSceneEnabled(MIN_WIDTH.hero);
+  const idle = useAfterIdle(capable);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const live = capable && idle && !failed;
+
+  return (
+    <div ref={box} className="relative mx-auto hidden w-full max-w-[640px] lg:block" style={{ height: SCENE_H * scale }} aria-hidden="true">
+      <div
+        className={cn("origin-top-left transition-opacity duration-base ease-out", ready && "opacity-0")}
+        style={{ width: SCENE_W, height: SCENE_H, transform: `scale(${scale})` }}
+      >
+        <Scene />
+      </div>
+      {live && (
+        <div className={cn("absolute inset-0 transition-opacity duration-base ease-out", ready ? "opacity-100" : "opacity-0")}>
+          <LazySceneCanvas variant="hero" className="block h-full w-full" onReady={() => setReady(true)} onFail={() => {
+              setFailed(true);
+              setReady(false);
+            }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -100,7 +150,7 @@ function Compact() {
 export function HeroVisual() {
   return (
     <>
-      <Scene />
+      <SceneFrame />
       <Compact />
     </>
   );
