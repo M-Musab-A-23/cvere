@@ -168,6 +168,8 @@ describe("password field", () => {
     await screen.findByRole("heading", { name: "Sign in" });
     expect(screen.queryByText(/keep me signed in/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/forgot password/i)).not.toBeInTheDocument();
+    // Sign-in does not enforce a length, so it does not state one.
+    expect(screen.queryByText(/at least 12 characters/i)).not.toBeInTheDocument();
   });
 });
 

@@ -94,7 +94,6 @@ export function SignInForm() {
         type={show ? "text" : "password"}
         name="password"
         autoComplete="current-password"
-        helper="At least 12 characters."
         error={errors.password}
         value={password}
         onChange={(e) => {
