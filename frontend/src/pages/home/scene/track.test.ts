@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Pose, clamp, progressFromScroll, samplePose, scrollOffsetForStep, smoothstep, stepAt } from "./track";
 
-const pose = (x: number, o: number): Pose => ({ p: [x, 0, 0], r: [0, 0, 0], s: 1, o, tone: 0 });
+const pose = (x: number, o: number): Pose => ({ p: [x, 0, 0], r: [0, 0, 0], s: 1, o, tone: 0, v: [0, x / 10, 0] });
 
 describe("track maths", () => {
   it("smoothstep eases in and out and stays inside 0..1", () => {
@@ -18,6 +18,7 @@ describe("track maths", () => {
     expect(samplePose(frames, 2).p[0]).toBe(20);
     expect(samplePose(frames, 0.5).p[0]).toBeCloseTo(5);
     expect(samplePose(frames, 0.5).o).toBeCloseTo(0.5);
+    expect(samplePose(frames, 0.5).v[1]).toBeCloseTo(0.5);
   });
 
   it("holds the first and last pose outside the range", () => {

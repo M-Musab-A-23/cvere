@@ -1,0 +1,184 @@
+/* The 3D cards. The scene sets these custom properties on each element every frame:
+     --detail  claim card: 0 is a short chip (id and status only), 1 is the full card
+     --verdict claim card: 0 shows "Checking", 1 shows the evidence verdict
+     --rubric  claim card: how much the rubric level row shows
+     --blind   CV: how far the name block is covered
+   Cards are solid and bright (the design's raised light card) with no backdrop blur and no
+   transition, because they are moved by the scene on every frame. */
+
+.scene-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: none;
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow:
+    0 22px 44px -18px #020817cc,
+    0 0 0 1px #ffffff33;
+  width: 100%;
+}
+
+.sc-cv {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+}
+.sc-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.sc-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7dd3fc, #0284c7);
+}
+.sc-cover {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: -6px;
+  right: -14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-radius: 10px;
+  background: #0b1324;
+  color: #fff;
+  font: 500 12px/1 var(--font-body, Inter, sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  transform-origin: left center;
+  transform: scaleX(var(--blind, 0));
+  opacity: var(--blind, 0);
+}
+
+.sc-claim {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.sc-badges {
+  display: grid;
+}
+.sc-badges > * {
+  grid-area: 1 / 1;
+  justify-self: end;
+}
+.sc-pending {
+  opacity: calc(1 - var(--verdict, 0));
+}
+.sc-verdict {
+  opacity: var(--verdict, 0);
+}
+.sc-text {
+  margin: 0;
+  max-height: calc(var(--detail, 1) * 3.4em);
+  opacity: calc((var(--detail, 1) - 0.3) * 1.45);
+  overflow: hidden;
+}
+.sc-rubric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  max-height: calc(var(--rubric, 0) * 1.6em);
+  opacity: var(--rubric, 0);
+  overflow: hidden;
+}
+.sc-pips {
+  display: flex;
+  gap: 4px;
+}
+.sc-pips > span {
+  width: 18px;
+  height: 6px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+.sc-pips > span[data-on="true"] {
+  background: #0284c7;
+}
+
+.sc-lens {
+  position: relative;
+  width: 112px;
+  height: 112px;
+}
+.sc-lens-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 4px solid #38bdf8;
+  background: radial-gradient(circle, #38bdf833, #38bdf80d 70%);
+  box-shadow: 0 0 0 1px #0b132466;
+}
+.sc-lens-label {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0b1324;
+  color: #7dd3fc;
+  font: 500 12px/1 var(--font-body, Inter, sans-serif);
+  white-space: nowrap;
+}
+
+.sc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font: 500 12px/1 var(--font-mono, "JetBrains Mono", monospace);
+  color: #0b1324;
+  white-space: nowrap;
+}
+.sc-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 999px;
+  background: #0284c7;
+}
+.sc-pill[data-neutral="true"] .sc-dot {
+  background: #8392a6;
+}
+
+.sc-review {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+}
+.sc-people {
+  display: flex;
+}
+.sc-people > span {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.sc-people > span + span {
+  margin-left: -10px;
+  background: #bae6fd;
+}

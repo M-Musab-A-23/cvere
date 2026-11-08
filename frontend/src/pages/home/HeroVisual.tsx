@@ -97,11 +97,20 @@ function SceneFrame() {
         <Scene />
       </div>
       {live && (
-        <div className={cn("absolute inset-0 transition-opacity duration-base ease-out", ready ? "opacity-100" : "opacity-0")}>
-          <LazySceneCanvas variant="hero" className="block h-full w-full" onReady={() => setReady(true)} onFail={() => {
+        // The 3D holder is bigger than the column: it bleeds past it (by the page gutter at the
+        // sides, a little more above and below) so that nothing is cut at its edge. The camera is
+        // fitted to this box, and the box ignores the pointer.
+        <div className={cn("pointer-events-none absolute -inset-x-6 -inset-y-10 transition-opacity duration-base ease-out xl:-inset-x-10", ready ? "opacity-100" : "opacity-0")}>
+          <Glow className="absolute inset-0 text-accent" strength={0.28} />
+          <LazySceneCanvas
+            variant="hero"
+            className="absolute inset-0"
+            onReady={() => setReady(true)}
+            onFail={() => {
               setFailed(true);
               setReady(false);
-            }} />
+            }}
+          />
         </div>
       )}
     </div>
