@@ -205,7 +205,7 @@ def main() -> None:
     ]
     lines += [
         "",
-        "Order the jobs started in: " + " → ".join(order),
+        "Order the jobs started in: " + ", then ".join(order),
         "",
         f"- failed jobs: {len(failed)}; jobs that needed a second attempt: {len(retried)}; "
         f"jobs that timed out: {len(timed_out)}",
