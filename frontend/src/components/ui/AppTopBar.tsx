@@ -21,7 +21,7 @@ function RoundButton({ icon, label, onClick }: { icon: IconName; label: string; 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="focus-ring flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-overlay text-ink-secondary hover:text-ink"
+      className="focus-ring hidden h-[38px] w-[38px] shrink-0 items-center sm:flex justify-center rounded-full bg-overlay text-ink-secondary hover:text-ink"
     >
       <Icon name={icon} size={16} />
     </button>
@@ -38,9 +38,9 @@ export function AppTopBar({ search, queue, user, onHelp, onMessages, className }
         placeholder={search.placeholder ?? "Search candidates, jobs, claims…"}
         value={search.value}
         onChange={(e) => search.onChange(e.target.value)}
-        className="w-full max-w-[420px]"
+        className="min-w-0 flex-1 md:w-[420px] md:flex-none"
       />
-      <div className="min-w-0 flex-1" />
+      <div className="hidden min-w-0 flex-1 md:block" />
       <span
         role="status"
         className="hidden shrink-0 items-center gap-2 rounded-full bg-overlay px-3 py-[7px] text-label-s text-ink-secondary md:inline-flex"
