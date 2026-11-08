@@ -39,7 +39,7 @@ test("a candidate downloads their data, then deletes the application and is with
   await page.getByRole("link", { name: "Apply for this role" }).click();
   await page.getByLabel("Full name").fill(LEAVER.name);
   await page.getByLabel("Email").fill(LEAVER.email);
-  await page.getByLabel("CV").setInputFiles({
+  await page.getByLabel(/drop your cv/i).setInputFiles({
     name: "Chen_Wei_CV.pdf",
     mimeType: "application/pdf",
     buffer: makePdf(LEAVER.cv),
