@@ -97,7 +97,7 @@ export function cappedPixelRatio(devicePixelRatio: number): number {
 }
 
 /** What the camera must be able to see, in scene units, with a little air around it. */
-const FRAME = { hero: { w: 6.3, h: 5.0 }, story: { w: 8.2, h: 6.3 } } as const;
+const FRAME = { hero: { w: 6.3, h: 5.0 }, story: { w: 8.2, h: 7.6 } } as const;
 /** How far the camera drifts: pointer parallax (units) and the idle float (units). */
 const PARALLAX = { x: 0.3, y: 0.2 } as const;
 const FLOAT = { x: 0.1, y: 0.07 } as const;

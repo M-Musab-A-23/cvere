@@ -46,7 +46,7 @@ export const EVIDENCE_CLAIM = [2, 0, 4] as const;
 const RANK_OF = [2, 0, 3, 1, 4];
 
 /** Height of claim i in the lined-up column (Assess and Verify). */
-const stackY = (i: number) => 2.45 - i * 1.22;
+const stackY = (i: number) => 2.92 - i * 1.46;
 
 // ---- CV page -------------------------------------------------------------------------------
 
@@ -71,7 +71,7 @@ export function claimFrames(i: number): Pose[] {
   const chosen = rank === 0;
   const stack = stackY(i);
   return [
-    pose(0.55, 1.75 - i * 0.62, 0, { r: [0, -0.1, 0], s: 0.9, v: [0, 0, 0] }),
+    pose(0.55, 1.87 - i * 0.72, 0, { r: [0, -0.1, 0], s: 0.9, v: [0, 0, 0] }),
     pose(1.0, stack, 0.1, { r: [0, -0.16, 0], v: [1, 0, 1] }),
     pose(0.45, stack, 0, { r: [0, -0.12, 0], v: [1, 1, 0.6] }),
     pose(0.85, stack * 0.9, -0.6, { r: [0, -0.1, 0], o: 0.28, s: 0.92, v: [1, 1, 0] }),
