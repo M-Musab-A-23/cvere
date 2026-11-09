@@ -15,7 +15,7 @@ const footerLinks = [
 
 /** Scrolls to the element a #hash in the address points at, because a router link to "/#x" does
  *  not do it by itself. When the link comes from another page, the new page only appears after the
- *  old one has faded out, so the element is looked for again for a moment. */
+ *  old one has faded out, so the element is waited for. */
 function useHashScroll() {
   const { hash, pathname } = useLocation();
   useEffect(() => {
@@ -28,10 +28,14 @@ function useHashScroll() {
       return !!el;
     };
     if (scroll()) return;
-    const timer = window.setInterval(() => scroll() && window.clearInterval(timer), 60);
-    const giveUp = window.setTimeout(() => window.clearInterval(timer), 1500);
+    // Watch the page for the element instead of polling for a fixed time: on a slow device the old
+    // page can take several seconds to leave and the new one to mount. The long limit only stops
+    // the watching for an id that never appears.
+    const observer = new MutationObserver(() => scroll() && observer.disconnect());
+    observer.observe(document.body, { childList: true, subtree: true });
+    const giveUp = window.setTimeout(() => observer.disconnect(), 20_000);
     return () => {
-      window.clearInterval(timer);
+      observer.disconnect();
       window.clearTimeout(giveUp);
     };
   }, [hash, pathname]);
