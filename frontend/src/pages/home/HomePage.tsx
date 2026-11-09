@@ -14,8 +14,14 @@ function Overline({ children, className }: { children: ReactNode; className?: st
 
 function Hero() {
   return (
-    <Container className="grid items-center gap-12 pb-16 pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-8 lg:pt-14 xl:grid-cols-[minmax(0,1fr)_440px]">
-      <div className="flex flex-col items-start gap-7">
+    // From laptop size up, in a window at least 720px tall, the section fills the space below the
+    // floating nav (24px above it and 64px tall: 88px) and centres its content in it, so the gap
+    // under the nav and the gap above the window's bottom edge match. On shorter windows it is its
+    // natural height with a fixed padding. The 3D scene is out of the flow and centred on the
+    // text, so its height never decides the layout.
+    <section className="flex flex-col justify-center py-12 lg:py-14 lg:[@media(min-height:720px)]:min-h-[calc(100svh-88px)]">
+      <Container className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div data-hero-content className="flex flex-col items-start gap-7">
         <p className="inline-flex items-center gap-[10px] rounded-full border border-line-subtle bg-glass px-3 py-[7px] text-label-s text-ink-secondary backdrop-blur-md">
           <Badge tone="accent" className="hidden sm:inline-flex">New</Badge>
           <Icon name="shield-check" size={16} className="text-accent sm:hidden" />
@@ -55,8 +61,13 @@ function Hero() {
           ))}
         </ul>
       </div>
-      <HeroVisual />
-    </Container>
+      <div className="relative">
+        <div className="lg:absolute lg:inset-x-0 lg:top-1/2 lg:-translate-y-1/2">
+          <HeroVisual />
+        </div>
+      </div>
+      </Container>
+    </section>
   );
 }
 
