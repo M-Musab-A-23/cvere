@@ -40,6 +40,29 @@ test.describe("headline", () => {
   }
 });
 
+test.describe("hero spacing", () => {
+  for (const [width, height] of [
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    test(`the space under the nav and the space above the window's bottom match at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const gaps = await page.evaluate(() => {
+        const nav = document.querySelector("header").getBoundingClientRect();
+        const content = document.querySelector("[data-hero-content]").getBoundingClientRect();
+        return { above: content.top - nav.bottom, below: window.innerHeight - content.bottom };
+      });
+      expect(gaps.above).toBeGreaterThan(0);
+      expect(Math.abs(gaps.above - gaps.below), JSON.stringify(gaps)).toBeLessThanOrEqual(8);
+      expect(await headlineLines(page)).toBe(2);
+    });
+  }
+});
+
 test.describe("3D scene on a capable desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 3 });
 
@@ -130,6 +153,32 @@ test.describe("3D scene on a capable desktop", () => {
     await page.waitForTimeout(1200);
     const b = await card.boundingBox();
     expect(Math.abs(a.x - b.x) + Math.abs(a.y - b.y)).toBeGreaterThan(2);
+  });
+
+  test("the claim cards do not overlap each other in any of the six poses", async ({ page }) => {
+    await page.goto("/");
+    const steps = page.getByRole("list", { name: "Steps" }).getByRole("button");
+    await expect(page.locator("[data-scroll-story] [data-fit]")).toHaveAttribute("data-fit", "ok", { timeout: 30_000 });
+    for (let i = 0; i < 6; i++) {
+      await steps.nth(i).click();
+      await expect(steps.nth(i)).toHaveAttribute("aria-current", "step", { timeout: 10_000 });
+      await page.waitForTimeout(1500); // let the scene settle into the pose
+      const rects = await page.locator("[data-scroll-story]").evaluate((root) =>
+        [...root.querySelectorAll('[data-scene-el^="claim"]')]
+          .filter((n) => getComputedStyle(n).display !== "none" && Number(getComputedStyle(n).opacity) > 0.5)
+          .map((n) => {
+            const r = n.getBoundingClientRect();
+            return { id: n.dataset.sceneEl, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          })
+      );
+      for (let a = 0; a < rects.length; a++) {
+        for (let b = a + 1; b < rects.length; b++) {
+          const x = Math.min(rects[a].right, rects[b].right) - Math.max(rects[a].left, rects[b].left);
+          const y = Math.min(rects[a].bottom, rects[b].bottom) - Math.max(rects[a].top, rects[b].top);
+          expect(x > 0 && y > 0, `${rects[a].id} and ${rects[b].id} overlap in step ${i + 1} (${x.toFixed(1)} x ${y.toFixed(1)}px)`).toBe(false);
+        }
+      }
+    }
   });
 
   test("pins the six steps and moves through them as the page scrolls", async ({ page }) => {
