@@ -51,6 +51,13 @@ test.describe("hero spacing", () => {
       await page.setViewportSize({ width, height });
       await page.goto("/");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // Measure a settled page: the fonts are loaded, and the enter animation (blocks rising 16px,
+      // one after another) and every other animation have finished. Mid-animation the blocks sit
+      // up to 16px off their place.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
+      });
       const gaps = await page.evaluate(() => {
         const nav = document.querySelector("header").getBoundingClientRect();
         const content = document.querySelector("[data-hero-content]").getBoundingClientRect();
