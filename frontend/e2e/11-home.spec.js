@@ -43,6 +43,16 @@ test.describe("headline", () => {
 test.describe("3D scene on a capable desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 3 });
 
+  // These tests are about a capable machine. The CI runners of a private repository have two
+  // cores, which the app (correctly) treats as low-end, so say what the machine is instead of
+  // depending on the host. The low-end fallback has its own test below.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, value: 8 });
+      Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 8 });
+    });
+  });
+
   test("loads after first paint in its own chunk, caps the pixel ratio and stops when hidden", async ({ page }) => {
     const chunk = watchSceneChunk(page);
     await page.goto("/");
@@ -282,7 +292,8 @@ test.describe("page transitions", () => {
           const t0 = performance.now();
           const tick = () => {
             if (getComputedStyle(document.querySelector("#root > div")).filter.startsWith("blur")) return resolve(true);
-            if (performance.now() - t0 < 900) requestAnimationFrame(tick);
+            // The window starts before the click and must outlast a slow runner's click.
+            if (performance.now() - t0 < 5000) requestAnimationFrame(tick);
             else resolve(false);
           };
           requestAnimationFrame(tick);
