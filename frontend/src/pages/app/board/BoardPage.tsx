@@ -3,11 +3,12 @@ import { useParams } from "react-router-dom";
 import { api } from "../../../api.js";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import useLoad from "../../../utils/useLoad.js";
-import { BoardCardView } from "./BoardCardView";
+import { BoardDndContext } from "./BoardDndContext";
 import { BoardError } from "./BoardError";
 import { BoardHeader } from "./BoardHeader";
 import { BoardSkeleton } from "./BoardSkeleton";
-import { Lane } from "./Lane";
+import { DraggableCard } from "./DraggableCard";
+import { DroppableLane } from "./DroppableLane";
 import { NO_FILTERS, applyFilters, columnOf, filtersActive, sortCards, type Filters } from "./helpers";
 import type { BoardData } from "./types";
 
@@ -35,25 +36,27 @@ export default function BoardPage() {
           Candidates appear here as they apply. Each one starts in the lane of its stage.
         </EmptyState>
       ) : (
-        <div
-          role="region"
-          aria-label="Pipeline lanes"
-          tabIndex={0}
-          className="focus-ring flex min-h-[360px] min-w-0 flex-1 gap-ds-sm overflow-x-auto pb-2"
-        >
-          {data.columns.map((column) => {
-            const cards = sortCards(visible.filter((c) => columnOf(data.columns, c) === column.key));
-            return (
-              <Lane key={column.key} column={column} count={cards.length} filtered={filtersActive(filters)}>
-                {cards.map((card) => (
-                  <li key={card.application_id}>
-                    <BoardCardView card={card} subLabel={column.sub_labels?.[card.stage]} />
-                  </li>
-                ))}
-              </Lane>
-            );
-          })}
-        </div>
+        <BoardDndContext cards={data.cards} columns={data.columns} moves={data.moves} onDrop={() => {}}>
+          <div
+            role="region"
+            aria-label="Pipeline lanes"
+            tabIndex={0}
+            className="focus-ring flex min-h-[360px] min-w-0 flex-1 gap-ds-sm overflow-x-auto pb-2"
+          >
+            {data.columns.map((column) => {
+              const cards = sortCards(visible.filter((c) => columnOf(data.columns, c) === column.key));
+              return (
+                <DroppableLane key={column.key} column={column} count={cards.length} filtered={filtersActive(filters)}>
+                  {cards.map((card) => (
+                    <li key={card.application_id}>
+                      <DraggableCard card={card} subLabel={column.sub_labels?.[card.stage]} />
+                    </li>
+                  ))}
+                </DroppableLane>
+              );
+            })}
+          </div>
+        </BoardDndContext>
       )}
     </div>
   );
