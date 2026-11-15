@@ -23,7 +23,7 @@ const clean = (pathname: string) => (pathname.replace(/\/+$/, "") || "/");
 export function screenGroup(pathname: string): string {
   const path = clean(pathname);
   if (AUTH_PATH_SET.has(path)) return "auth";
-  if (path === "/recruiter" || path.startsWith("/recruiter/")) return "workspace";
+  if (path === "/app" || path.startsWith("/app/")) return "workspace";
   if (path === "/" || ["/careers", "/application", "/status"].some((p) => path === p || path.startsWith(`${p}/`))) return "site";
   return path;
 }

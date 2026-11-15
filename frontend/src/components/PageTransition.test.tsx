@@ -17,9 +17,9 @@ describe("page transition keys", () => {
     expect(screenGroup("/")).toBe("site");
     expect(screenGroup("/careers/12/apply")).toBe("site");
     expect(screenGroup("/status/abc")).toBe("site");
-    expect(screenGroup("/recruiter/jobs")).toBe("workspace");
+    expect(screenGroup("/app/jobs")).toBe("workspace");
     expect(screenGroup("/login")).not.toBe(screenGroup("/"));
-    expect(screenGroup("/login")).not.toBe(screenGroup("/recruiter"));
+    expect(screenGroup("/login")).not.toBe(screenGroup("/app"));
     expect(screenGroup("/change-password")).toBe("/change-password");
   });
 

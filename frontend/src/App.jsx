@@ -38,10 +38,10 @@ const STAFF = ["admin", "recruiter"];
 // them, so the blade slides instead of the page reloading.
 const authPage = <AuthPage />;
 
-// /recruiter is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
+// /app is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
 function Home() {
   const { user } = useAuth();
-  return STAFF.includes(user.role) ? <Dashboard /> : <Redirect to="/recruiter/jobs" />;
+  return STAFF.includes(user.role) ? <Dashboard /> : <Redirect to="/app/jobs" />;
 }
 
 export default function App() {
@@ -95,7 +95,7 @@ function AppRoutes({ location }) {
         }
       />
 
-      {/* The workspace needs a login; some pages need a role too. */}
+      {/* The workspace lives under /app. It needs a login; some pages need a role too. */}
       <Route
         element={
           <RequireAuth>
@@ -103,23 +103,23 @@ function AppRoutes({ location }) {
           </RequireAuth>
         }
       >
-        <Route path="/recruiter" element={<Home />} />
-        <Route path="/recruiter/jobs" element={<JobsList />} />
+        <Route path="/app" element={<Home />} />
+        <Route path="/app/jobs" element={<JobsList />} />
         <Route element={<RequireAuth roles={STAFF} />}>
-          <Route path="/recruiter/jobs/:jobId/board" element={<Board />} />
-          <Route path="/recruiter/activity" element={<Activity />} />
-          <Route path="/recruiter/jobs/new" element={<NewJob />} />
-          <Route path="/recruiter/reviews" element={<ReviewRequests />} />
+          <Route path="/app/jobs/:jobId/board" element={<Board />} />
+          <Route path="/app/activity" element={<Activity />} />
+          <Route path="/app/jobs/new" element={<NewJob />} />
+          <Route path="/app/reviews" element={<ReviewRequests />} />
         </Route>
-        <Route path="/recruiter/jobs/:jobId" element={<JobPage />} />
-        <Route path="/recruiter/applications/:applicationId" element={<CandidatePage />} />
-        <Route path="/recruiter/interviews" element={<MyInterviews />} />
-        <Route path="/recruiter/interviews/:bookingId" element={<InterviewPage />} />
+        <Route path="/app/jobs/:jobId" element={<JobPage />} />
+        <Route path="/app/applications/:applicationId" element={<CandidatePage />} />
+        <Route path="/app/interviews" element={<MyInterviews />} />
+        <Route path="/app/interviews/:bookingId" element={<InterviewPage />} />
         <Route element={<RequireAuth roles={["admin"]} />}>
-          <Route path="/recruiter/users" element={<Users />} />
-          <Route path="/recruiter/approvals" element={<Approvals />} />
-          <Route path="/recruiter/fairness" element={<Fairness />} />
-          <Route path="/recruiter/retention" element={<DataRetention />} />
+          <Route path="/app/users" element={<Users />} />
+          <Route path="/app/approvals" element={<Approvals />} />
+          <Route path="/app/fairness" element={<Fairness />} />
+          <Route path="/app/retention" element={<DataRetention />} />
         </Route>
       </Route>
       <Route path="*" element={<Redirect to="/careers" />} />
