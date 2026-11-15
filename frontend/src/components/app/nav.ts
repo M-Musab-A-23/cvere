@@ -28,6 +28,13 @@ const BOARD_PATH = /^\/app\/jobs\/[^/]+\/board\/?$/;
 /** True for the board of one job, /app/jobs/:jobId/board. */
 export const isBoardPath = (pathname: string) => BOARD_PATH.test(pathname);
 
+/** True for the pages that have the new look: the dashboard, the pipeline and the board of a job.
+ *  The others are shown inside the legacy wrapper until stages 3 and 4 restyle them. */
+export function isRestyledPath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, "");
+  return path === "/app" || path === "/app/pipeline" || isBoardPath(path);
+}
+
 /** The workspace navigation, in the order the sidebar shows it. An item whose page does not exist
  *  yet (Evaluation) is not listed. */
 export const NAV: readonly NavSection[] = [
