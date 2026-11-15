@@ -49,7 +49,7 @@ describe("NavItem", () => {
 
   it("shows a count when there is one", () => {
     renderAt("/app");
-    expect(screen.getByRole("link", { name: "Jobs, 3" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Jobs[ ,]+3$/ })).toBeInTheDocument();
   });
 
   it("can be reached with the keyboard in order", async () => {

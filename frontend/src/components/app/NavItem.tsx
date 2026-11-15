@@ -38,7 +38,7 @@ export function NavItem({ to, label, icon, count, end, collapsed = false, classN
     <NavLink
       to={to}
       end={end}
-      aria-label={name}
+      aria-label={collapsed ? name : undefined}
       className={({ isActive }) =>
         cn(
           "focus-ring group relative flex h-9 items-center gap-[10px] rounded-[10px] px-[10px] py-2 no-underline",
@@ -68,6 +68,7 @@ export function NavItem({ to, label, icon, count, end, collapsed = false, classN
                 isActive ? "bg-[#0b132424] text-ink-on-accent" : "bg-overlay text-ink-muted"
               )}
             >
+              <span className="sr-only">, </span>
               {count}
             </span>
           )}
