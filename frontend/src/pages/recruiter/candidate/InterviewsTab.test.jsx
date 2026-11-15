@@ -147,7 +147,7 @@ describe("candidate page, Interviews tab", () => {
     expect(screen.getByText("Strong yes")).toBeInTheDocument();
     expect(screen.getByText("Submitted despite a bias-check warning")).toBeInTheDocument();
     expect(screen.getByText(/not merged into it/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the interview page" })).toHaveAttribute("href", "/recruiter/interviews/30");
+    expect(screen.getByRole("link", { name: "Open the interview page" })).toHaveAttribute("href", "/app/interviews/30");
   });
 
   it("asks for a reason before a recruiter cancels a booking", async () => {

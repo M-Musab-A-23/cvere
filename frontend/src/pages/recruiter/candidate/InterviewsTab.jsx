@@ -187,7 +187,7 @@ function StageCard({ applicationId, entry, booking, staff, canInvite, onChange }
             <div className="stack">
               <p>
                 Booked: <strong>{formatRange(booking.starts_at, booking.ends_at, DEFAULT_ZONE)}</strong>{" "}
-                <Link to={`/recruiter/interviews/${booking.id}`}>Open the interview page</Link>
+                <Link to={`/app/interviews/${booking.id}`}>Open the interview page</Link>
               </p>
               {staff && <ChangeBooking booking={booking} onDone={onChange} />}
             </div>

@@ -55,7 +55,7 @@ describe("Approvals", () => {
     expect(within(offer).getByText(/bias-check warnings/)).toBeInTheDocument();
     expect(within(offer).getByRole("link", { name: "Kim Candidate" })).toHaveAttribute(
       "href",
-      "/recruiter/applications/7?tab=decision"
+      "/app/applications/7?tab=decision"
     );
   });
 

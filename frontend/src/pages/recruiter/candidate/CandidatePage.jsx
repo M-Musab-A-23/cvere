@@ -214,7 +214,7 @@ export default function CandidatePage() {
     (step) => {
       const at = order.indexOf(Number(applicationId));
       const next = order[at + step];
-      if (at >= 0 && next != null) navigate(`/recruiter/applications/${next}${params.get("tab") ? `?tab=${params.get("tab")}` : ""}`);
+      if (at >= 0 && next != null) navigate(`/app/applications/${next}${params.get("tab") ? `?tab=${params.get("tab")}` : ""}`);
     },
     [order, applicationId, navigate, params]
   );
@@ -305,7 +305,7 @@ export default function CandidatePage() {
     <div className="stack candidate">
       <p>
         <Link
-          to={app ? `/recruiter/jobs/${app.job_id}${staff ? "/board" : ""}` : "/recruiter/jobs"}
+          to={app ? `/app/jobs/${app.job_id}${staff ? "/board" : ""}` : "/app/jobs"}
           className="link-icon"
         >
           <Icon name="arrow-left" />
@@ -326,7 +326,7 @@ export default function CandidatePage() {
           <ul className="meta candidate__facts">
             {job.data && (
               <li>
-                <Link to={`/recruiter/jobs/${job.data.id}`}>{job.data.title}</Link>
+                <Link to={`/app/jobs/${job.data.id}`}>{job.data.title}</Link>
               </li>
             )}
             {stage && (
