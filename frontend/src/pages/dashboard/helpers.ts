@@ -67,7 +67,7 @@ export function stats(data: Dashboard) {
     applications: sum(jobs, (j) => j.total),
     awaitingDecision: sum(jobs, (j) => j.counts.screened),
     suggested: sum(jobs, (j) => j.suggested_undecided),
-    attention: attentionCount(data.attention),
+    reviewRequests: data.attention.review_requests?.length ?? 0,
   };
 }
 
