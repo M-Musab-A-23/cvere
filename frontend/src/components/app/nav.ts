@@ -12,6 +12,9 @@ export type NavEntry = {
   roles: readonly Role[];
   /** Match the exact path only, so /app does not stay active on every page below it. */
   end?: boolean;
+  /** Decides from the path whether the item is current, for a page that lives under another
+   *  item's path. Without it the item is current on its own path and below. */
+  active?: (pathname: string) => boolean;
 };
 
 export type NavSection = { title: string; items: readonly NavEntry[] };

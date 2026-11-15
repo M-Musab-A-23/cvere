@@ -47,6 +47,7 @@ export function AppSidebar({ user, counts, onSignOut, collapsed = false, classNa
                   icon={item.icon}
                   count={item.count}
                   end={item.end}
+                  active={item.active}
                   collapsed={collapsed}
                 />
               ))}
