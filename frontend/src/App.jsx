@@ -17,6 +17,7 @@ import Submitted from "./pages/candidate/Submitted.tsx";
 import HomePage from "./pages/home/HomePage.tsx";
 import Activity from "./pages/recruiter/Activity.jsx";
 import Board from "./pages/recruiter/board/Board.jsx";
+import PipelinePage from "./pages/app/board/PipelinePage.tsx";
 import Dashboard from "./pages/dashboard/Dashboard.tsx";
 import Approvals from "./pages/recruiter/decision/Approvals.jsx";
 import ReviewRequests from "./pages/recruiter/decision/ReviewRequests.jsx";
@@ -120,6 +121,7 @@ function AppRoutes({ location }) {
         <Route path="/app" element={<Home />} />
         <Route path="/app/jobs" element={<JobsList />} />
         <Route element={<RequireAuth roles={STAFF} />}>
+          <Route path="/app/pipeline" element={<PipelinePage />} />
           <Route path="/app/jobs/:jobId/board" element={<Board />} />
           <Route path="/app/activity" element={<Activity />} />
           <Route path="/app/jobs/new" element={<NewJob />} />
