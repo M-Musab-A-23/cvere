@@ -11,15 +11,12 @@ import { DraggableCard } from "./DraggableCard";
 import { DroppableLane } from "./DroppableLane";
 import { NO_FILTERS, applyFilters, columnOf, filtersActive, sortCards, type Filters } from "./helpers";
 import type { BoardData } from "./types";
+import { useBoardMoves } from "./useBoardMoves";
 
 /** /app/jobs/:jobId/board: every application of one job as a card in the lane of its stage. */
 export default function BoardPage() {
   const { jobId = "" } = useParams();
   const { data, error, loading, retry } = useLoad<BoardData>(() => api.board(jobId) as Promise<BoardData>, [jobId]);
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-
-  const visible = useMemo(() => (data ? applyFilters(data.cards, filters) : []), [data, filters]);
-
   if (!data) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-ds-md">
@@ -27,16 +24,23 @@ export default function BoardPage() {
       </div>
     );
   }
+  return <BoardView key={data.job.id} data={data} />;
+}
+
+function BoardView({ data }: { data: BoardData }) {
+  const { cards: current, request } = useBoardMoves(data);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const visible = useMemo(() => applyFilters(current, filters), [current, filters]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ds-md">
       <BoardHeader jobId={data.job.id} title={data.job.title} status={data.job.status} filters={filters} onFilters={setFilters} />
-      {data.cards.length === 0 ? (
+      {current.length === 0 ? (
         <EmptyState icon="board" title="No applications yet">
           Candidates appear here as they apply. Each one starts in the lane of its stage.
         </EmptyState>
       ) : (
-        <BoardDndContext cards={data.cards} columns={data.columns} moves={data.moves} onDrop={() => {}}>
+        <BoardDndContext cards={current} columns={data.columns} moves={data.moves} onDrop={request}>
           <div
             role="region"
             aria-label="Pipeline lanes"
