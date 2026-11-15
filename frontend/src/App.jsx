@@ -17,7 +17,7 @@ import Submitted from "./pages/candidate/Submitted.tsx";
 import HomePage from "./pages/home/HomePage.tsx";
 import Activity from "./pages/recruiter/Activity.jsx";
 import Board from "./pages/recruiter/board/Board.jsx";
-import Dashboard from "./pages/recruiter/Dashboard.jsx";
+import Dashboard from "./pages/dashboard/Dashboard.tsx";
 import Approvals from "./pages/recruiter/decision/Approvals.jsx";
 import ReviewRequests from "./pages/recruiter/decision/ReviewRequests.jsx";
 import CandidatePage from "./pages/recruiter/candidate/CandidatePage.jsx";
