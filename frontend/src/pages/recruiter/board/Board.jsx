@@ -45,7 +45,7 @@ function CardBody({ card, columns, moves, onMove, subLabel }) {
     <>
       <div className="board-card__top">
         <Link
-          to={`/recruiter/applications/${card.application_id}`}
+          to={`/app/applications/${card.application_id}`}
           className="board-card__label"
           draggable={false}
         >
@@ -300,7 +300,7 @@ export function BoardView({ jobId, data, error, loading }) {
   return (
     <div className="stack board">
       <p>
-        <Link to="/recruiter/jobs" className="link-icon">
+        <Link to="/app/jobs" className="link-icon">
           <Icon name="arrow-left" />
           All jobs
         </Link>
@@ -311,10 +311,10 @@ export function BoardView({ jobId, data, error, loading }) {
           <p className="muted">Pipeline board</p>
         </div>
         <div className="btn-row">
-          <Button to={`/recruiter/jobs/${jobId}`} variant="secondary" small>
+          <Button to={`/app/jobs/${jobId}`} variant="secondary" small>
             Job and rubric
           </Button>
-          <Button to={`/recruiter/jobs/${jobId}?tab=ranking`} variant="secondary" small>
+          <Button to={`/app/jobs/${jobId}?tab=ranking`} variant="secondary" small>
             Ranking
           </Button>
         </div>

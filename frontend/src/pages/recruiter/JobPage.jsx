@@ -59,7 +59,7 @@ export default function JobPage() {
   return (
     <div className="stack">
       <p>
-        <Link to="/recruiter/jobs" className="link-icon">
+        <Link to="/app/jobs" className="link-icon">
           <Icon name="arrow-left" />
           All jobs
         </Link>
@@ -69,7 +69,7 @@ export default function JobPage() {
         <div className="btn-row">
           <StatusBadge status={job.status} />
           {staff && (
-            <Button to={`/recruiter/jobs/${job.id}/board`} variant="secondary">
+            <Button to={`/app/jobs/${job.id}/board`} variant="secondary">
               Pipeline board
             </Button>
           )}

@@ -16,7 +16,7 @@ export default function JobsList() {
     <>
       <div className="page-head">
         <h1>Jobs</h1>
-        {STAFF.includes(user.role) && <Button to="/recruiter/jobs/new">New job</Button>}
+        {STAFF.includes(user.role) && <Button to="/app/jobs/new">New job</Button>}
       </div>
       {error && <Alert variant="error">{error.message}</Alert>}
       {loading && <Loading />}
@@ -38,7 +38,7 @@ export default function JobsList() {
               {jobs.map((job) => (
                 <tr key={job.id}>
                   <td>
-                    <Link to={`/recruiter/jobs/${job.id}`}>{job.title}</Link>
+                    <Link to={`/app/jobs/${job.id}`}>{job.title}</Link>
                   </td>
                   <td>
                     <StatusBadge status={job.status} />

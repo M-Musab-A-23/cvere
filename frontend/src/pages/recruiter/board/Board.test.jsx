@@ -88,9 +88,9 @@ const CARDS = [
 
 function renderBoard() {
   return render(
-    <MemoryRouter initialEntries={["/recruiter/jobs/3/board"]}>
+    <MemoryRouter initialEntries={["/app/jobs/3/board"]}>
       <Routes>
-        <Route path="/recruiter/jobs/:jobId/board" element={<Board />} />
+        <Route path="/app/jobs/:jobId/board" element={<Board />} />
       </Routes>
     </MemoryRouter>
   );
@@ -155,7 +155,7 @@ describe("Board", () => {
     const first = await screen.findByRole("group", { name: "CV-000001" });
     expect(within(first).getByRole("link", { name: "CV-000001" })).toHaveAttribute(
       "href",
-      "/recruiter/applications/1"
+      "/app/applications/1"
     );
     expect(within(first).getByText("Strong match")).toBeInTheDocument();
     expect(within(first).getByText("Suggested")).toBeInTheDocument();
