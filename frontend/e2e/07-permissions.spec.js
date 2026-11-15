@@ -44,3 +44,38 @@ test("logging out returns to /login and the workspace needs a login again", asyn
   await expect(page).toHaveURL(/\/login$/);
   expect((await page.request.get("/api/auth/me")).status()).toBe(401);
 });
+
+// The workspace used to live under /recruiter. Every old address still works: it is replaced (not
+// pushed) with the same page under /app, with its parameters and query string.
+const OLD_PATHS = [
+  ["/recruiter", "/app"],
+  ["/recruiter/jobs", "/app/jobs"],
+  ["/recruiter/jobs/new", "/app/jobs/new"],
+  ["/recruiter/jobs/:job", "/app/jobs/:job"],
+  ["/recruiter/jobs/:job?tab=ranking", "/app/jobs/:job?tab=ranking"],
+  ["/recruiter/jobs/:job/board", "/app/jobs/:job/board"],
+  ["/recruiter/applications/:app", "/app/applications/:app"],
+  ["/recruiter/applications/:app?tab=decision", "/app/applications/:app?tab=decision"],
+  ["/recruiter/interviews", "/app/interviews"],
+  ["/recruiter/interviews/9999", "/app/interviews/9999"],
+  ["/recruiter/activity", "/app/activity"],
+  ["/recruiter/reviews", "/app/reviews"],
+  ["/recruiter/approvals", "/app/approvals"],
+  ["/recruiter/users", "/app/users"],
+  ["/recruiter/fairness?job=1", "/app/fairness?job=1"],
+  ["/recruiter/retention", "/app/retention"],
+];
+
+for (const [from, to] of OLD_PATHS) {
+  test(`the old address ${from} redirects to ${to}`, async ({ page }) => {
+    const { jobId, strongId } = needState("jobId", "strongId");
+    const fill = (path) => path.replace(":job", jobId).replace(":app", strongId);
+    await login(page, "admin");
+    await page.goto("/app/activity");
+    await page.goto(fill(from));
+    await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === fill(to));
+    // Replaced, not pushed: Back goes to the page before, not to the old address.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/app\/activity$/);
+  });
+}
