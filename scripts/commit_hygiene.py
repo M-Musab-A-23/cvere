@@ -1,7 +1,9 @@
 """Fail a pull request whose commit messages or description carry tool-generated attribution.
 
-Checked, case-insensitively: a "Co-authored-by:" trailer, the text "Generated with", and a URL
-whose path contains "/code/session_". Run by the commit-hygiene job in CI:
+Checked, case-insensitively: a "Co-authored-by:" trailer, the text "Generated with", a URL
+whose path contains "/code/session_", and the name of an AI coding tool (TOOL_NAMES). Product
+wording such as "AI agents" or "agentic AI" is allowed: CVere is itself an AI product. Run by the
+commit-hygiene job in CI:
 
     python scripts/commit_hygiene.py --base <sha> --head <sha> --event "$GITHUB_EVENT_PATH"
 
@@ -16,11 +18,39 @@ import subprocess
 import sys
 from pathlib import Path
 
+# AI coding tools that must not be named in commits, pull requests, code or docs. Whole words,
+# any case. "cursor" is also a CSS property and an everyday variable name, so it counts only where
+# it names the editor: next to IDE, AI, editor, agent or composer, its domains, or its config files.
+TOOL_NAMES = (
+    ("claude", re.compile(r"\bclaude\b", re.I)),
+    ("anthropic", re.compile(r"\banthropic\b", re.I)),
+    ("copilot", re.compile(r"\bcopilot\b", re.I)),
+    ("chatgpt", re.compile(r"\bchatgpt\b", re.I)),
+    ("openai codex", re.compile(r"\bopenai[\s-]+codex\b", re.I)),
+    (
+        "cursor",
+        re.compile(
+            r"\bcursor[\s-]+(?:ide|ai|editor|agent|composer)\b"
+            r"|\bcursor\.(?:sh|com)\b"
+            r"|\.cursorrules\b"
+            r"|(?<![\w-])\.cursor/",
+            re.I,
+        ),
+    ),
+    ("gemini", re.compile(r"\bgemini\b", re.I)),
+)
+
 RULES = (
     ("a Co-authored-by trailer", re.compile(r"^[ \t]*co-authored-by[ \t]*:", re.I | re.M)),
     ('the text "Generated with"', re.compile(r"generated\s+with", re.I)),
     ('a URL containing "/code/session_"', re.compile(r"\S*/code/session_\S*", re.I)),
+    *((f'the AI coding tool name "{name}"', pattern) for name, pattern in TOOL_NAMES),
 )
+
+
+def tool_names(text: str) -> list[str]:
+    """The AI coding tools this text names, in TOOL_NAMES order."""
+    return [name for name, pattern in TOOL_NAMES if pattern.search(text or "")]
 
 
 def problems(text: str) -> list[str]:
