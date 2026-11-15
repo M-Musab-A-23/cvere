@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../api.js";
 import { useToast } from "../../../components/ui/Toast";
 import { moveFor } from "./helpers";
-import { askForReason } from "./moves";
+import { askForReason, undoFor } from "./moves";
 import type { BoardData, Card, Move } from "./types";
 
 /** A move waiting for the reason a person has to write first. */
@@ -16,6 +16,8 @@ export function useBoardMoves(data: BoardData) {
   // application id -> the stage shown, until the server's own data replaces it
   const [edits, setEdits] = useState<Record<number, string>>({});
   const sending = useRef(new Set<number>());
+  // The toast's Undo runs later, so it reads the latest request through a ref.
+  const requestRef = useRef<(card: Card, laneKey: string) => void>(() => {});
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -37,7 +39,15 @@ export function useBoardMoves(data: BoardData) {
       setEdits((e) => ({ ...e, [id]: move.to }));
       try {
         await api.decide(id, move.decision, reason);
-        toast.show({ message: `${card.label} moved to ${laneLabel(move.to)}.` });
+        // Shortlist is taken back with undo and reject with undo_reject, the same endpoints the
+        // menu uses, so the toast offers exactly what the server allows. Undoing a rejection asks
+        // for its reason again. An undo itself has no Undo.
+        const undo = undoFor(data.moves, move);
+        toast.show({
+          message: `${card.label} moved to ${laneLabel(move.to)}.`,
+          actionLabel: undo ? "Undo" : undefined,
+          onAction: undo ? () => requestRef.current({ ...card, stage: move.to }, move.from) : undefined,
+        });
         return null;
       } catch (err) {
         const message = (err as Error).message;
@@ -48,7 +58,7 @@ export function useBoardMoves(data: BoardData) {
         sending.current.delete(id);
       }
     },
-    [toast, laneLabel]
+    [toast, laneLabel, data.moves]
   );
 
   /** A person dropped the card in a lane, or chose it from the menu. Does nothing when the server
@@ -67,6 +77,10 @@ export function useBoardMoves(data: BoardData) {
     },
     [data.moves, perform]
   );
+
+  useEffect(() => {
+    requestRef.current = request;
+  }, [request]);
 
   /** The reason was written and confirmed: move the card and send it with the decision. */
   const confirmReason = useCallback(
