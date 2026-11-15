@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../../api.js";
+import { ToastProvider } from "../../../components/ui/Toast";
 import BoardPage from "./BoardPage";
 import type { BoardData } from "./types";
 import { CARDS, COLUMNS, board, card } from "./testData";
@@ -12,9 +13,11 @@ const boardMock = () => api.board as unknown as ReturnType<typeof vi.fn>;
 function renderBoard() {
   return render(
     <MemoryRouter initialEntries={["/app/jobs/3/board"]}>
-      <Routes>
-        <Route path="/app/jobs/:jobId/board" element={<BoardPage />} />
-      </Routes>
+      <ToastProvider>
+        <Routes>
+          <Route path="/app/jobs/:jobId/board" element={<BoardPage />} />
+        </Routes>
+      </ToastProvider>
     </MemoryRouter>
   );
 }
