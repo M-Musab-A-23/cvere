@@ -17,7 +17,7 @@ test("recruiter creates a job, approves an edited rubric and publishes", async (
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await checkA11y(page, testInfo, "dashboard");
 
-  await page.goto("/recruiter/jobs/new");
+  await page.goto("/app/jobs/new");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Enter a job title.")).toBeVisible();
 
@@ -33,7 +33,7 @@ test("recruiter creates a job, approves an edited rubric and publishes", async (
         "Clear written communication."
     );
   await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page).toHaveURL(/\/recruiter\/jobs\/\d+$/);
+  await expect(page).toHaveURL(/\/app\/jobs\/\d+$/);
   const jobId = Number(page.url().match(/jobs\/(\d+)/)[1]);
   saveState({ jobId, jobTitle: JOB_TITLE });
   await expect(page.getByRole("heading", { name: JOB_TITLE })).toBeVisible();
