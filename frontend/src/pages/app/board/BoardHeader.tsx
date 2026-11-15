@@ -62,6 +62,7 @@ export function BoardHeader({ jobId, title, status, filters, onFilters }: Props)
       <div className="flex flex-wrap items-center gap-ds-xs">
         <BoardSearch value={filters.search} onChange={(search) => onFilters({ ...filters, search })} />
         <BoardFilters filters={filters} onChange={onFilters} />
+        <p className="text-label-s text-ink-muted lg:ml-auto">Drag a card, or press M to move with the keyboard</p>
       </div>
     </header>
   );
