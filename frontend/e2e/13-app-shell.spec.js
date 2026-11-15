@@ -11,6 +11,7 @@ const VISIBLE = {
     "Dashboard",
     "Jobs",
     "Activity",
+    "Pipeline board",
     "Interviews",
     "Review requests",
     "Approvals",
@@ -18,7 +19,7 @@ const VISIBLE = {
     "Users",
     "Data retention",
   ],
-  recruiter: ["Dashboard", "Jobs", "Activity", "Interviews", "Review requests"],
+  recruiter: ["Dashboard", "Jobs", "Activity", "Pipeline board", "Interviews", "Review requests"],
   interviewer1: ["Jobs", "Interviews"],
 };
 
@@ -28,7 +29,7 @@ for (const [who, items] of Object.entries(VISIBLE)) {
     await expect(nav(page).getByRole("link")).toHaveCount(items.length);
     expect(await navNames(page)).toEqual(items);
     // Pages that do not exist yet are not listed.
-    await expect(nav(page).getByRole("link", { name: /Evaluation|Pipeline board/ })).toHaveCount(0);
+    await expect(nav(page).getByRole("link", { name: /Evaluation/ })).toHaveCount(0);
     await logout(page);
   });
 }
@@ -68,7 +69,7 @@ test("the sidebar is a drawer on a phone", async ({ page }) => {
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await expect(drawer).toBeVisible();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await expect(drawer.getByRole("navigation", { name: "Workspace" }).getByRole("link")).toHaveCount(9);
+  await expect(drawer.getByRole("navigation", { name: "Workspace" }).getByRole("link")).toHaveCount(10);
 
   // Focus is inside the drawer and stays there while tabbing around it.
   for (let i = 0; i < 14; i++) {
