@@ -49,9 +49,9 @@ function page(extra = {}) {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/recruiter/interviews/30"]}>
+    <MemoryRouter initialEntries={["/app/interviews/30"]}>
       <Routes>
-        <Route path="/recruiter/interviews/:bookingId" element={<InterviewPage />} />
+        <Route path="/app/interviews/:bookingId" element={<InterviewPage />} />
       </Routes>
     </MemoryRouter>
   );
@@ -186,7 +186,7 @@ describe("MyInterviews", () => {
     const headings = (await screen.findAllByRole("heading", { level: 2 })).map((h) => h.textContent);
     expect(headings.slice(0, 3)).toEqual(["Today 1", "Upcoming 1", "Past 0"]);
     const today = screen.getByRole("region", { name: /Today/ });
-    expect(within(today).getByRole("link", { name: "CV-000031 · Technical" })).toHaveAttribute("href", "/recruiter/interviews/31");
+    expect(within(today).getByRole("link", { name: "CV-000031 · Technical" })).toHaveAttribute("href", "/app/interviews/31");
     expect(within(today).getByText("Kit ready")).toBeInTheDocument();
     expect(screen.getByText("Scorecard draft")).toBeInTheDocument();
     await act(async () => {});

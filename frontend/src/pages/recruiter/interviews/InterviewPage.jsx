@@ -56,7 +56,7 @@ export default function InterviewPage() {
   return (
     <div className="stack">
       <p>
-        <Link to="/recruiter/interviews" className="link-icon">
+        <Link to="/app/interviews" className="link-icon">
           <Icon name="arrow-left" />
           My interviews
         </Link>

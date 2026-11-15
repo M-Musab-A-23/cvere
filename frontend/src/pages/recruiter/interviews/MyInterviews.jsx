@@ -13,7 +13,7 @@ function Row({ row, zone }) {
     <li className="interview-row">
       <div className="row-between">
         <div>
-          <Link to={`/recruiter/interviews/${row.id}`} className="interview-row__title">
+          <Link to={`/app/interviews/${row.id}`} className="interview-row__title">
             {row.label} · {row.stage}
           </Link>
           <div className="muted">
@@ -28,7 +28,7 @@ function Row({ row, zone }) {
         </div>
       </div>
       <p className="interview-row__links">
-        <Link to={`/recruiter/interviews/${row.id}`}>Kit and scorecard</Link>
+        <Link to={`/app/interviews/${row.id}`}>Kit and scorecard</Link>
         {" · "}
         <a href={api.bookingIcsUrl(row.id)} download>
           Calendar file
