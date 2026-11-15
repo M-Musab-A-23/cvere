@@ -65,7 +65,7 @@ function BoardView({ data }: { data: BoardData }) {
             role="region"
             aria-label="Pipeline lanes"
             tabIndex={0}
-            className="focus-ring flex min-h-[360px] min-w-0 flex-1 gap-ds-sm overflow-x-auto pb-2"
+            className="focus-ring flex min-h-[max(360px,calc(100dvh-312px))] min-w-0 flex-1 gap-ds-sm overflow-x-auto pb-2"
           >
             {data.columns.map((column) => {
               const cards = sortCards(visible.filter((c) => columnOf(data.columns, c) === column.key));
