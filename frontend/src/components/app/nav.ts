@@ -23,20 +23,41 @@ const STAFF = ["admin", "recruiter"] as const;
 const ALL = ["admin", "recruiter", "interviewer"] as const;
 const ADMIN = ["admin"] as const;
 
+const BOARD_PATH = /^\/app\/jobs\/[^/]+\/board\/?$/;
+
+/** True for the board of one job, /app/jobs/:jobId/board. */
+export const isBoardPath = (pathname: string) => BOARD_PATH.test(pathname);
+
 /** The workspace navigation, in the order the sidebar shows it. An item whose page does not exist
- *  yet (Evaluation) or that needs a job to open (the pipeline board) is not listed. */
+ *  yet (Evaluation) is not listed. */
 export const NAV: readonly NavSection[] = [
   {
     title: "Workspace",
     items: [
       { id: "dashboard", to: "/app", label: "Dashboard", icon: "dashboard", roles: STAFF, end: true },
-      { id: "jobs", to: "/app/jobs", label: "Jobs", icon: "briefcase", roles: ALL },
+      {
+        id: "jobs",
+        to: "/app/jobs",
+        label: "Jobs",
+        icon: "briefcase",
+        roles: ALL,
+        // The board of a job is under /app/jobs but has its own item.
+        active: (path) => (path === "/app/jobs" || path.startsWith("/app/jobs/")) && !isBoardPath(path),
+      },
       { id: "activity", to: "/app/activity", label: "Activity", icon: "activity", roles: STAFF },
     ],
   },
   {
     title: "Hiring",
     items: [
+      {
+        id: "pipeline",
+        to: "/app/pipeline",
+        label: "Pipeline board",
+        icon: "board",
+        roles: STAFF,
+        active: (path) => path === "/app/pipeline" || isBoardPath(path),
+      },
       { id: "interviews", to: "/app/interviews", label: "Interviews", icon: "calendar", roles: ALL },
       { id: "reviews", to: "/app/reviews", label: "Review requests", icon: "message", roles: STAFF },
       { id: "approvals", to: "/app/approvals", label: "Approvals", icon: "shield-check", roles: ADMIN },
