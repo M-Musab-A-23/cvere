@@ -28,11 +28,12 @@ The files run in order, one at a time, and share one job and two candidates (`.s
 | `04-pipeline` | parse, assessment and ranking through the queue; tiers in the Ranking tab; shortlisting, with a reason for the candidate who was not suggested; the board and the candidate page |
 | `05-interviews` | assign interviewers, define a stage, invite, publish availability, the candidates book on the status page, two independent scorecards, the disagreement flag |
 | `06-decision` | propose an offer, the proposer cannot approve it, another admin approves, the offer is sent and accepted; a rejection with feedback, a human review request and its resolution |
-| `07-permissions` | an interviewer cannot open recruiter pages or their data; logging out returns to `/login` |
+| `07-permissions` | an interviewer cannot open staff pages or their data; logging out returns to `/login`; every old `/recruiter/...` address is replaced with the same page under `/app/...`, with its query string |
 | `08-fairness-report` | the admin's fairness monitor |
 | `09-privacy` | security headers on the API; a candidate downloads their data, deletes the application before any decision (withdrawn) and the status link stops working |
 | `10-auth-pages` | `/login` and `/register` switch with the links and the back button, the hidden form is inert, axe on both states, reduced motion is instant, a real sign-in reaches the workspace, the 429 and network messages, the request access mailto link, the mobile segmented control |
 | `11-home` | the hero headline fits two lines from 768px up, the 3D scene loads lazily from its own chunk with the pixel ratio capped and the loop paused off screen and in a hidden tab, the pinned six-step story, the static fallbacks (phone, tablet, reduced motion, data saver, low-end), and the page transitions including the `/login` and `/register` exemption |
+| `13-app-shell` | the sidebar for the admin, recruiter and interviewer roles, keyboard use of the sidebar, the drawer at 390px (Escape, focus trap, focus return), icons only at 1024px, axe on `/app` at 1440 and 390, no sideways scroll at 390, 768, 1280 and 1440 |
 
 Every main page (careers, job, apply, status, login, dashboard, ranking, board, candidate page, interviews, decision tab, approvals, review requests, fairness) is checked with [axe](https://github.com/dequelabs/axe-core) for WCAG 2.1 A and AA; a serious or critical violation fails the test. All violations, of any impact, are attached to the HTML report.
 
