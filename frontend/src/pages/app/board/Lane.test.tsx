@@ -1,0 +1,63 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { EmptyLane } from "./EmptyLane";
+import { Lane } from "./Lane";
+import { COLUMNS } from "./testData";
+
+const screened = COLUMNS[1];
+const interview = COLUMNS[4];
+
+describe("Lane", () => {
+  it("is a region named by its title, with the count", () => {
+    render(
+      <Lane column={screened} count={2}>
+        <li>one</li>
+        <li>two</li>
+      </Lane>
+    );
+    const lane = screen.getByRole("region", { name: "Screened" });
+    expect(lane).toHaveTextContent("Candidates: 2");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("scrolls its cards inside itself", () => {
+    render(
+      <Lane column={screened} count={1}>
+        <li>one</li>
+      </Lane>
+    );
+    expect(screen.getByRole("list")).toHaveClass("overflow-y-auto");
+  });
+
+  it("shows the empty state, and says so when a filter hides everything", () => {
+    const { rerender } = render(<Lane column={screened} count={0} />);
+    expect(screen.getByText("No candidates here")).toBeInTheDocument();
+    rerender(<Lane column={screened} count={0} filtered />);
+    expect(screen.getByText("No candidates match")).toBeInTheDocument();
+  });
+
+  it("says how candidates arrive in a lane nothing is dropped into", () => {
+    const { rerender } = render(<Lane column={interview} count={0} />);
+    expect(screen.getByText("Candidates move here when they book an interview")).toBeInTheDocument();
+    rerender(
+      <Lane column={interview} count={1}>
+        <li>one</li>
+      </Lane>
+    );
+    expect(screen.getByText("Candidates move here when they book an interview")).toBeInTheDocument();
+  });
+
+  it("passes the ref and other props to the root, where a drop target attaches", () => {
+    let node: HTMLElement | null = null;
+    render(<Lane ref={(el) => (node = el)} column={screened} count={0} data-over="yes" />);
+    expect(node).toBe(screen.getByTestId("column-screened"));
+    expect(screen.getByTestId("column-screened")).toHaveAttribute("data-over", "yes");
+  });
+});
+
+describe("EmptyLane", () => {
+  it("keeps the note out of the filtered message", () => {
+    render(<EmptyLane filtered note="Some note" />);
+    expect(screen.queryByText("Some note")).not.toBeInTheDocument();
+  });
+});
