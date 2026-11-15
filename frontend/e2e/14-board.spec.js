@@ -215,7 +215,7 @@ test("a drop the server does not allow does nothing", async ({ page }) => {
     await drop();
     await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
   }
-  await expect(page.getByRole("status")).not.toContainText("moved to");
+  await expect(page.getByText(/moved to/)).toHaveCount(0);
   await page.reload();
   await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
 });
