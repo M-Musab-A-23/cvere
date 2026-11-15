@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navFor } from "./nav";
+import { isBoardPath, navFor } from "./nav";
 
 const labels = (role: string) => navFor(role).flatMap((s) => s.items.map((i) => i.label));
 
@@ -9,6 +9,7 @@ describe("navFor", () => {
       "Dashboard",
       "Jobs",
       "Activity",
+      "Pipeline board",
       "Interviews",
       "Review requests",
       "Approvals",
@@ -19,7 +20,7 @@ describe("navFor", () => {
   });
 
   it("shows a recruiter the staff pages but not the admin ones", () => {
-    expect(labels("recruiter")).toEqual(["Dashboard", "Jobs", "Activity", "Interviews", "Review requests"]);
+    expect(labels("recruiter")).toEqual(["Dashboard", "Jobs", "Activity", "Pipeline board", "Interviews", "Review requests"]);
   });
 
   it("shows an interviewer only the jobs and their interviews", () => {
@@ -33,7 +34,26 @@ describe("navFor", () => {
 
   it("does not list pages that do not exist yet", () => {
     expect(labels("admin")).not.toContain("Evaluation");
-    expect(labels("admin")).not.toContain("Pipeline board");
+  });
+
+  it("lists the pipeline board under Hiring for staff only", () => {
+    const hiring = navFor("recruiter").find((s) => s.title === "Hiring");
+    expect(hiring?.items[0]).toMatchObject({ label: "Pipeline board", to: "/app/pipeline" });
+    expect(labels("interviewer")).not.toContain("Pipeline board");
+  });
+
+  it("makes Pipeline board current on every job board and on /app/pipeline, and Jobs not", () => {
+    const items = navFor("admin").flatMap((s) => s.items);
+    const pipeline = items.find((i) => i.id === "pipeline")!;
+    const jobs = items.find((i) => i.id === "jobs")!;
+    for (const path of ["/app/pipeline", "/app/jobs/7/board", "/app/jobs/12/board/"]) {
+      expect(pipeline.active?.(path)).toBe(true);
+      expect(jobs.active?.(path)).toBe(false);
+    }
+    for (const path of ["/app/jobs", "/app/jobs/7", "/app/jobs/new"]) {
+      expect(pipeline.active?.(path)).toBe(false);
+      expect(jobs.active?.(path)).toBe(true);
+    }
   });
 
   it("attaches a count only where one is given", () => {
@@ -45,5 +65,14 @@ describe("navFor", () => {
 
   it("points every item at a route under /app", () => {
     for (const item of navFor("admin").flatMap((s) => s.items)) expect(item.to).toMatch(/^\/app(\/|$)/);
+  });
+});
+
+describe("isBoardPath", () => {
+  it("matches the board of one job only", () => {
+    expect(isBoardPath("/app/jobs/7/board")).toBe(true);
+    expect(isBoardPath("/app/jobs/7")).toBe(false);
+    expect(isBoardPath("/app/jobs/7/board/extra")).toBe(false);
+    expect(isBoardPath("/app/jobs/board")).toBe(false);
   });
 });
