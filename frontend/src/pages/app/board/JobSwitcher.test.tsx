@@ -39,7 +39,9 @@ function renderSwitcher(jobId = 1, title = "Lecturer in Computing") {
   );
 }
 
-beforeEach(() => vi.spyOn(api, "jobs").mockResolvedValue(JOBS));
+beforeEach(() => {
+  vi.spyOn(api, "jobs").mockResolvedValue(JOBS);
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe("JobSwitcher", () => {

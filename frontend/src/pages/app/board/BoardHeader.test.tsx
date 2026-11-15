@@ -25,7 +25,9 @@ function Harness({ onFilters }: { onFilters?: (f: Filters) => void }) {
   );
 }
 
-beforeEach(() => vi.spyOn(api, "jobs").mockResolvedValue([]));
+beforeEach(() => {
+  vi.spyOn(api, "jobs").mockResolvedValue([]);
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe("BoardHeader", () => {
