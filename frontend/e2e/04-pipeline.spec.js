@@ -78,7 +78,11 @@ test("board and candidate page show the shortlisted candidates", async ({ page }
   await login(page, "recruiter");
   await page.goto(`/app/jobs/${jobId}/board`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("Shortlisted").first()).toBeVisible();
+  // Both candidates are in the Shortlisted lane, shown by their blinded codes.
+  const shortlisted = page.getByRole("region", { name: "Shortlisted" });
+  await expect(shortlisted.getByRole("group", { name: /^CV-\d+$/ })).toHaveCount(2);
+  await expect(shortlisted.getByRole("link", { name: `CV-${String(strongId).padStart(6, "0")}` })).toBeVisible();
+  await expect(shortlisted.getByRole("link", { name: `CV-${String(weakId).padStart(6, "0")}` })).toBeVisible();
   await checkA11y(page, testInfo, "board");
 
   await page.goto(`/app/applications/${strongId}`);
