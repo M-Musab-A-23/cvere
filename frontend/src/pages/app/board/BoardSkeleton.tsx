@@ -9,7 +9,7 @@ export function BoardSkeleton({ lanes = 4 }: { lanes?: number }) {
         <div
           key={lane}
           data-testid="lane-skeleton"
-          className="flex w-[272px] shrink-0 flex-col gap-ds-xs rounded-card border border-line-subtle bg-overlay p-[10px]"
+          className="flex min-w-[232px] flex-1 basis-[232px] flex-col gap-ds-xs rounded-card border border-line-subtle bg-overlay p-[10px]"
         >
           <Skeleton className="h-5 w-24" />
           {Array.from({ length: lane % 2 === 0 ? 3 : 2 }, (_, i) => (
