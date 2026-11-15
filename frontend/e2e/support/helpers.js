@@ -44,7 +44,7 @@ export async function login(page, who) {
   await page.getByRole("textbox", { name: "Work email" }).fill(user.email);
   await page.locator('input[autocomplete="current-password"]').fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/recruiter/);
+  await expect(page).toHaveURL(/\/app/);
   return user;
 }
 
