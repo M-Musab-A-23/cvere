@@ -8,6 +8,7 @@ import { BoardDndContext } from "./BoardDndContext";
 import { BoardError } from "./BoardError";
 import { BoardHeader } from "./BoardHeader";
 import { BoardSkeleton } from "./BoardSkeleton";
+import { ConsiderWithGaps } from "./ConsiderWithGaps";
 import { DraggableCard } from "./DraggableCard";
 import { DroppableLane } from "./DroppableLane";
 import { laneChoices, reasonPrompt } from "./moves";
@@ -86,6 +87,7 @@ function BoardView({ data }: { data: BoardData }) {
           </div>
         </BoardDndContext>
       )}
+      <ConsiderWithGaps cards={current} />
       <ReasonModal
         open={pending !== null}
         title={prompt?.title ?? ""}
