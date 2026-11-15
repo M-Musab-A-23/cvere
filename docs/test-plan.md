@@ -240,13 +240,13 @@ Evaluation and tooling files: `test_eval_harness.py`, `test_eval_m6.py`,
 | Shared components (`src/components/`) | 2 | 11 |
 | Candidate pages (`src/pages/candidate/`) | 4 | 43 |
 | Recruiter pages: jobs, rubric, applications, verification, activity, dashboard | 7 | 44 |
-| Board (`src/pages/recruiter/board/`) | 1 | 22 |
+| Board (`src/pages/app/board/`) | 17 | 135 |
 | Candidate page (`src/pages/recruiter/candidate/`) | 2 | 35 |
 | Decisions (`src/pages/recruiter/decision/`) | 3 | 29 |
 | Interviews (`src/pages/recruiter/interviews/`) | 2 | 15 |
 | Ranking (`src/pages/recruiter/ranking/`) | 2 | 25 |
 | Administration (`src/pages/admin/`) | 2 | 13 |
-| **Total** | **26** | **251** |
+| **Total** | **42** | **364** |
 
 ### 6.4 Coverage
 
