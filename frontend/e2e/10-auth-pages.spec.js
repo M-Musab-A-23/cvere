@@ -130,13 +130,13 @@ test("a real sign-in reaches the staff area", async ({ page }) => {
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(password).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/recruiter/);
+  await expect(page).toHaveURL(/\/app/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("a visitor sent to /login lands back on the page they wanted", async ({ page }) => {
   const user = USERS.recruiter;
-  await page.goto("/recruiter/jobs/new");
+  await page.goto("/app/jobs/new");
   await expect(page).toHaveURL(/\/login$/);
   // Going to request access and back keeps where the visitor was heading.
   await page.getByRole("link", { name: "Request access" }).click();
@@ -147,7 +147,7 @@ test("a visitor sent to /login lands back on the page they wanted", async ({ pag
   await page.getByRole("textbox", { name: "Work email" }).fill(user.email);
   await page.locator('input[autocomplete="current-password"]').fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/recruiter\/jobs\/new$/);
+  await expect(page).toHaveURL(/\/app\/jobs\/new$/);
 });
 
 test("the too-many-attempts message is shown clearly", async ({ page }) => {
