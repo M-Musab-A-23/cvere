@@ -8,7 +8,7 @@ export function BoardSearch({ value, onChange }: Props) {
   return (
     <Search
       aria-label="Search candidates by code or gap"
-      placeholder="Search by code or gap, for example CV-000012"
+      placeholder="Search by code or gap"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className="w-full min-w-0 sm:w-[340px]"
