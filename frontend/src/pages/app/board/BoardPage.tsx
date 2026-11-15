@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../../../api.js";
 import { EmptyState } from "../../../components/ui/EmptyState";
@@ -10,9 +10,9 @@ import { BoardHeader } from "./BoardHeader";
 import { BoardSkeleton } from "./BoardSkeleton";
 import { DraggableCard } from "./DraggableCard";
 import { DroppableLane } from "./DroppableLane";
-import { reasonPrompt } from "./moves";
+import { laneChoices, reasonPrompt } from "./moves";
 import { NO_FILTERS, applyFilters, columnOf, filtersActive, sortCards, type Filters } from "./helpers";
-import type { BoardData } from "./types";
+import type { BoardData, Card } from "./types";
 import { useBoardMoves } from "./useBoardMoves";
 
 /** /app/jobs/:jobId/board: every application of one job as a card in the lane of its stage. */
@@ -31,9 +31,25 @@ export default function BoardPage() {
 
 function BoardView({ data }: { data: BoardData }) {
   const { cards: current, request, pending, busy, reasonError, confirmReason, cancelReason } = useBoardMoves(data);
+  const refocus = useRef<number | null>(null);
   const prompt = pending ? reasonPrompt(pending.move, pending.card) : null;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const visible = useMemo(() => applyFilters(current, filters), [current, filters]);
+
+  // A moved card is a new element in another lane. Give it focus again so a keyboard user is not
+  // dropped back at the top of the page.
+  const move = useCallback(
+    (card: Card, laneKey: string) => {
+      refocus.current = card.application_id;
+      request(card, laneKey);
+    },
+    [request]
+  );
+  useEffect(() => {
+    if (refocus.current === null) return;
+    document.querySelector<HTMLElement>(`[data-card-id="${refocus.current}"]`)?.focus();
+    refocus.current = null;
+  }, [current]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ds-md">
@@ -43,7 +59,7 @@ function BoardView({ data }: { data: BoardData }) {
           Candidates appear here as they apply. Each one starts in the lane of its stage.
         </EmptyState>
       ) : (
-        <BoardDndContext cards={current} columns={data.columns} moves={data.moves} onDrop={request}>
+        <BoardDndContext cards={current} columns={data.columns} moves={data.moves} onDrop={move}>
           <div
             role="region"
             aria-label="Pipeline lanes"
@@ -56,7 +72,12 @@ function BoardView({ data }: { data: BoardData }) {
                 <DroppableLane key={column.key} column={column} count={cards.length} filtered={filtersActive(filters)}>
                   {cards.map((card) => (
                     <li key={card.application_id}>
-                      <DraggableCard card={card} subLabel={column.sub_labels?.[card.stage]} />
+                      <DraggableCard
+                        card={card}
+                        subLabel={column.sub_labels?.[card.stage]}
+                        choices={laneChoices(card, data.columns, data.moves)}
+                        onMove={(laneKey) => move(card, laneKey)}
+                      />
                     </li>
                   ))}
                 </DroppableLane>
