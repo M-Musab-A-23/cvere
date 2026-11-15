@@ -1,9 +1,16 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { cn } from "../../utils/cn";
 import { AppSidebar } from "./AppSidebar";
 import { AppTopBar } from "./AppTopBar";
+import { Drawer } from "./Drawer";
 import type { NavCounts } from "./nav";
+import { useMediaQuery } from "./useMediaQuery";
 import type { ModelStatus } from "./useModelStatus";
+
+/** At this width and below the sidebar shows icons only; at the second it becomes a drawer. */
+export const COLLAPSE_QUERY = "(max-width: 1024px)";
+export const DRAWER_QUERY = "(max-width: 768px)";
 
 type Props = {
   user: { name: string; role: string };
@@ -19,6 +26,15 @@ type Props = {
 /** The staff workspace: the gradient page with the sidebar at the left, then a column with the
  *  top bar and one glass panel for the page. The panel scrolls inside itself, not the page. */
 export function AppShell({ user, counts, model, onSignOut, legacy = false, children }: Props) {
+  const collapsed = useMediaQuery(COLLAPSE_QUERY);
+  const drawerMode = useMediaQuery(DRAWER_QUERY);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const drawerId = useId();
+  const { pathname } = useLocation();
+
+  // A link in the drawer ends it, and so does growing the window to where the sidebar fits.
+  useEffect(() => setMenuOpen(false), [pathname, drawerMode]);
+
   return (
     <div className="flex h-dvh gap-4 overflow-hidden bg-canvas bg-[image:var(--page-gradient)] p-4 font-body text-ink">
       <a
@@ -27,9 +43,20 @@ export function AppShell({ user, counts, model, onSignOut, legacy = false, child
       >
         Skip to content
       </a>
-      <AppSidebar user={user} counts={counts} onSignOut={onSignOut} />
+      {!drawerMode && <AppSidebar user={user} counts={counts} onSignOut={onSignOut} collapsed={collapsed} />}
+      {drawerMode && (
+        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} id={drawerId} label="Menu">
+          <AppSidebar user={user} counts={counts} onSignOut={onSignOut} className="h-full" />
+        </Drawer>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <AppTopBar user={user} model={model} />
+        <AppTopBar
+          user={user}
+          model={model}
+          onOpenMenu={drawerMode ? () => setMenuOpen(true) : undefined}
+          menuOpen={menuOpen}
+          menuControls={drawerId}
+        />
         <main
           id="main"
           tabIndex={-1}
