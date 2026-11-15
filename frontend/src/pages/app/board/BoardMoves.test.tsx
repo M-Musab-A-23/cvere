@@ -132,3 +132,28 @@ describe("optimistic moves", () => {
     expect(api.decide).not.toHaveBeenCalled();
   });
 });
+
+describe("screen reader support", () => {
+  it("describes how to pick up a card with the keyboard, in text each card points to", async () => {
+    renderBoard();
+    const group = await screen.findByRole("group", { name: "CV-000001" });
+    const instructions = document.getElementById(group.getAttribute("aria-describedby") ?? "");
+    expect(instructions).toHaveTextContent(/press Space or Enter/);
+    expect(instructions).toHaveTextContent(/Move to menu/);
+    expect(group).toHaveAttribute("aria-roledescription", "draggable");
+  });
+
+  it("keeps a card a focusable group with its own link, not a button around a link", async () => {
+    renderBoard();
+    const group = await screen.findByRole("group", { name: "CV-000001" });
+    expect(group).toHaveAttribute("tabindex", "0");
+    expect(group).not.toHaveAttribute("aria-pressed");
+    expect(within(group).getByRole("link", { name: "CV-000001" })).toBeInTheDocument();
+  });
+
+  it("has a live region for the drag announcements", async () => {
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000001" });
+    expect(document.querySelector('[aria-live="assertive"]')).toBeInTheDocument();
+  });
+});
