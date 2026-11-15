@@ -40,7 +40,9 @@ p {
 a {
   color: var(--accent);
 }
-a:hover {
+/* Not inside the new design surfaces (.ds, .bg-page): their links set their own colours, and this
+   rule is more specific than a utility class, so it would turn an active nav item's text blue. */
+a:hover:not(:where(.ds, .bg-page) *) {
   color: var(--accent-hover);
 }
 
