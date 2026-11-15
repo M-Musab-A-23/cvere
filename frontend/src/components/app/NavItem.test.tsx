@@ -32,6 +32,20 @@ describe("NavItem", () => {
     expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
   });
 
+  it("lets an active rule decide, so a page below another item's path can have its own item", () => {
+    const isBoard = (path: string) => /\/board$/.test(path);
+    render(
+      <MemoryRouter initialEntries={["/app/jobs/7/board"]}>
+        <NavGroup>
+          <NavItem to="/app/jobs" label="Jobs" icon="briefcase" active={(path) => !isBoard(path)} />
+          <NavItem to="/app/pipeline" label="Pipeline board" icon="board" active={isBoard} />
+        </NavGroup>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("link", { name: "Pipeline board" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Jobs" })).not.toHaveAttribute("aria-current");
+  });
+
   it("follows the route when a link is followed", async () => {
     renderAt("/app");
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
