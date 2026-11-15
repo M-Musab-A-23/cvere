@@ -18,7 +18,7 @@ const SIDE = "grid grid-cols-1 items-start gap-ds-md xl:grid-cols-[minmax(0,1fr)
 /** The staff dashboard: what is open, where candidates are, and what needs a person. */
 export default function Dashboard() {
   const { user } = useAuth();
-  const { data, error, loading, reload } = useDashboardData();
+  const { data, error, loading, reload, retry: retryLoad } = useDashboardData();
   const [retrying, setRetrying] = useState<number | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
 
@@ -40,7 +40,7 @@ export default function Dashboard() {
     return (
       <div className="flex flex-col gap-ds-md">
         {header}
-        {error && !loading ? <DashboardError message={error.message} onRetry={reload} /> : <DashboardSkeleton />}
+        {error && !loading ? <DashboardError message={error.message} onRetry={retryLoad} /> : <DashboardSkeleton />}
       </div>
     );
   }
