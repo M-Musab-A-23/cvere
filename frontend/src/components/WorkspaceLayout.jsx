@@ -15,18 +15,18 @@ export default function WorkspaceLayout() {
         <div className="sidebar__brand">CVere</div>
         <nav aria-label="Workspace">
           {staff && (
-            <NavLink to="/recruiter" end>
+            <NavLink to="/app" end>
               Dashboard
             </NavLink>
           )}
-          <NavLink to="/recruiter/jobs">Jobs</NavLink>
-          <NavLink to="/recruiter/interviews">My interviews</NavLink>
-          {user.role === "admin" && <NavLink to="/recruiter/approvals">Approvals</NavLink>}
-          {staff && <NavLink to="/recruiter/reviews">Review requests</NavLink>}
-          {staff && <NavLink to="/recruiter/activity">Activity</NavLink>}
-          {user.role === "admin" && <NavLink to="/recruiter/fairness">Fairness</NavLink>}
-          {user.role === "admin" && <NavLink to="/recruiter/retention">Data retention</NavLink>}
-          {user.role === "admin" && <NavLink to="/recruiter/users">Users</NavLink>}
+          <NavLink to="/app/jobs">Jobs</NavLink>
+          <NavLink to="/app/interviews">My interviews</NavLink>
+          {user.role === "admin" && <NavLink to="/app/approvals">Approvals</NavLink>}
+          {staff && <NavLink to="/app/reviews">Review requests</NavLink>}
+          {staff && <NavLink to="/app/activity">Activity</NavLink>}
+          {user.role === "admin" && <NavLink to="/app/fairness">Fairness</NavLink>}
+          {user.role === "admin" && <NavLink to="/app/retention">Data retention</NavLink>}
+          {user.role === "admin" && <NavLink to="/app/users">Users</NavLink>}
         </nav>
       </aside>
       <div className="workspace__main">
