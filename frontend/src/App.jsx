@@ -105,6 +105,9 @@ function AppRoutes({ location }) {
       <Route path="/recruiter/activity" element={<LegacyRedirect />} />
       <Route path="/recruiter/reviews" element={<LegacyRedirect />} />
       <Route path="/recruiter/approvals" element={<LegacyRedirect />} />
+      <Route path="/recruiter/users" element={<LegacyRedirect />} />
+      <Route path="/recruiter/fairness" element={<LegacyRedirect />} />
+      <Route path="/recruiter/retention" element={<LegacyRedirect />} />
 
       {/* The workspace lives under /app. It needs a login; some pages need a role too. */}
       <Route
