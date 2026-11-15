@@ -8,7 +8,7 @@ test.describe.configure({ mode: "serial" });
 test("both CVs go through parse, assessment and ranking", async ({ page }, testInfo) => {
   const { jobId } = needState("jobId");
   await login(page, "recruiter");
-  await page.goto(`/recruiter/jobs/${jobId}?tab=ranking`);
+  await page.goto(`/app/jobs/${jobId}?tab=ranking`);
   const table = page.locator("table.ranking");
   const rows = table.locator("tbody tr").filter({ has: page.getByRole("checkbox") });
 
@@ -44,7 +44,7 @@ test("both CVs go through parse, assessment and ranking", async ({ page }, testI
 test("shortlisting needs a reason only against the suggestion", async ({ page }) => {
   const { jobId, strongId, weakId } = needState("jobId", "strongId", "weakId");
   await login(page, "recruiter");
-  await page.goto(`/recruiter/jobs/${jobId}?tab=ranking`);
+  await page.goto(`/app/jobs/${jobId}?tab=ranking`);
   const rowOf = (id) =>
     page.locator("table.ranking tbody tr").filter({ has: page.locator(`a[href$="/applications/${id}"]`) });
   const actions = page.getByRole("group", { name: "Actions for selected candidates" });
@@ -76,17 +76,17 @@ test("shortlisting needs a reason only against the suggestion", async ({ page })
 test("board and candidate page show the shortlisted candidates", async ({ page }, testInfo) => {
   const { jobId, strongId, weakId } = needState("jobId", "strongId", "weakId");
   await login(page, "recruiter");
-  await page.goto(`/recruiter/jobs/${jobId}/board`);
+  await page.goto(`/app/jobs/${jobId}/board`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText("Shortlisted").first()).toBeVisible();
   await checkA11y(page, testInfo, "board");
 
-  await page.goto(`/recruiter/applications/${strongId}`);
+  await page.goto(`/app/applications/${strongId}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await checkA11y(page, testInfo, "candidate-page");
 
   // The self-ID answers the weak candidate kept (03-self-id) are never shown to staff.
-  await page.goto(`/recruiter/applications/${weakId}`);
+  await page.goto(`/app/applications/${weakId}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/Under 25|Help us check our process/);
 });
