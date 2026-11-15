@@ -12,7 +12,7 @@ function dayAhead(days) {
 }
 
 async function openDecisionTab(page, applicationId) {
-  await page.goto(`/recruiter/applications/${applicationId}`);
+  await page.goto(`/app/applications/${applicationId}`);
   await page.getByRole("tab", { name: "Decision" }).click();
   await expect(page.getByRole("heading", { name: "Decision packet" })).toBeVisible();
 }
@@ -32,7 +32,7 @@ test("an admin proposes an offer and cannot approve it", async ({ page }, testIn
     page.getByText(`The offer is waiting for approval by an admin other than ${USERS.admin.name}.`)
   ).toBeVisible();
 
-  await page.goto("/recruiter/approvals");
+  await page.goto("/app/approvals");
   const offer = page.getByRole("article", { name: /^Offer for / });
   await expect(offer).toBeVisible();
   await expect(offer.getByText("You proposed this offer, so another admin has to approve it.")).toBeVisible();
@@ -48,7 +48,7 @@ test("an admin proposes an offer and cannot approve it", async ({ page }, testIn
 test("another admin approves, and the offer is sent", async ({ page }, testInfo) => {
   const { strongId } = needState("strongId");
   await login(page, "approver");
-  await page.goto("/recruiter/approvals");
+  await page.goto("/app/approvals");
   const offer = page.getByRole("article", { name: /^Offer for / });
   await expect(offer).toContainText(`proposed by ${USERS.admin.name}`);
   await checkA11y(page, testInfo, "approvals");
@@ -108,7 +108,7 @@ test("the rejected candidate reads the feedback and asks for a human review", as
 test("a recruiter resolves the review request", async ({ page }, testInfo) => {
   const { weakToken } = needState("weakToken");
   await login(page, "recruiter");
-  await page.goto("/recruiter/reviews");
+  await page.goto("/app/reviews");
   const request = page.getByRole("article", { name: /^Review request for / });
   await expect(request).toContainText("I have built more APIs since the course");
   await checkA11y(page, testInfo, "review-requests");
