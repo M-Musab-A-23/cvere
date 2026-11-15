@@ -33,7 +33,7 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
       data-state={state}
       data-testid={`column-${column.key}`}
       className={cn(
-        "flex max-h-full min-h-[220px] w-[272px] shrink-0 flex-col gap-ds-xs rounded-card border border-line-subtle bg-overlay p-[10px]",
+        "flex max-h-full min-h-[220px] min-w-[232px] flex-1 basis-[232px] flex-col gap-ds-xs rounded-card border border-line-subtle bg-overlay p-[10px]",
         "transition-[opacity,border-color,background-color] duration-fast ease-out motion-reduce:transition-none",
         state === "valid" && "border-dashed border-focus",
         state === "over" && "border-solid border-focus bg-glass",
