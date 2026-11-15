@@ -17,7 +17,7 @@ export const STAFF = ["admin", "recruiter"];
 
 // Where a user lands after logging in when they did not come from a page.
 export function homeFor(user) {
-  return STAFF.includes(user?.role) ? "/recruiter" : "/recruiter/jobs";
+  return STAFF.includes(user?.role) ? "/app" : "/app/jobs";
 }
 
 // Holds the logged-in user. The first thing it does is ask the server who the cookie belongs to.
