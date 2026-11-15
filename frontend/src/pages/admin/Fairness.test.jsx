@@ -98,7 +98,7 @@ function report() {
   };
 }
 
-function renderPage(path = "/recruiter/fairness") {
+function renderPage(path = "/app/fairness") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Fairness />
@@ -130,7 +130,7 @@ describe("the fairness page", () => {
 
   it("shows a table per question with the rates, the impact ratio band marker and the p-value", async () => {
     mockApi();
-    renderPage("/recruiter/fairness?job=7");
+    renderPage("/app/fairness?job=7");
     const gender = await screen.findByRole("region", { name: "Gender" });
     const woman = within(gender).getAllByRole("row").find((r) => r.textContent.startsWith("Woman"));
     expect(woman).toHaveClass("row--flagged");
@@ -148,7 +148,7 @@ describe("the fairness page", () => {
 
   it("greys out suppressed groups with the reason and shows no numbers for them", async () => {
     mockApi();
-    renderPage("/recruiter/fairness?job=7");
+    renderPage("/app/fairness?job=7");
     const gender = await screen.findByRole("region", { name: "Gender" });
     const small = within(gender).getAllByRole("row").find((r) => r.textContent.startsWith("Non-binary"));
     expect(small).toHaveClass("row--suppressed");
@@ -161,7 +161,7 @@ describe("the fairness page", () => {
 
   it("shows the band table with the verdict at shortlisting", async () => {
     mockApi();
-    renderPage("/recruiter/fairness?job=7");
+    renderPage("/app/fairness?job=7");
     const gender = await screen.findByRole("region", { name: "Gender" });
     const bands = within(gender).getByLabelText("Within fit bands");
     expect(within(bands).getByText(/between candidates of similar fit/)).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe("the fairness page", () => {
 
   it("switches step, and the later steps have no band table", async () => {
     mockApi();
-    renderPage("/recruiter/fairness?job=7");
+    renderPage("/app/fairness?job=7");
     await screen.findByRole("region", { name: "Gender" });
     await userEvent.selectOptions(screen.getByLabelText("Step"), "shortlisted_interviewed");
     await waitFor(() => expect(screen.queryByRole("region", { name: "Gender" })).not.toBeInTheDocument());
@@ -186,7 +186,7 @@ describe("the fairness page", () => {
 
   it("explains how to read it, including that a flag is not proof", async () => {
     mockApi();
-    renderPage("/recruiter/fairness?job=7");
+    renderPage("/app/fairness?job=7");
     await screen.findByRole("region", { name: "Gender" });
     expect(screen.getByText(/A flag is a prompt to look closer, not proof of bias/)).toBeInTheDocument();
     expect(screen.getByText(/fewer than 10 people are never shown or compared/)).toBeInTheDocument();
