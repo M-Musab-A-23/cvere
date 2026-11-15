@@ -30,6 +30,7 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
       ref={ref}
       role="group"
       aria-label={card.label}
+      data-card-id={card.application_id}
       data-interactive
       data-dragging={dragging || undefined}
       className={cn(
