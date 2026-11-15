@@ -43,6 +43,66 @@ def test_ordinary_text_passes(text):
     assert hygiene.problems(text) == []
 
 
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("claude", "Refactor the board with Claude"),
+        ("anthropic", "Use the ANTHROPIC client"),
+        ("copilot", "Suggested by copilot"),
+        ("chatgpt", "Asked ChatGPT about the regex"),
+        ("openai codex", "Written with OpenAI Codex"),
+        ("cursor", "Rename the props in the Cursor editor"),
+        ("gemini", "Checked the copy with Gemini"),
+    ],
+)
+def test_each_ai_coding_tool_is_blocked(name, text):
+    assert hygiene.tool_names(text) == [name]
+    assert hygiene.problems(text) == [f'the AI coding tool name "{name}"']
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Cursor IDE settings",
+        "cursor-ai",
+        "Downloaded from cursor.sh",
+        "See cursor.com",
+        "Add a .cursorrules file",
+        "Keep .cursor/settings.json out of git",
+        "Cursor agent",
+        "Cursor composer",
+    ],
+)
+def test_the_editor_is_blocked_wherever_it_is_named(text):
+    assert hygiene.tool_names(text) == ["cursor"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "AI agents read every CV",
+        "feat(home): agentic AI explains every score",
+        "Show cursor: pointer on the row",
+        "Use cursor-not-allowed on a disabled button",
+        "Advance the cursor by one slot",
+        "Ship the OpenAI embeddings baseline",  # an embeddings model, not a coding tool
+        "Claudette joined the panel",  # not a whole word
+        "Geminid meteor shower",
+    ],
+)
+def test_product_and_code_wording_passes(text):
+    assert hygiene.tool_names(text) == []
+    assert hygiene.problems(text) == []
+
+
+def test_a_tool_name_in_a_commit_and_the_description_is_reported():
+    findings = hygiene.check([("abc1234", "fix: thanks Copilot")], "Made with Gemini")
+    assert findings == [
+        'commit abc1234: the AI coding tool name "copilot"',
+        'pull request description: the AI coding tool name "gemini"',
+    ]
+
+
 def test_a_trailer_must_start_a_line():
     assert hygiene.problems(f"Text that quotes {TRAILER} mid-line") == []
 
