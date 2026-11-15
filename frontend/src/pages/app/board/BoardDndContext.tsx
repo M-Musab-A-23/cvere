@@ -2,6 +2,7 @@ import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from 
 import { useReducedMotion } from "motion/react";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { duration } from "../../../motion";
+import { instructions, makeAnnouncements } from "./announcements";
 import { BoardCardView } from "./BoardCardView";
 import { laneCollision, useBoardSensors } from "./dnd";
 import { allowedLanes } from "./moves";
@@ -40,6 +41,10 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   const byId = useMemo(() => new Map(cards.map((c) => [c.application_id, c])), [cards]);
   const targets = useMemo(() => (dragging ? allowedLanes(dragging, columns, moves) : []), [dragging, columns, moves]);
   const state = useMemo(() => ({ dragging, targets }), [dragging, targets]);
+  const accessibility = useMemo(
+    () => ({ announcements: makeAnnouncements(cards, columns, moves), screenReaderInstructions: instructions }),
+    [cards, columns, moves]
+  );
 
   const onDragStart = useCallback(({ active }: DragStartEvent) => setDragging(byId.get(Number(active.id)) ?? null), [byId]);
   const onDragEnd = useCallback(
@@ -55,6 +60,7 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   return (
     <DndContext
       sensors={sensors}
+      accessibility={accessibility}
       collisionDetection={laneCollision}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
