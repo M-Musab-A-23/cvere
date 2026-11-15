@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../../api.js";
@@ -137,9 +137,12 @@ describe("screen reader support", () => {
   it("describes how to pick up a card with the keyboard, in text each card points to", async () => {
     renderBoard();
     const group = await screen.findByRole("group", { name: "CV-000001" });
-    const instructions = document.getElementById(group.getAttribute("aria-describedby") ?? "");
-    expect(instructions).toHaveTextContent(/press Space or Enter/);
-    expect(instructions).toHaveTextContent(/Move to menu/);
+    // The library renders the text in a portal after the first paint.
+    await waitFor(() => {
+      const instructions = document.getElementById(group.getAttribute("aria-describedby") ?? "");
+      expect(instructions).toHaveTextContent(/press Space or Enter/);
+      expect(instructions).toHaveTextContent(/Move to menu/);
+    });
     expect(group).toHaveAttribute("aria-roledescription", "draggable");
   });
 
@@ -154,6 +157,6 @@ describe("screen reader support", () => {
   it("has a live region for the drag announcements", async () => {
     renderBoard();
     await screen.findByRole("group", { name: "CV-000001" });
-    expect(document.querySelector('[aria-live="assertive"]')).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('[aria-live="assertive"]')).toBeInTheDocument());
   });
 });
