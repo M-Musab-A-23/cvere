@@ -1,6 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { STAFF, useAuth } from "../../auth/AuthContext.jsx";
 import { PageTransition } from "../PageTransition";
+import { ToastProvider } from "../ui/Toast";
 import { AppShell } from "./AppShell";
 import { DashboardProvider, useDashboardData } from "./DashboardData";
 import type { NavCounts } from "./nav";
@@ -41,7 +42,9 @@ export default function AppLayout() {
   const { user } = useAuth();
   return (
     <DashboardProvider enabled={STAFF.includes(user?.role ?? "")}>
-      <Shell />
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
     </DashboardProvider>
   );
 }
