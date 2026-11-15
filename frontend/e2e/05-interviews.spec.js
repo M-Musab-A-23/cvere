@@ -17,7 +17,7 @@ function dayAhead(days) {
 test("recruiter assigns interviewers and defines a stage", async ({ page }, testInfo) => {
   const { jobId } = needState("jobId");
   await login(page, "recruiter");
-  await page.goto(`/recruiter/jobs/${jobId}?tab=interviews`);
+  await page.goto(`/app/jobs/${jobId}?tab=interviews`);
   const interviewers = page.getByRole("region", { name: "Interviewers" });
   for (const who of ["interviewer1", "interviewer2"]) {
     await interviewers.getByLabel("Interviewer to assign").selectOption({ label: USERS[who].name });
@@ -45,7 +45,7 @@ test("recruiter invites both candidates and gets the invitation message", async 
   const { strongId, weakId } = needState("strongId", "weakId");
   await login(page, "recruiter");
   for (const id of [strongId, weakId]) {
-    await page.goto(`/recruiter/applications/${id}`);
+    await page.goto(`/app/applications/${id}`);
     await page.getByRole("tab", { name: "Interviews" }).click();
     await page.getByRole("button", { name: "Invite to this stage" }).click();
     const message = page.getByLabel("Invitation message");
@@ -56,7 +56,7 @@ test("recruiter invites both candidates and gets the invitation message", async 
 
 test("an interviewer publishes availability", async ({ page }) => {
   await login(page, "interviewer1");
-  await page.goto("/recruiter/interviews");
+  await page.goto("/app/interviews");
   const form = page.getByRole("form", { name: "Publish availability" });
   await form.getByRole("textbox", { name: /^Date/ }).fill(dayAhead(3));
   await form.getByRole("textbox", { name: /^From/ }).fill("10:00");
@@ -86,7 +86,7 @@ test("recruiter sees the bookings", async ({ page }) => {
   await login(page, "recruiter");
   const bookings = {};
   for (const [key, id] of [["strongBooking", strongId], ["weakBooking", weakId]]) {
-    await page.goto(`/recruiter/applications/${id}?tab=interviews`);
+    await page.goto(`/app/applications/${id}?tab=interviews`);
     await page.getByRole("tab", { name: "Interviews" }).click();
     const link = page.getByRole("link", { name: "Open the interview page" });
     await expect(link).toBeVisible();
@@ -126,8 +126,8 @@ test("interviewers submit scorecards without seeing each other's first", async (
       const context = await browser.newContext();
       const page = await context.newPage();
       await login(page, who);
-      await page.goto("/recruiter/interviews");
-      await page.locator(`a[href="/recruiter/interviews/${bookingId}"]`).first().click();
+      await page.goto("/app/interviews");
+      await page.locator(`a[href="/app/interviews/${bookingId}"]`).first().click();
       await expect(page.getByRole("heading", { name: "Your scorecard" })).toBeVisible();
       if (bookingKey === "strongBooking" && index === 0) await checkA11y(page, testInfo, "interview-page");
 
@@ -148,7 +148,7 @@ test("interviewers submit scorecards without seeing each other's first", async (
 test("the candidate's Interviews tab flags the disagreement", async ({ page }, testInfo) => {
   const { strongId, weakId } = needState("strongId", "weakId");
   await login(page, "recruiter");
-  await page.goto(`/recruiter/applications/${strongId}`);
+  await page.goto(`/app/applications/${strongId}`);
   await page.getByRole("tab", { name: "Interviews" }).click();
   const results = page.getByRole("region", { name: "Interview results" });
   const api = results.getByRole("row", { name: /API development/ });
@@ -156,7 +156,7 @@ test("the candidate's Interviews tab flags the disagreement", async ({ page }, t
   await expect(results.getByRole("row", { name: /Communication/ })).not.toContainText("Interviewers disagree");
   await checkA11y(page, testInfo, "candidate-interviews-tab");
 
-  await page.goto(`/recruiter/applications/${weakId}`);
+  await page.goto(`/app/applications/${weakId}`);
   await page.getByRole("tab", { name: "Interviews" }).click();
   await expect(page.getByRole("region", { name: "Interview results" })).not.toContainText("Interviewers disagree");
 });
