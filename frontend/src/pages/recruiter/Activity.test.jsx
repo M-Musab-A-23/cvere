@@ -50,8 +50,8 @@ describe("Activity", () => {
   it("lists the entries as sentences with links to what they are about", async () => {
     renderActivity();
     expect(await screen.findByText("Shortlisted by Sara Khan: Strong project work")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "CV-000012" })).toHaveAttribute("href", "/recruiter/applications/12");
-    expect(screen.getByRole("link", { name: "Lecturer" })).toHaveAttribute("href", "/recruiter/jobs/3");
+    expect(screen.getByRole("link", { name: "CV-000012" })).toHaveAttribute("href", "/app/applications/12");
+    expect(screen.getByRole("link", { name: "Lecturer" })).toHaveAttribute("href", "/app/jobs/3");
     expect(screen.getByText("2 entries")).toBeInTheDocument();
   });
 
