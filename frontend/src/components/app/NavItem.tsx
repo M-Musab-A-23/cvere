@@ -38,7 +38,7 @@ export function NavItem({ to, label, icon, count, end, collapsed = false, classN
     <NavLink
       to={to}
       end={end}
-      aria-label={collapsed ? name : undefined}
+      aria-label={name}
       className={({ isActive }) =>
         cn(
           "focus-ring group relative flex h-9 items-center gap-[10px] rounded-[10px] px-[10px] py-2 no-underline",
