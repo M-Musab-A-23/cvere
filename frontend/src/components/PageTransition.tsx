@@ -23,7 +23,9 @@ const clean = (pathname: string) => (pathname.replace(/\/+$/, "") || "/");
 export function screenGroup(pathname: string): string {
   const path = clean(pathname);
   if (AUTH_PATH_SET.has(path)) return "auth";
-  if (path === "/app" || path.startsWith("/app/")) return "workspace";
+  // The old /recruiter base only redirects to /app; it counts as the workspace so the redirect does
+  // not fade the screen out and in.
+  if (["/app", "/recruiter"].some((p) => path === p || path.startsWith(`${p}/`))) return "workspace";
   if (path === "/" || ["/careers", "/application", "/status"].some((p) => path === p || path.startsWith(`${p}/`))) return "site";
   return path;
 }
