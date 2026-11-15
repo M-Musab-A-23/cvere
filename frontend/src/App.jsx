@@ -2,9 +2,9 @@ import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import ChangePassword from "./auth/ChangePassword.jsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
+import AppLayout from "./components/app/AppLayout.tsx";
 import { RouteExit } from "./components/PageTransition.tsx";
 import SiteLayout from "./components/SiteLayout.tsx";
-import WorkspaceLayout from "./components/WorkspaceLayout.jsx";
 import DataRetention from "./pages/admin/DataRetention.jsx";
 import Fairness from "./pages/admin/Fairness.jsx";
 import Users from "./pages/admin/Users.jsx";
@@ -113,7 +113,7 @@ function AppRoutes({ location }) {
       <Route
         element={
           <RequireAuth>
-            <WorkspaceLayout />
+            <AppLayout />
           </RequireAuth>
         }
       >

@@ -86,7 +86,7 @@ describe("login and redirects", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("heading", { name: "Jobs" })).toBeInTheDocument();
-    expect(screen.getByText("Sara Khan")).toBeInTheDocument();
+    expect(screen.getAllByText("Sara Khan").length).toBeGreaterThan(0);
   });
 
   it("shows the server's message for a wrong password and stays on the form", async () => {
