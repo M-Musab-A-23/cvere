@@ -55,6 +55,13 @@ describe("BoardCardView", () => {
     expect(screen.getByRole("group", { name: "CV-000001" })).toHaveClass("opacity-40");
   });
 
+  it("hides the copy that follows the pointer from assistive technology and the tab order", () => {
+    renderCard({ overlay: true });
+    const root = document.querySelector("[data-card-id]") as HTMLElement;
+    expect(root).toHaveAttribute("aria-hidden", "true");
+    expect(within(root).getByRole("link", { hidden: true, name: "CV-000001" })).toHaveAttribute("tabindex", "-1");
+  });
+
   it("lifts on hover through the shared glass card rule, not its own transform", () => {
     renderCard();
     const root = screen.getByRole("group", { name: "CV-000001" });
