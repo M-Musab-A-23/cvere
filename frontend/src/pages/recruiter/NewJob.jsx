@@ -13,7 +13,7 @@ export default function NewJob() {
     setError(null);
     try {
       const job = await api.createJob(payload);
-      navigate(`/recruiter/jobs/${job.id}`);
+      navigate(`/app/jobs/${job.id}`);
     } catch (err) {
       setError(err.message);
     }
@@ -22,7 +22,7 @@ export default function NewJob() {
   return (
     <div className="page--narrow" style={{ margin: "0 auto" }}>
       <p>
-        <Link to="/recruiter/jobs" className="link-icon">
+        <Link to="/app/jobs" className="link-icon">
           <Icon name="arrow-left" />
           All jobs
         </Link>

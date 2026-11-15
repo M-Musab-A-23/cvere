@@ -13,8 +13,8 @@ function renderAs(role, element, path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/recruiter/jobs" element={element} />
-        <Route path="/recruiter/jobs/:jobId" element={element} />
+        <Route path="/app/jobs" element={element} />
+        <Route path="/app/jobs/:jobId" element={element} />
       </Routes>
     </MemoryRouter>
   );
@@ -30,7 +30,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("what each role sees of a job", () => {
   it("an interviewer gets the applications only: no rubric, ranking, board or job actions", async () => {
-    renderAs("interviewer", <JobPage />, "/recruiter/jobs/1");
+    renderAs("interviewer", <JobPage />, "/app/jobs/1");
     expect(await screen.findByRole("heading", { name: "Lecturer" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Applications"]);
     expect(screen.queryByRole("link", { name: "Pipeline board" })).not.toBeInTheDocument();
@@ -39,15 +39,15 @@ describe("what each role sees of a job", () => {
   });
 
   it("a recruiter gets the rubric, applications, ranking and interviews tabs, the board link and job actions", async () => {
-    renderAs("recruiter", <JobPage />, "/recruiter/jobs/1");
+    renderAs("recruiter", <JobPage />, "/app/jobs/1");
     expect(await screen.findByRole("heading", { name: "Lecturer" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Job and rubric", "Applications", "Ranking", "Interviews"]);
-    expect(screen.getByRole("link", { name: "Pipeline board" })).toHaveAttribute("href", "/recruiter/jobs/1/board");
+    expect(screen.getByRole("link", { name: "Pipeline board" })).toHaveAttribute("href", "/app/jobs/1/board");
     expect(screen.getByRole("button", { name: "Close job" })).toBeInTheDocument();
   });
 
   it("only staff are offered a new job", async () => {
-    renderAs("interviewer", <JobsList />, "/recruiter/jobs");
+    renderAs("interviewer", <JobsList />, "/app/jobs");
     expect(await screen.findByRole("link", { name: "Lecturer" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "New job" })).not.toBeInTheDocument();
     vi.restoreAllMocks();
