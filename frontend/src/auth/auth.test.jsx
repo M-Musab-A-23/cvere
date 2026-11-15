@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.jsx";
 import { api, csrfToken, setAuthHandlers } from "../api.js";
-import { AuthProvider } from "./AuthContext.jsx";
+import { AuthProvider, homeFor } from "./AuthContext.jsx";
 
 const RECRUITER = {
   id: 2,
@@ -78,7 +78,7 @@ describe("login and redirects", () => {
       "GET /api/jobs": [],
     });
     const user = userEvent.setup();
-    renderAt("/recruiter/jobs");
+    renderAt("/app/jobs");
 
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Work email" }), "sara@example.com");
@@ -126,7 +126,7 @@ describe("login and redirects", () => {
   it("asks once when the login cookie is there, and a rejected session still ends the login", async () => {
     signedIn();
     const calls = fakeServer({ "GET /api/auth/me": res(401, { detail: "Not logged in" }), "GET /api/jobs": [] });
-    renderAt("/recruiter/jobs");
+    renderAt("/app/jobs");
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(calls.filter((c) => c.url === "/api/auth/me")).toHaveLength(1);
   });
@@ -146,41 +146,69 @@ describe("login and redirects", () => {
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, must_change_password: true },
     });
-    renderAt("/recruiter/jobs");
+    renderAt("/app/jobs");
     expect(await screen.findByRole("heading", { name: "Change your password" })).toBeInTheDocument();
   });
 
-  it("an interviewer has no dashboard: /recruiter goes to the jobs", async () => {
+  it("an interviewer has no dashboard: /app goes to the jobs", async () => {
     signedIn();
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
       "GET /api/jobs": [],
     });
-    renderAt("/recruiter");
+    renderAt("/app");
     expect(await screen.findByRole("heading", { name: "Jobs" })).toBeInTheDocument();
   });
 
   it("only an admin has the fairness monitor in the sidebar and can open it", async () => {
     signedIn();
     fakeServer({ "GET /api/auth/me": { ...RECRUITER, role: "admin" }, "GET /api/jobs": [] });
-    const { unmount } = renderAt("/recruiter/jobs");
+    const { unmount } = renderAt("/app/jobs");
     const nav = await screen.findByRole("navigation", { name: "Workspace" });
-    expect(within(nav).getByRole("link", { name: "Fairness" })).toHaveAttribute("href", "/recruiter/fairness");
+    expect(within(nav).getByRole("link", { name: "Fairness" })).toHaveAttribute("href", "/app/fairness");
     unmount();
     vi.unstubAllGlobals();
     fakeServer({ "GET /api/auth/me": RECRUITER, "GET /api/jobs": [] });
-    renderAt("/recruiter/fairness");
+    renderAt("/app/fairness");
     expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Workspace" })).queryByRole("link", { name: "Fairness" })).toBeNull();
   });
 
-  it("an interviewer is told the page is not theirs", async () => {
+  it("an old /recruiter link still opens the page under /app, with the same role check", async () => {
     signedIn();
     fakeServer({
       "GET /api/auth/me": { ...RECRUITER, role: "interviewer" },
     });
     renderAt("/recruiter/users");
     expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
+  });
+});
+
+describe("where sign-in lands", () => {
+  it("sends staff to the dashboard at /app and an interviewer to /app/jobs", () => {
+    expect(homeFor({ role: "admin" })).toBe("/app");
+    expect(homeFor({ role: "recruiter" })).toBe("/app");
+    expect(homeFor({ role: "interviewer" })).toBe("/app/jobs");
+  });
+
+  it("lands a recruiter who signed in from /login on the dashboard", async () => {
+    let loggedIn = false;
+    fakeServer({
+      "GET /api/auth/me": () => (loggedIn ? RECRUITER : res(401, { detail: "Not logged in" })),
+      "POST /api/auth/login": () => {
+        loggedIn = true;
+        return RECRUITER;
+      },
+      "GET /api/dashboard": res(500, { detail: "down" }),
+      "GET /api/jobs/queue": res(500, { detail: "down" }),
+    });
+    const user = userEvent.setup();
+    renderAt("/login");
+    await user.type(await screen.findByRole("textbox", { name: "Work email" }), "sara@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    const nav = await screen.findByRole("navigation", { name: "Workspace" });
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -191,7 +219,7 @@ describe("a 401 from any call", () => {
       "GET /api/auth/me": RECRUITER,
       "GET /api/jobs": res(401, { detail: "Not logged in" }),
     });
-    renderAt("/recruiter/jobs");
+    renderAt("/app/jobs");
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByText(/Your session ended/)).toBeInTheDocument();
   });
