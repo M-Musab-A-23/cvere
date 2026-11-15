@@ -1,85 +1,15 @@
-/* The recruiter workspace: sidebar, top bar, login. */
-.workspace {
-  display: grid;
-  grid-template-columns: 13rem 1fr;
-  min-height: 100vh;
+/* Staff pages that have not been restyled yet sit on a light surface inside the app shell, so their
+   own colours stay readable. Delete this rule with the last of them (stages 2 to 4). */
+.app-legacy {
+  min-height: 100%;
+  border-radius: 16px;
+  background: #ffffffeb;
+  color: var(--text);
+  font-family: var(--font);
 }
-.sidebar {
-  background: #14233b;
-  color: #fff;
-  padding: 1rem 0.75rem;
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100vh;
-}
-.sidebar__brand {
-  font-weight: 700;
-  font-size: 1.25rem;
-  padding: 0.25rem 0.75rem 1rem;
-}
-.sidebar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.sidebar a {
-  color: #dbe5f5;
-  text-decoration: none;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius);
-}
-.sidebar a:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-.sidebar a[aria-current="page"] {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
-  font-weight: 600;
-}
-.workspace__main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 1.5rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  min-height: 3rem;
-}
-.topbar__user {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-left: auto;
-}
-.topbar__name {
-  font-weight: 600;
-}
-.workspace__page {
+.app-legacy .page {
   max-width: none;
-  width: 100%;
   padding: 1.5rem;
-}
-
-@media (max-width: 52rem) {
-  .workspace {
-    grid-template-columns: 1fr;
-  }
-  .sidebar {
-    position: static;
-    height: auto;
-  }
-  .sidebar nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
 }
 
 .login {
