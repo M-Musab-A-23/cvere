@@ -32,6 +32,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python scripts/commit_hygiene.py --base "$BASE_SHA" --head "$HEAD_SHA" --event "$GITHUB_EVENT_PATH"
+      # Fails when a tracked file outside evaluation/ names an AI coding tool.
+      - name: Check tracked files for AI coding tool names
+        run: python scripts/tool_names_check.py
 
   backend:
     name: backend
