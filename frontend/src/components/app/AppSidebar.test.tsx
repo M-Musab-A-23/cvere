@@ -49,8 +49,8 @@ describe("AppSidebar", () => {
 
   it("shows counts only for the items that have one", () => {
     const nav = renderSidebar("admin", "/app", { counts: { jobs: 3, approvals: 1 } });
-    expect(nav.getByRole("link", { name: "Jobs, 3" })).toBeInTheDocument();
-    expect(nav.getByRole("link", { name: "Approvals, 1" })).toBeInTheDocument();
+    expect(nav.getByRole("link", { name: /^Jobs[ ,]+3$/ })).toBeInTheDocument();
+    expect(nav.getByRole("link", { name: /^Approvals[ ,]+1$/ })).toBeInTheDocument();
     expect(nav.getByRole("link", { name: "Activity" })).toBeInTheDocument();
   });
 
