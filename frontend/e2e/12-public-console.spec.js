@@ -39,7 +39,7 @@ test("the home page, careers list and a job page are clean when signed out", asy
 test("an expired session still ends at the sign-in page", async ({ page, context, baseURL }) => {
   // A stale login cookie: the app asks, gets a 401 and sends the visitor to sign in.
   await context.addCookies([{ name: "cvere_csrf", value: "stale", url: baseURL }]);
-  await page.goto("/recruiter/jobs");
+  await page.goto("/app/jobs");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
