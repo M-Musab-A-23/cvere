@@ -33,7 +33,7 @@ export function AppTopBar({ user, model, onOpenMenu, menuOpen = false, menuContr
         </button>
       )}
       <div title="Search arrives later" className="min-w-0 flex-1 md:w-[420px] md:flex-none">
-        <Search aria-label="Search candidates, jobs and claims" placeholder="Search arrives later" disabled />
+        <Search aria-label="Search" placeholder="Search arrives later" disabled />
       </div>
       <div className="hidden min-w-0 flex-1 md:block" />
       {model && (
