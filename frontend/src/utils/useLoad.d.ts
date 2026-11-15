@@ -6,4 +6,5 @@ export default function useLoad<T>(
   error: (Error & { status?: number }) | null;
   loading: boolean;
   reload: () => void;
+  retry: () => void;
 };

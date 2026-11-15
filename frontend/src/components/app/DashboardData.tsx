@@ -10,6 +10,8 @@ export type DashboardState = {
   error: (Error & { status?: number }) | null;
   loading: boolean;
   reload: () => void;
+  /** Ask again after an error: shows loading at once. */
+  retry: () => void;
 };
 
 const Ctx = createContext<DashboardState | null>(null);
@@ -19,15 +21,15 @@ const Ctx = createContext<DashboardState | null>(null);
  *  anyone else nothing is requested and the state stays empty. */
 export function DashboardProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const load = useLoad<Dashboard | null>(() => (enabled ? (api.dashboard() as Promise<Dashboard>) : Promise.resolve(null)), [enabled]);
-  const { reload } = load;
+  const { reload, retry } = load;
   useEffect(() => {
     if (!enabled) return;
     const timer = setInterval(reload, POLL_MS);
     return () => clearInterval(timer);
   }, [enabled, reload]);
   const value = useMemo<DashboardState>(
-    () => ({ data: load.data, error: load.error, loading: enabled && load.loading, reload }),
-    [load.data, load.error, load.loading, enabled, reload]
+    () => ({ data: load.data, error: load.error, loading: enabled && load.loading, reload, retry }),
+    [load.data, load.error, load.loading, enabled, reload, retry]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
