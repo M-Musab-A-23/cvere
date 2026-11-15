@@ -31,6 +31,7 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
       role="group"
       aria-label={card.label}
       data-card-id={card.application_id}
+      aria-hidden={overlay || undefined}
       data-interactive
       data-dragging={dragging || undefined}
       className={cn(
@@ -45,6 +46,7 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
         <Link
           to={`/app/applications/${card.application_id}`}
           draggable={false}
+          tabIndex={overlay ? -1 : undefined}
           className="focus-ring min-w-0 rounded-sm font-mono text-mono-s text-ink no-underline hover:underline"
         >
           {card.label}
