@@ -5,6 +5,9 @@ import { moveFor } from "./helpers";
 import { askForReason } from "./moves";
 import type { BoardData, Card, Move } from "./types";
 
+/** A move waiting for the reason a person has to write first. */
+export type PendingMove = { card: Card; move: Move };
+
 /** The moves of one board. A card moves at once on the page; the decision is sent to the server in
  *  the background, and if the server refuses, the card goes back and a toast says why. Nothing
  *  moves unless a person drops a card or chooses a lane: there are no automatic moves. */
@@ -13,6 +16,9 @@ export function useBoardMoves(data: BoardData) {
   // application id -> the stage shown, until the server's own data replaces it
   const [edits, setEdits] = useState<Record<number, string>>({});
   const sending = useRef(new Set<number>());
+  const [pending, setPending] = useState<PendingMove | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
   useEffect(() => setEdits({}), [data]);
 
@@ -51,12 +57,35 @@ export function useBoardMoves(data: BoardData) {
     (card: Card, laneKey: string) => {
       const move = moveFor(data.moves, card, laneKey);
       if (!move || sending.current.has(card.application_id)) return;
-      // A move that needs a reason is sent from the reason dialog, not from here.
-      if (askForReason(move, card)) return;
+      // The card stays where it is until the reason is confirmed; cancelling leaves it there.
+      if (askForReason(move, card)) {
+        setReasonError(null);
+        setPending({ card, move });
+        return;
+      }
       void perform(card, move);
     },
     [data.moves, perform]
   );
 
-  return { cards, request };
+  /** The reason was written and confirmed: move the card and send it with the decision. */
+  const confirmReason = useCallback(
+    async (reason: string) => {
+      if (!pending) return;
+      setBusy(true);
+      setReasonError(null);
+      const failure = await perform(pending.card, pending.move, reason);
+      setBusy(false);
+      if (failure === null) setPending(null);
+      else setReasonError(failure);
+    },
+    [pending, perform]
+  );
+
+  /** Close the reason dialog without moving the card. */
+  const cancelReason = useCallback(() => {
+    if (!busy) setPending(null);
+  }, [busy]);
+
+  return { cards, request, pending, busy, reasonError, confirmReason, cancelReason };
 }
