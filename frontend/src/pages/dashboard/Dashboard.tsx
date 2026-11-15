@@ -13,7 +13,7 @@ import { PipelineCard } from "./PipelineCard";
 import { StatCards } from "./StatCards";
 import { attentionCount } from "./helpers";
 
-const SIDE = "grid grid-cols-1 gap-ds-md xl:grid-cols-[minmax(0,1fr)_380px]";
+const SIDE = "grid grid-cols-1 items-start gap-ds-md xl:grid-cols-[minmax(0,1fr)_380px]";
 
 /** The staff dashboard: what is open, where candidates are, and what needs a person. */
 export default function Dashboard() {
