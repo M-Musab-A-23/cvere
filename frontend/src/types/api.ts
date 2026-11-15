@@ -79,3 +79,71 @@ export type ApplicationStatus = {
   review: StatusReview | null;
   retention: StatusRetention | null;
 };
+
+// The staff dashboard (GET /api/dashboard). It mirrors backend/app/routers/dashboard.py. Candidates
+// are identified by `label` (for example "CV-000012"); no row carries a name.
+
+export type StageCounts = { applied: number; screened: number; shortlisted: number; rejected: number; later: number };
+
+export type DashboardJob = {
+  id: number;
+  title: string;
+  department: string | null;
+  closes_at: string | null;
+  days_until_closing: number | null;
+  counts: StageCounts;
+  total: number;
+  suggested_undecided: number;
+};
+
+export type DashboardDecisionRow = {
+  decision_id: number;
+  application_id: number;
+  label: string;
+  job_id: number;
+  job_title: string;
+  outcome: string;
+  status: string;
+  proposed_by: string;
+  proposed_at: string;
+};
+
+export type DashboardAttention = {
+  offers_awaiting_approval?: Array<DashboardDecisionRow & { own: boolean }>;
+  fairness_flags?: Array<{ job_id: number; job_title: string; flag_count: number; attributes: string[] }>;
+  against_panel?: DashboardDecisionRow[];
+  old_holds?: DashboardDecisionRow[];
+  review_requests?: Array<{
+    review_id: number;
+    application_id: number;
+    label: string;
+    job_id: number;
+    job_title: string;
+    created_at: string;
+    has_message: boolean;
+  }>;
+  rubrics: Array<{ rubric_id: number; version: number; job_id: number; job_title: string }>;
+  flagged: Array<{ application_id: number; label: string; job_id: number; job_title: string; flags: string[] }>;
+  failed_jobs: Array<{
+    id: number;
+    kind: string;
+    target_id: number;
+    application_id: number | null;
+    job_id: number | null;
+    error: string | null;
+    failed_at?: string | null;
+    attempts: number;
+  }>;
+  parse_failed: Array<{ application_id: number; label: string; job_id: number; job_title: string }>;
+};
+
+export type QueueKindCounts = { queued: number; running: number; done: number; failed: number; cancelled: number };
+
+export type DashboardQueue = {
+  counts: Record<string, number>;
+  by_kind: Record<string, QueueKindCounts>;
+  running: Array<{ id: number; kind: string; target_id?: number; lane?: string; elapsed_seconds: number }>;
+  model: { busy: boolean; queued: number; running: { id: number; kind: string; elapsed_seconds: number } | null };
+};
+
+export type Dashboard = { jobs: DashboardJob[]; attention: DashboardAttention; queue: DashboardQueue };
