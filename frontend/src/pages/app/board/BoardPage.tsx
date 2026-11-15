@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../../../api.js";
 import { EmptyState } from "../../../components/ui/EmptyState";
+import { ReasonModal } from "../../../components/ui/Modal";
 import useLoad from "../../../utils/useLoad.js";
 import { BoardDndContext } from "./BoardDndContext";
 import { BoardError } from "./BoardError";
@@ -9,6 +10,7 @@ import { BoardHeader } from "./BoardHeader";
 import { BoardSkeleton } from "./BoardSkeleton";
 import { DraggableCard } from "./DraggableCard";
 import { DroppableLane } from "./DroppableLane";
+import { reasonPrompt } from "./moves";
 import { NO_FILTERS, applyFilters, columnOf, filtersActive, sortCards, type Filters } from "./helpers";
 import type { BoardData } from "./types";
 import { useBoardMoves } from "./useBoardMoves";
@@ -28,7 +30,8 @@ export default function BoardPage() {
 }
 
 function BoardView({ data }: { data: BoardData }) {
-  const { cards: current, request } = useBoardMoves(data);
+  const { cards: current, request, pending, busy, reasonError, confirmReason, cancelReason } = useBoardMoves(data);
+  const prompt = pending ? reasonPrompt(pending.move, pending.card) : null;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const visible = useMemo(() => applyFilters(current, filters), [current, filters]);
 
@@ -62,6 +65,17 @@ function BoardView({ data }: { data: BoardData }) {
           </div>
         </BoardDndContext>
       )}
+      <ReasonModal
+        open={pending !== null}
+        title={prompt?.title ?? ""}
+        warning={prompt?.warning}
+        confirmLabel={prompt?.confirmLabel ?? "Confirm"}
+        minLength={data.min_reason}
+        busy={busy}
+        error={reasonError ?? undefined}
+        onConfirm={confirmReason}
+        onCancel={cancelReason}
+      />
     </div>
   );
 }
