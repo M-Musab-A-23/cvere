@@ -290,6 +290,20 @@ describe("Dashboard states", () => {
     expect(mock()).toHaveBeenCalledTimes(2);
   });
 
+  it("shows the loading skeleton at once while Try again runs", async () => {
+    let resolve: (value: DashboardData) => void = () => {};
+    mock()
+      .mockRejectedValueOnce(new Error("Server is down"))
+      .mockReturnValueOnce(new Promise<DashboardData>((r) => (resolve = r)));
+    renderDashboard();
+    const alert = await screen.findByRole("alert");
+    await userEvent.setup().click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("status", { name: "Loading the dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    resolve(dashboard());
+    expect(await screen.findByRole("heading", { name: "Open jobs" })).toBeInTheDocument();
+  });
+
   it("shows an empty state with a New job button on a new install", async () => {
     mock().mockResolvedValue(dashboard({ jobs: [], attention: noAttention }));
     renderDashboard();
