@@ -4,7 +4,7 @@ import { PageTransition } from "../PageTransition";
 import { ToastProvider } from "../ui/Toast";
 import { AppShell } from "./AppShell";
 import { DashboardProvider, useDashboardData } from "./DashboardData";
-import type { NavCounts } from "./nav";
+import { isRestyledPath, type NavCounts } from "./nav";
 import { useModelStatus } from "./useModelStatus";
 
 /** Counts for the sidebar, only from numbers GET /api/dashboard already returns. */
@@ -22,8 +22,9 @@ function Shell() {
   const model = useModelStatus();
   const { pathname } = useLocation();
   if (!user) return null; // RequireAuth sends a signed-out visitor to /login before this renders
-  // Only the dashboard has been restyled; the other pages keep their own look until stages 2 to 4.
-  const legacy = pathname.replace(/\/+$/, "") !== "/app";
+  // Only the dashboard and the pipeline board have been restyled; the other pages keep their own
+  // look until stages 3 and 4.
+  const legacy = !isRestyledPath(pathname);
   return (
     <AppShell
       user={{ name: user.full_name, role: user.role }}
