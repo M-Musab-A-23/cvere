@@ -57,6 +57,16 @@ export async function logout(page) {
 // Fails on serious or critical violations of WCAG 2.1 A and AA. Every violation, whatever its
 // impact, is attached to the report and written to .stack/axe/<page>.json.
 export async function checkA11y(page, testInfo, name) {
+  // A page fades in when it opens, and axe reads the colours it has at that moment. Wait for the
+  // animations that end (not a loading pulse, which repeats) so the contrast is that of the page.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))
+    )
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
