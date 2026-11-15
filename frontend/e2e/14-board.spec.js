@@ -126,7 +126,7 @@ test("a candidate can be moved with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
   // Focus returns to the card in its new lane.
-  await expect(card(page, suggestedCode)).toBeFocused();
+  await expect(inLane(page, "Shortlisted", suggestedCode)).toBeFocused();
   await page.reload();
   await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
 });
