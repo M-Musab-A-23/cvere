@@ -113,7 +113,7 @@ describe("DecisionTab", () => {
     const brief = screen.getByRole("region", { name: "Brief" });
     expect(within(brief).getByText(/\[dimension python\]/)).toBeInTheDocument();
     expect(within(brief).getByText(/\[claim proj-0\]/)).toBeInTheDocument();
-    expect(within(brief).getByRole("link", { name: "claim" })).toHaveAttribute("href", "/recruiter/applications/7?tab=verification");
+    expect(within(brief).getByRole("link", { name: "claim" })).toHaveAttribute("href", "/app/applications/7?tab=verification");
   });
 
   it("records a decision that agrees with the panel without any warning", async () => {

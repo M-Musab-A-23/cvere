@@ -121,13 +121,13 @@ function Where() {
   return <div data-testid="where">{useLocation().pathname + useLocation().search}</div>;
 }
 
-function renderPage(role = "recruiter", path = "/recruiter/applications/7") {
+function renderPage(role = "recruiter", path = "/app/applications/7") {
   vi.spyOn(auth, "useAuth").mockReturnValue({ user: { id: 1, role, full_name: "Sara Khan" } });
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route
-          path="/recruiter/applications/:applicationId"
+          path="/app/applications/:applicationId"
           element={
             <>
               <CandidatePage />
@@ -292,7 +292,7 @@ describe("tabs", () => {
   });
 
   it("opens on the tab named in the address", async () => {
-    renderPage("recruiter", "/recruiter/applications/7?tab=notes");
+    renderPage("recruiter", "/app/applications/7?tab=notes");
     expect(await screen.findByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -451,20 +451,20 @@ describe("keyboard shortcuts", () => {
     await screen.findByRole("heading", { name: "CV-000007" });
     await screen.findByRole("combobox", { name: "Stage actions" }); // the board has loaded
     press("j");
-    expect(screen.getByTestId("where")).toHaveTextContent("/recruiter/applications/8");
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/applications/8");
   });
 
   it("k goes back, and the ends of the list stay put", async () => {
-    renderPage("recruiter", "/recruiter/applications/6");
+    renderPage("recruiter", "/app/applications/6");
     api.application.mockResolvedValue({ id: 6, job_id: 1, parse_status: "parsed", stage: "screened" });
     await screen.findByRole("heading", { name: "CV-000006" });
     await screen.findByRole("combobox", { name: "Stage actions" });
     press("k");
-    expect(screen.getByTestId("where")).toHaveTextContent("/recruiter/applications/6");
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/applications/6");
     press("j");
-    expect(screen.getByTestId("where")).toHaveTextContent("/recruiter/applications/7");
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/applications/7");
     press("k");
-    expect(screen.getByTestId("where")).toHaveTextContent("/recruiter/applications/6");
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/applications/6");
   });
 
   it("s and r open the same decision dialog", async () => {
@@ -495,13 +495,13 @@ describe("keyboard shortcuts", () => {
     await user.type(box, "jskr");
     expect(box).toHaveValue("jskr");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByTestId("where")).toHaveTextContent("/recruiter/applications/7");
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/applications/7");
 
     await screen.findByRole("combobox", { name: "Stage actions" });
     press("s");
     await screen.findByRole("dialog");
     press("j");
-    expect(screen.getByTestId("where")).toHaveTextContent("/recruiter/applications/7");
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/applications/7");
   });
 
   it("? shows and hides the shortcut list", async () => {
