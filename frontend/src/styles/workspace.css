@@ -48,118 +48,6 @@
   margin-bottom: 0.35rem;
 }
 
-/* Pipeline board */
-.board-cols {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(13rem, 1fr));
-  gap: 0.75rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-  align-items: start;
-}
-.board-col {
-  background: #eceff3;
-  border: 2px solid transparent;
-  border-radius: var(--radius);
-  padding: 0.5rem;
-  min-height: 12rem;
-}
-.board-col__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-.board-col__head h2 {
-  font-size: 1rem;
-  margin: 0;
-}
-.board-col__note,
-.board-col__refuse {
-  font-size: 0.85rem;
-  margin: 0 0 0.5rem;
-}
-.board-col__refuse {
-  color: var(--danger);
-  font-weight: 600;
-}
-.board-col--future {
-  background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 8px, #eceff3 8px, #eceff3 16px);
-  opacity: 0.75;
-}
-.board-col--valid {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.board-col--over {
-  border-style: dashed;
-  background: #d5e4f8;
-}
-.board-col--refused {
-  opacity: 0.45;
-  background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 6px, #e2e5ea 6px, #e2e5ea 12px);
-  cursor: not-allowed;
-}
-.board-col__cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.board-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-.board-card--dragging {
-  opacity: 0.35;
-}
-.board-card--overlay {
-  box-shadow: 0 8px 24px rgba(20, 35, 59, 0.3);
-  cursor: grabbing;
-  width: 14rem;
-}
-.board-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.board-card__label {
-  font-weight: 600;
-}
-.board-card__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin: 0.4rem 0;
-}
-.board-card__scores {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.25rem;
-  margin: 0 0 0.4rem;
-  font-size: 0.8rem;
-}
-.board-card__scores dt {
-  color: var(--text-muted);
-}
-.board-card__scores dd {
-  margin: 0;
-  font-weight: 600;
-}
-.board-card__move {
-  width: 100%;
-  font-size: 0.85rem;
-  padding: 0.25rem;
-}
-
 /* Candidate page */
 .candidate__facts {
   margin: 0.5rem 0 0;
@@ -247,9 +135,6 @@ kbd {
 
 .two-col > .card {
   margin: 0;
-}
-.board-card__label {
-  white-space: nowrap;
 }
 
 /* ---------- decision, offers and reviews (M8) ---------- */
