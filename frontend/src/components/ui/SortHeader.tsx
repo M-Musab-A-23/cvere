@@ -23,7 +23,7 @@ export function SortHeader({ label, direction, onSort, align = "left", className
       <button
         type="button"
         onClick={onSort}
-        className={cn("focus-ring inline-flex items-center gap-1 rounded-sm hover:text-ink", align === "right" && "flex-row-reverse")}
+        className={cn("focus-ring inline-flex items-center gap-1 rounded-sm hover:text-ink max-sm:min-h-10", align === "right" && "flex-row-reverse")}
       >
         {label}
         <Icon
