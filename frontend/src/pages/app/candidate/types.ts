@@ -90,6 +90,8 @@ export type RankItem = {
   suggestion_reasons: string[];
   flags: Flag[];
   explanation: Explanation;
+  /** How far the rank moves when the rubric weights are nudged. */
+  stability?: { min_rank: number; max_rank: number; label: "stable" | "moderate" | "sensitive" };
 };
 
 export type Ranking = { candidates: RankItem[]; shortlist_target?: number };
