@@ -249,15 +249,20 @@ describe("tabs", () => {
     expect(screen.getByTestId("mode")).toHaveTextContent("–");
   });
 
-  it("Assessment: the dimension table and the evidence grouped by section", async () => {
+  it("Assessment: the rubric scores, the ranking and a dimension's evidence on demand", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole("tab", { name: "Assessment" }));
-    expect(screen.getByRole("button", { name: /API development/ })).toBeInTheDocument();
-    expect(screen.getByText("Insufficient evidence")).toBeInTheDocument();
+    const rubric = screen.getByRole("region", { name: "Rubric scores" });
+    expect(within(rubric).getByRole("button", { name: /API development/ })).toBeInTheDocument();
+    expect(within(rubric).getByText("Insufficient evidence")).toBeInTheDocument();
+    expect(within(rubric).getByText("Weight 50% · cites EXP-0 · must have")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Why ranked here" })).toHaveTextContent("Rank 7 of 3");
+    expect(screen.queryByRole("heading", { name: "Experience" })).not.toBeInTheDocument();
+    await user.click(within(rubric).getByRole("button", { name: /API development/ }));
     expect(screen.getByRole("heading", { name: "Experience" })).toBeInTheDocument();
-    expect(screen.getByText("Contradicted")).toBeInTheDocument();
-    expect(screen.getByText(/checked by cv_internal, github_repo/)).toBeInTheDocument();
+    expect(screen.getByText("Built several APIs.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Evidence checked" })).toBeInTheDocument();
   });
 
   it("Verification: the existing tab", async () => {
