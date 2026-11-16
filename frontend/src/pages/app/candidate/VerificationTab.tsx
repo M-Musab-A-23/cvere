@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api.js";
-import { Badge, VerdictBadge } from "../../../components/ui/Badge";
+import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Callout } from "../../../components/ui/Callout";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { formatDate } from "../../../utils/format.js";
 import useLoad from "../../../utils/useLoad.js";
-import type { VerificationData, VerificationResult } from "./types";
+import { ClaimGroups } from "./ClaimGroups";
+import type { VerificationData } from "./types";
 import { verifierLabel } from "./verifiers";
 
 const IN_PROGRESS = ["pending", "running"];
@@ -17,31 +18,6 @@ export const MODE_TEXT: Record<string, string> = {
   offline: "Offline: only checks that need no network were run (for example dates).",
   online: "Online: the public links the candidate gave and a few public APIs were checked.",
 };
-
-function Result({ result }: { result: VerificationResult }) {
-  return (
-    <li className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <VerdictBadge verdict={result.verdict} />
-        <strong className="text-label-m text-ink">{verifierLabel(result.verifier)}</strong>
-        {result.verdict === "supported" && result.needs_network && (
-          <Badge tone="success" noDot>
-            Confirmed by an outside source
-          </Badge>
-        )}
-      </div>
-      <p className="m-0 text-body-s text-ink-secondary">{result.reason}</p>
-      {result.evidence?.map((item) => (
-        <p key={`${item.url}-${item.snippet}`} className="m-0 text-label-s text-ink-muted">
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className="focus-ring rounded-sm text-accent">
-            {item.url}
-          </a>
-          {item.snippet && <> – {item.snippet}</>}
-        </p>
-      ))}
-    </li>
-  );
-}
 
 function RequestLog({ requests }: { requests: VerificationData["requests"] }) {
   return (
@@ -190,21 +166,7 @@ export default function VerificationTab({ applicationId, canVerify = true, onTic
       {checked.length === 0 && data.status !== "none" && !running && (
         <p className="m-0 text-body-s text-ink-muted">No claim has a recorded check.</p>
       )}
-      <ul className="m-0 flex list-none flex-col gap-ds-sm p-0" aria-label="Checked claims">
-        {checked.map((claim) => (
-          <li key={claim.claim_id} className="glass-card flex flex-col gap-2 p-ds-md" data-claim>
-            <div className="flex flex-wrap items-center gap-2">
-              {claim.verdict && <VerdictBadge verdict={claim.verdict} />}
-              <span className="text-body-s text-ink">{claim.text}</span>
-            </div>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {claim.results.map((r, i) => (
-                <Result key={`${r.verifier}-${i}`} result={r} />
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      <ClaimGroups claims={data.claims} />
       {data.status !== "none" && <RequestLog requests={data.requests ?? []} />}
     </section>
   );
