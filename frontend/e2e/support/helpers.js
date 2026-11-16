@@ -154,3 +154,16 @@ export async function apiPost(page, path, data = {}) {
     headers: { "X-CSRF-Token": decodeURIComponent(csrf) },
   });
 }
+
+// ---------- layout ----------
+// The page itself never scrolls sideways: wide tables and lanes scroll inside their own container.
+export async function expectNoSideScroll(page, where = "") {
+  const overflow = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth - window.innerWidth,
+    body: document.body.scrollWidth - window.innerWidth,
+    main: Math.max(0, ...Array.from(document.querySelectorAll("main")).map((m) => m.scrollWidth - m.clientWidth)),
+  }));
+  expect(overflow.page, `page ${where}`).toBeLessThanOrEqual(0);
+  expect(overflow.body, `body ${where}`).toBeLessThanOrEqual(0);
+  expect(overflow.main, `main ${where}`).toBeLessThanOrEqual(0);
+}
