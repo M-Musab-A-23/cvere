@@ -353,7 +353,7 @@ describe("notes", () => {
     api.notes.mockResolvedValue([]);
     const user = userEvent.setup();
     await openNotes(user);
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No notes yet");
     expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
     await user.type(screen.getByLabelText("Add a note"), "   ");
     expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
