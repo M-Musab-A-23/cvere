@@ -34,6 +34,9 @@ test("the home page, careers list and a job page are clean when signed out", asy
 
   expect(calls).not.toContain("/api/auth/me");
   expect(problems).toEqual([]);
+  // The staff workspace is a separate download: a visitor to the public pages never asks for it.
+  const staff = calls.filter((p) => /\/(pages\/app|pages\/dashboard|components\/app)\/|\/assets\/(AppLayout|Dashboard|JobPage|CandidatePage|BoardPage)-/.test(p));
+  expect(staff).toEqual([]);
 });
 
 test("an expired session still ends at the sign-in page", async ({ page, context, baseURL }) => {
