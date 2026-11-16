@@ -77,7 +77,14 @@ export default function JobPage() {
   }
 
   if (loading && !job) return <JobSkeleton />;
-  if (!job) return <PageError title="The job could not be loaded" message={error?.message} onRetry={retry} />;
+  if (!job) {
+    return (
+      <div className="flex min-w-0 flex-col gap-ds-md">
+        <PageHeader overline="Jobs" title="Job not available" />
+        <PageError title="The job could not be loaded" message={error?.message} onRetry={retry} />
+      </div>
+    );
+  }
 
   const facts = [job.department, job.location, (EMPLOYMENT_TYPES as Record<string, string>)[job.employment_type] ?? job.employment_type]
     .filter(Boolean)
