@@ -1,5 +1,6 @@
 import { DndContext, DragOverlay, type DragEndEvent, type DragMoveEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { useReducedMotion } from "motion/react";
+import { createPortal } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { duration } from "../../../motion";
 import { instructions, makeAnnouncements } from "./announcements";
@@ -91,9 +92,14 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
       onDragCancel={onDragCancel}
     >
       <Ctx.Provider value={state}>{children}</Ctx.Provider>
-      <DragOverlay dropAnimation={reduce ? null : { duration: duration.base * 1000, easing: DROP_EASING }}>
-        {dragging ? <DragOverlayCard card={dragging} overKey={overKey} columns={columns} moves={moves} /> : null}
-      </DragOverlay>
+      {/* In the body, not in the panel: the panel's backdrop filter would make the overlay's fixed
+          position relative to the panel, and the card would sit away from the pointer and be clipped. */}
+      {createPortal(
+        <DragOverlay className="ds" dropAnimation={reduce ? null : { duration: duration.base * 1000, easing: DROP_EASING }}>
+          {dragging ? <DragOverlayCard card={dragging} overKey={overKey} columns={columns} moves={moves} /> : null}
+        </DragOverlay>,
+        document.body
+      )}
     </DndContext>
   );
 }
