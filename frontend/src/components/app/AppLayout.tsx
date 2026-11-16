@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { STAFF, useAuth } from "../../auth/AuthContext.jsx";
+import { preloadStaffPages } from "../../staffPages.js";
 import { PageTransition } from "../PageTransition";
 import { ToastProvider } from "../ui/Toast";
 import { AppShell } from "./AppShell";
@@ -35,6 +37,7 @@ function Shell() {
 /** The layout of every staff route: the app shell around the page. */
 export default function AppLayout() {
   const { user } = useAuth();
+  useEffect(() => preloadStaffPages(), []);
   return (
     <DashboardProvider enabled={STAFF.includes(user?.role ?? "")}>
       <ToastProvider>
