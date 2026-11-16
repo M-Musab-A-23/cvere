@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { Callout } from "../../../components/ui/Callout";
 import { ReasonModal } from "../../../components/ui/Modal";
 import { STAFF, useAuth } from "../../../auth/AuthContext.jsx";
-import VerificationTab from "../../recruiter/VerificationTab.jsx";
+import VerificationTab from "./VerificationTab";
 import DecisionTab from "../../recruiter/decision/DecisionTab.jsx";
 import CvTab from "../../recruiter/candidate/CvTab.jsx";
 import InterviewsTab from "../../recruiter/candidate/InterviewsTab.jsx";
@@ -118,14 +118,10 @@ export default function CandidatePage() {
           />
         );
       case "verification":
-        return (
-          <LegacyPanel>
-            {parsed ? (
-              <VerificationTab applicationId={applicationId} canVerify={staff && !running} onTick={data.reloadAll} />
-            ) : (
-              <p className="muted">The CV has not been read yet.</p>
-            )}
-          </LegacyPanel>
+        return parsed ? (
+          <VerificationTab applicationId={applicationId} canVerify={staff && !running} onTick={data.reloadAll} />
+        ) : (
+          <p className="m-0 text-body-s text-ink-muted">The CV has not been read yet.</p>
         );
       case "cv":
         return (
