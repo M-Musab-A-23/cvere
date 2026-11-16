@@ -1,7 +1,7 @@
 // What a screen reader hears while a card is picked up, moved, dropped or put back. The drag library
 // speaks these through its own live region.
 import type { Announcements, ScreenReaderInstructions } from "@dnd-kit/core";
-import { allowedLanes } from "./moves";
+import { laneStateFor } from "./laneState";
 import { columnOf } from "./helpers";
 import type { Card, Column, Move } from "./types";
 
@@ -11,43 +11,43 @@ export const instructions: ScreenReaderInstructions = {
     "then press Space or Enter to drop it, or Escape to cancel. You can also press M to open the Move to menu.",
 };
 
-function list(names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
-/** Builds the announcements for the cards and lanes on screen now. */
+/** Builds the announcements for the cards and lanes on screen now. Every one names the lanes, so a
+ *  person who cannot see the board knows where the card is, where it is and where it would go. */
 export function makeAnnouncements(cards: readonly Card[], columns: readonly Column[], moves: readonly Move[]): Announcements {
   const cardOf = (id: unknown) => cards.find((c) => c.application_id === Number(id));
   const laneName = (key: unknown) => columns.find((c) => c.key === String(key))?.label ?? String(key);
   const homeName = (card: Card) => laneName(columnOf(columns, card));
-  const isHome = (card: Card, key: unknown) => columnOf(columns, card) === String(key);
+  const stateOver = (card: Card, key: unknown) => {
+    const column = columns.find((c) => c.key === String(key));
+    return column ? laneStateFor(card, column, moves, true) : "blocked";
+  };
 
   return {
     onDragStart({ active }) {
       const card = cardOf(active.id);
-      if (!card) return undefined;
-      const targets = allowedLanes(card, columns, moves).map(laneName);
-      const where = targets.length ? `It can go to ${list(targets)}.` : "It has no lane to go to.";
-      return `Picked up ${card.label}, from ${homeName(card)}. ${where}`;
+      return card ? `Picked up ${card.label} from ${homeName(card)}` : undefined;
     },
     onDragOver({ active, over }) {
       const card = cardOf(active.id);
       if (!card) return undefined;
-      if (!over) return `${card.label} is not over a lane.`;
-      if (isHome(card, over.id)) return `${card.label} is over ${laneName(over.id)}, where it started. Dropping it here changes nothing.`;
-      return `${card.label} is over ${laneName(over.id)}.`;
+      if (!over) return `${card.label} is not over a lane`;
+      const state = stateOver(card, over.id);
+      if (state === "source") return `Over ${laneName(over.id)}, where ${card.label} started`;
+      if (state === "blocked") return `Over ${laneName(over.id)}, not allowed from ${homeName(card)}`;
+      return `Over ${laneName(over.id)}, allowed`;
     },
     onDragEnd({ active, over }) {
       const card = cardOf(active.id);
       if (!card) return undefined;
-      if (!over) return `${card.label} was dropped outside the lanes. It stays in ${homeName(card)}.`;
-      if (isHome(card, over.id)) return `${card.label} was dropped in ${laneName(over.id)}. Nothing changed.`;
-      return `${card.label} was dropped in ${laneName(over.id)}.`;
+      if (!over) return `${card.label} was dropped outside the lanes, it stays in ${homeName(card)}`;
+      const state = stateOver(card, over.id);
+      if (state === "allowed" || state === "active") return `Moved ${card.label} from ${homeName(card)} to ${laneName(over.id)}`;
+      if (state === "blocked") return `${card.label} cannot move to ${laneName(over.id)} from ${homeName(card)}, it stays in ${homeName(card)}`;
+      return `${card.label} stays in ${homeName(card)}`;
     },
     onDragCancel({ active }) {
       const card = cardOf(active.id);
-      return card ? `Move cancelled. ${card.label} stays in ${homeName(card)}.` : undefined;
+      return card ? `Move cancelled, ${card.label} stays in ${homeName(card)}` : undefined;
     },
   };
 }
