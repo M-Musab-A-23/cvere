@@ -4,8 +4,6 @@ import { Callout } from "../../../components/ui/Callout";
 import { ReasonModal } from "../../../components/ui/Modal";
 import { STAFF, useAuth } from "../../../auth/AuthContext.jsx";
 import VerificationTab from "./VerificationTab";
-import NotesTab from "../../recruiter/candidate/NotesTab.jsx";
-import TimelineTab from "../../recruiter/candidate/TimelineTab.jsx";
 import { reasonPrompt } from "../board/moves";
 import { AssessmentTab } from "./AssessmentTab";
 import { CandidateActions } from "./CandidateActions";
@@ -18,10 +16,11 @@ import { CandidateTabs } from "./CandidateTabs";
 import { CandidateTitle } from "./CandidateTitle";
 import { CvTab } from "./tabs/CvTab";
 import { DecisionTab } from "./tabs/decision/DecisionTab";
+import { NotesTab } from "./tabs/notes/NotesTab";
+import { TimelineTab } from "./tabs/timeline/TimelineTab";
 import { InterviewsTab } from "./tabs/interviews/InterviewsTab";
 import { IdentityControl } from "./IdentityControl";
 import { OverviewTab } from "./OverviewTab";
-import { LegacyPanel } from "./LegacyPanel";
 import { QueueCallout } from "./QueueCallout";
 import { ShortcutHelp } from "./ShortcutHelp";
 import type { TabId } from "./constants";
@@ -144,15 +143,11 @@ export default function CandidatePage() {
         );
       case "notes":
         return (
-          <LegacyPanel>
-            <NotesTab applicationId={applicationId} onChange={data.bump} />
-          </LegacyPanel>
+          <NotesTab applicationId={applicationId} onChange={data.bump} />
         );
       case "timeline":
         return (
-          <LegacyPanel>
-            <TimelineTab applicationId={applicationId} refreshKey={data.version} />
-          </LegacyPanel>
+          <TimelineTab applicationId={applicationId} refreshKey={data.version} />
         );
     }
   };
