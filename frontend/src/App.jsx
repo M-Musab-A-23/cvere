@@ -128,6 +128,7 @@ function AppRoutes({ location }) {
           <Route path="/app/reviews" element={<ReviewRequests />} />
         </Route>
         <Route path="/app/jobs/:jobId" element={<JobPage />} />
+        <Route path="/app/candidates/:applicationId" element={<CandidatePage />} />
         <Route path="/app/applications/:applicationId" element={<CandidatePage />} />
         <Route path="/app/interviews" element={<MyInterviews />} />
         <Route path="/app/interviews/:bookingId" element={<InterviewPage />} />
