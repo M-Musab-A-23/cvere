@@ -34,7 +34,7 @@ export const isCandidatePath = (pathname: string) => CANDIDATE_PATH.test(pathnam
 
 const JOB_PATH = /^\/app\/jobs(\/new|\/[^/]+)?$/;
 const INTERVIEW_PATH = /^\/app\/interviews(\/[^/]+)?$/;
-const RESTYLED = new Set(["/app", "/app/pipeline", "/app/approvals", "/app/reviews"]);
+const RESTYLED = new Set(["/app", "/app/pipeline", "/app/approvals", "/app/reviews", "/app/fairness", "/app/users", "/app/retention", "/app/activity"]);
 
 /** True for the pages that have the new look: the dashboard, the pipeline, the jobs, the board of a
  *  job and a candidate. The others are shown inside the legacy wrapper until they are restyled. */
