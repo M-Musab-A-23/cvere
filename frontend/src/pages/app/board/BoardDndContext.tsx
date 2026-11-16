@@ -30,6 +30,10 @@ type Props = {
   children: ReactNode;
 };
 
+/** Near the left or right edge of the lanes, a dragged card scrolls them, so Interview and Decision
+ *  can be reached on a narrow panel. The lanes scroll sideways only; each lane scrolls by itself. */
+export const AUTO_SCROLL = { threshold: { x: 0.15, y: 0.1 }, acceleration: 14 } as const;
+
 // The motion spec's out curve, as the string the drop animation takes.
 const DROP_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -77,6 +81,7 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
       sensors={sensors}
       accessibility={accessibility}
       collisionDetection={laneCollision}
+      autoScroll={AUTO_SCROLL}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
