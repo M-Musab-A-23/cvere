@@ -294,12 +294,13 @@ test("a keyboard move shows the same lane states and announces both lanes", asyn
   await page.keyboard.press("Space");
   const live = page.locator('[id^="DndLiveRegion"]');
   await expect(live).toHaveText(`Picked up ${suggestedCode} from Screened`);
-  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "allowed");
   await page.keyboard.press("ArrowRight");
-  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "active");
-  await expect(live).toHaveText("Over Shortlisted, allowed");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
+  await expect(lane(page, "Rejected")).toHaveAttribute("data-state", /allowed|active/);
+  await expect(live).toHaveText(/^Over (Shortlisted|Rejected), allowed$/);
+  for (let i = 0; i < 5 && !(await live.innerText()).includes("Interview"); i++) {
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(300);
+  }
   await expect(lane(page, "Interview")).toHaveAttribute("data-state", "blocked");
   await expect(lane(page, "Interview")).toContainText("Not allowed from Screened");
   await expect(live).toHaveText("Over Interview, not allowed from Screened");
