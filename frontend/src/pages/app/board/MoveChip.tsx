@@ -15,7 +15,14 @@ export function MoveChip({ chip }: { chip: MoveChipState }) {
           : "border-tint-neutral-border bg-tint-neutral-bg text-ink-secondary"
       )}
     >
-      Drag to a lane
+      {chip.kind === "none" && "Drag to a lane"}
+      {chip.kind === "allowed" && (
+        <>
+          <span>{chip.from}</span>
+          <Icon name="arrow-right" size={16} className="shrink-0" />
+          <span>{chip.to}</span>
+        </>
+      )}
     </p>
   );
 }
