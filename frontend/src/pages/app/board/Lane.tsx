@@ -1,4 +1,5 @@
 import { forwardRef, useId, type HTMLAttributes, type ReactNode } from "react";
+import { Icon } from "../../../components/ui/Icon";
 import { cn } from "../../../utils/cn";
 import { EmptyLane } from "./EmptyLane";
 import type { LaneState } from "./laneState";
@@ -23,7 +24,7 @@ const STATE_CLASSES: Record<LaneState, string> = {
   source: "border-line-subtle",
   allowed: "border-dashed border-focus bg-tint-accent-bg",
   active: "-translate-y-1 border-solid border-focus bg-tint-accent-border shadow-card-hover",
-  blocked: "",
+  blocked: "border-line-subtle opacity-[0.45]",
 };
 
 /** One column of the board, shown as a lane: its title, its count and a scroll area for the cards.
@@ -56,13 +57,18 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
             {column.label}
           </h2>
           {subtitle && <p className="truncate text-label-s text-ink-secondary">{subtitle}</p>}
+          {state === "blocked" && (
+            <p className="flex items-center gap-1 text-label-s text-ink-secondary">
+              <Icon name="lock" size={16} className="shrink-0" />
+              Not allowed from {sourceLabel ?? "here"}
+            </p>
+          )}
         </div>
         <span className="rounded-full bg-overlay px-2 py-px text-label-s text-ink-muted">
           <span className="sr-only">Candidates: </span>
           {count}
         </span>
       </header>
-      {state === "blocked" && <p className="px-1 text-label-s text-ink-secondary">Not allowed from here</p>}
       {column.note && count > 0 && state !== "blocked" && <p className="px-1 text-label-s text-ink-muted">{column.note}</p>}
       {count === 0 ? (
         <EmptyLane filtered={filtered} note={column.note} />
