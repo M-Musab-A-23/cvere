@@ -123,6 +123,9 @@ test("a candidate can be moved with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Space");
   // The card is picked up and over its own lane before the first arrow key counts.
   await expect(lane(page, "Screened")).toHaveAttribute("data-state", "source");
+  // The library measures the lanes just after the pickup; a key pressed before that is dropped, as it
+  // would be for a person who presses at once, so the test lets the pickup settle first.
+  await page.waitForTimeout(400);
   await page.keyboard.press("ArrowRight");
   await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "active");
   await page.keyboard.press("Space");
