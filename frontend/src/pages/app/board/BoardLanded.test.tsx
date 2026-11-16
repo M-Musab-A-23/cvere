@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../../api.js";
@@ -87,7 +87,7 @@ describe("a moved card", () => {
     expect(await screen.findByText("CV-000001 was not moved: Application 1 is 'rejected'")).toBeInTheDocument();
     const back = screen.getByTestId("column-screened").querySelector('[data-card-id="1"]');
     expect(back).toBeInTheDocument();
-    expect(back).not.toHaveAttribute("data-flash");
+    await waitFor(() => expect(back).not.toHaveAttribute("data-flash"));
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
   });
 

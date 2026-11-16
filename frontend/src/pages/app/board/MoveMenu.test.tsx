@@ -26,10 +26,34 @@ describe("MoveMenu", () => {
     const menu = await screen.findByRole("menu", { name: "Move CV-000001 to" });
     expect(button).toHaveAttribute("aria-expanded", "true");
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent?.replace("Current", ""))).toEqual(["Applied", "Screened", "Shortlisted", "Rejected"]);
-    expect(items.filter((i) => i.getAttribute("aria-disabled") === "true").map((i) => i.textContent)).toEqual(["Applied", "ScreenedCurrent"]);
+    expect(items.map((i) => i.getAttribute("aria-label"))).toEqual(["Applied", "Screened", "Shortlisted", "Rejected"]);
+    expect(items.filter((i) => i.getAttribute("aria-disabled") === "true").map((i) => i.getAttribute("aria-label"))).toEqual(["Applied", "Screened"]);
     expect(within(menu).queryByRole("menuitem", { name: "Interview" })).not.toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: "Decision" })).not.toBeInTheDocument();
+  });
+
+  it("shows the same lane states as dragging: allowed, blocked with a lock and the reason, and the current lane", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Move CV-000001 to..." }));
+    const menu = await screen.findByRole("menu");
+    const item = (name: string) => within(menu).getByRole("menuitem", { name });
+    expect(item("Shortlisted")).toHaveAttribute("data-state", "allowed");
+    expect(item("Rejected")).toHaveAttribute("data-state", "allowed");
+    expect(item("Screened")).toHaveAttribute("data-state", "source");
+    expect(item("Screened")).toHaveAccessibleDescription("Current");
+    expect(item("Applied")).toHaveAttribute("data-state", "blocked");
+    expect(item("Applied")).toHaveAccessibleDescription("Not allowed from Screened");
+    expect(item("Applied").querySelector("svg")).toBeInTheDocument();
+    expect(item("Applied")).toHaveClass("opacity-[0.45]");
+  });
+
+  it("highlights the allowed lane that has focus like an active lane", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Move CV-000001 to..." }));
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Shortlisted" })).toHaveFocus());
+    expect(screen.getByRole("menuitem", { name: "Shortlisted" })).toHaveClass("focus:border-solid", "focus:border-focus", "focus:bg-tint-accent-border");
   });
 
   it("puts focus on the first lane that is allowed, and walks the allowed lanes with the arrow keys", async () => {
