@@ -34,6 +34,14 @@ export function DashboardProvider({ enabled, children }: { enabled: boolean; chi
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+const noop = () => undefined;
+
+/** Asks for the sidebar counts again after an action changes them. Outside the workspace (in a test
+ *  that renders one page) there is nothing to refresh. */
+export function useRefreshCounts(): () => void {
+  return useContext(Ctx)?.reload ?? noop;
+}
+
 export function useDashboardData(): DashboardState {
   const value = useContext(Ctx);
   if (!value) throw new Error("useDashboardData must be used inside DashboardProvider");
