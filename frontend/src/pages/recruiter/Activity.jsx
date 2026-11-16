@@ -18,7 +18,7 @@ export function actionLabel(action) {
 
 function EntityLink({ row }) {
   if (row.entity_type === "application" && row.entity_id) {
-    return <Link to={`/app/applications/${row.entity_id}`}>CV-{String(row.entity_id).padStart(6, "0")}</Link>;
+    return <Link to={`/app/candidates/${row.entity_id}`}>CV-{String(row.entity_id).padStart(6, "0")}</Link>;
   }
   if (row.job_id) return <Link to={`/app/jobs/${row.job_id}`}>{row.job_title || `Job ${row.job_id}`}</Link>;
   return <span className="muted">{row.entity_type}</span>;
