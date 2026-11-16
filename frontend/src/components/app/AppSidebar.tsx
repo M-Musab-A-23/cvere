@@ -21,7 +21,7 @@ export function AppSidebar({ user, counts, onSignOut, collapsed = false, classNa
   return (
     <aside
       className={cn(
-        "ds glass-panel flex h-full shrink-0 flex-col gap-[calc(var(--spacing-xs)/2)] overflow-y-auto px-ds-md py-ds-sm",
+        "ds glass-panel flex h-full shrink-0 flex-col [scrollbar-color:var(--color-border-strong)_transparent] [scrollbar-width:thin] gap-[calc(var(--spacing-xs)/2)] overflow-y-auto px-ds-md py-ds-sm",
         collapsed ? "w-[72px] items-center px-[10px]" : "w-[248px]",
         className
       )}
