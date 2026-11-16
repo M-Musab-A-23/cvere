@@ -21,21 +21,21 @@ export function AppSidebar({ user, counts, onSignOut, collapsed = false, classNa
   return (
     <aside
       className={cn(
-        "ds glass-panel flex h-full shrink-0 flex-col gap-[6px] overflow-y-auto px-ds-md py-[18px]",
+        "ds glass-panel flex h-full shrink-0 flex-col gap-[calc(var(--spacing-xs)/2)] overflow-y-auto px-ds-md py-ds-sm",
         collapsed ? "w-[72px] items-center px-[10px]" : "w-[248px]",
         className
       )}
     >
       <Logo size="sm" markOnly={collapsed} />
       {!collapsed && <p className="text-label-s text-ink-muted">Recruiter workspace</p>}
-      <nav aria-label="Workspace" className="mt-3 flex w-full flex-col gap-[6px]">
+      <nav aria-label="Workspace" className="mt-ds-xs flex w-full flex-col gap-[calc(var(--spacing-xs)/2)]">
         <NavGroup>
           {sections.map((section) => (
-            <div key={section.title} role="group" aria-label={section.title} className="flex flex-col gap-[6px]">
+            <div key={section.title} role="group" aria-label={section.title} className="flex flex-col gap-[calc(var(--spacing-xs)/2)]">
               {collapsed ? (
-                <span aria-hidden="true" className="mx-2 mt-2 h-px bg-line-subtle" />
+                <span aria-hidden="true" className="mx-2 mt-ds-xs h-px bg-line-subtle" />
               ) : (
-                <p aria-hidden="true" className="pb-1 pl-[10px] pt-3 font-mono text-overline text-ink-subtle">
+                <p aria-hidden="true" className="pb-0 pl-[10px] pt-ds-xs font-mono text-overline text-ink-subtle">
                   {section.title}
                 </p>
               )}
