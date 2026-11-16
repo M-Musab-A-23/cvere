@@ -79,13 +79,13 @@ describe("isBoardPath", () => {
 
 describe("isRestyledPath", () => {
   it("is true for the dashboard, the pipeline and a job board, with or without a trailing slash", () => {
-    for (const path of ["/app", "/app/", "/app/pipeline", "/app/jobs/7/board", "/app/jobs/7/board/", "/app/candidates/3", "/app/jobs", "/app/jobs/new", "/app/jobs/7", "/app/interviews", "/app/interviews/30", "/app/approvals", "/app/reviews"]) {
+    for (const path of ["/app", "/app/", "/app/pipeline", "/app/jobs/7/board", "/app/jobs/7/board/", "/app/candidates/3", "/app/jobs", "/app/jobs/new", "/app/jobs/7", "/app/interviews", "/app/interviews/30", "/app/approvals", "/app/reviews", "/app/fairness", "/app/users", "/app/retention", "/app/activity"]) {
       expect(isRestyledPath(path), path).toBe(true);
     }
   });
 
   it("is false for the pages not restyled yet", () => {
-    for (const path of ["/app/candidates", "/app/activity"]) {
+    for (const path of ["/app/candidates", "/app/unknown"]) {
       expect(isRestyledPath(path), path).toBe(false);
     }
   });
