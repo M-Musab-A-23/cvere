@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api.js";
-import { queueSummary } from "../QueueIndicator.jsx";
+import { queueSummary } from "../../utils/queue";
 
 const POLL_MS = 5000;
 
