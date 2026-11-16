@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import Alert from "../components/Alert.jsx";
-import { Loading } from "../components/Spinner.jsx";
+import { Callout } from "../components/ui/Callout.tsx";
 import { api, hasSessionHint, setAuthHandlers } from "../api.js";
 import { Redirect } from "../components/Redirect.tsx";
 
@@ -90,18 +89,22 @@ export function AuthProvider({ children }) {
 export function RequireAuth({ roles, children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <Loading />;
+  if (loading) {
+    return (
+      <p role="status" className="sr-only">
+        Loading
+      </p>
+    );
+  }
   if (!user) return <Redirect to="/login" state={{ from: location }} />;
   if (user.must_change_password && location.pathname !== "/change-password") {
     return <Redirect to="/change-password" state={{ from: location }} />;
   }
   if (roles && !roles.includes(user.role)) {
     return (
-      <main className="page page--narrow">
-        <Alert variant="error" title="You do not have access to this page">
-          Your role is {user.role}. Ask an administrator if you need more access.
-        </Alert>
-      </main>
+      <Callout tone="warning" title="You do not have access to this page" role="alert">
+        Your role is {user.role}. Ask an administrator if you need more access.
+      </Callout>
     );
   }
   return children ?? <Outlet />;
