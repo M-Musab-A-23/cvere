@@ -1,6 +1,7 @@
 import { Badge } from "../../../../../components/ui/Badge";
 import { level } from "./helpers";
 import type { Packet } from "./types";
+import { ScrollArea } from "../../../../../components/ui/ScrollArea";
 
 const TH = "px-ds-sm py-[10px] text-left text-label-s font-medium text-ink-muted";
 const TD = "px-ds-sm py-ds-sm align-top text-body-s text-ink-secondary";
@@ -9,7 +10,7 @@ const NUM = "text-right tabular-nums";
 /** CV level, each interviewer's level and the combined level of every dimension, side by side. */
 export function PacketTable({ packet }: { packet: Packet }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line-subtle">
+    <ScrollArea label="CV and interview levels, scrolls sideways" className="rounded-lg border border-line-subtle">
       <table aria-label="CV and interview levels" className="w-full min-w-[640px] border-collapse text-left">
         <thead>
           <tr className="border-b border-line-subtle bg-overlay">
@@ -73,6 +74,6 @@ export function PacketTable({ packet }: { packet: Packet }) {
           </tr>
         </tfoot>
       </table>
-    </div>
+    </ScrollArea>
   );
 }
