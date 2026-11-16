@@ -82,7 +82,7 @@ export function Modal({ open, title, onClose, children, className }: ModalProps)
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="focus-ring rounded-sm p-1 text-ink-muted hover:text-ink"
+            className="focus-ring inline-flex items-center justify-center rounded-sm p-1 text-ink-muted hover:text-ink max-sm:min-h-10 max-sm:min-w-10"
           >
             <Icon name="x" size={18} />
           </button>
