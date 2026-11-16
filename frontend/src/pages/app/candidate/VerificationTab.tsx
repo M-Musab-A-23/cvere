@@ -4,6 +4,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Callout } from "../../../components/ui/Callout";
 import { Skeleton } from "../../../components/ui/Skeleton";
+import { Table, TableBody, TableCell, TableHeadCell, TableHeader, TableRow } from "../../../components/ui/Table";
 import { formatDate } from "../../../utils/format.js";
 import useLoad from "../../../utils/useLoad.js";
 import { ClaimGroups } from "./ClaimGroups";
@@ -26,36 +27,32 @@ function RequestLog({ requests }: { requests: VerificationData["requests"] }) {
       {requests.length === 0 ? (
         <p className="m-0 mt-2 text-ink-muted">No outside request was made.</p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-left">
-            <thead>
-              <tr className="text-label-s text-ink-muted">
-                <th scope="col">Time</th>
-                <th scope="col">Check</th>
-                <th scope="col">Domain</th>
-                <th scope="col">Path</th>
-                <th scope="col">Status</th>
-                <th scope="col">ms</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((r, i) => (
-                <tr key={i}>
-                  <td>{formatDate(r.at)}</td>
-                  <td>{verifierLabel(r.verifier)}</td>
-                  <td>{r.domain}</td>
-                  <td>{r.path}</td>
-                  <td>
-                    {r.status ?? "failed"}
-                    {r.cached && " (cached)"}
-                    {r.error && <div className="text-ink-muted">{r.error}</div>}
-                  </td>
-                  <td>{r.elapsed_ms}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table caption="External requests made during verification" className="mt-2">
+          <TableHeader>
+            <TableHeadCell>Time</TableHeadCell>
+            <TableHeadCell>Check</TableHeadCell>
+            <TableHeadCell>Domain</TableHeadCell>
+            <TableHeadCell>Path</TableHeadCell>
+            <TableHeadCell>Status</TableHeadCell>
+            <TableHeadCell>ms</TableHeadCell>
+          </TableHeader>
+          <TableBody>
+            {requests.map((r, i) => (
+              <TableRow key={i}>
+                <TableCell>{formatDate(r.at)}</TableCell>
+                <TableCell>{verifierLabel(r.verifier)}</TableCell>
+                <TableCell>{r.domain}</TableCell>
+                <TableCell className="font-mono text-mono-s">{r.path}</TableCell>
+                <TableCell>
+                  {r.status ?? "failed"}
+                  {r.cached && " (cached)"}
+                  {r.error && <div className="text-ink-muted">{r.error}</div>}
+                </TableCell>
+                <TableCell>{r.elapsed_ms}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </details>
   );
