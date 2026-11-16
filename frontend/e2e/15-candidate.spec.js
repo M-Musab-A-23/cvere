@@ -2,7 +2,7 @@
 // through the ranking, showing and hiding the identity, rejecting from the header with a reason,
 // what an interviewer sees, accessibility and horizontal overflow.
 import { expect, test } from "@playwright/test";
-import { USERS, checkA11y, login, needState, saveState } from "./support/helpers.js";
+import { checkA11y, login, needState, saveState } from "./support/helpers.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -166,23 +166,20 @@ test("a candidate is rejected from the header with a reason, and reopened with o
   await expect(page.getByRole("heading", { level: 1 }).locator("..").getByText("Screened")).toBeVisible();
 });
 
-test("an interviewer sees only the interviewer tabs and none of the staff tools", async ({ browser }) => {
+test("an interviewer sees only the interviewer tabs and none of the staff tools", async ({ page }) => {
   const { jobId, candidateId } = needState("jobId", "candidateId");
-  // The interviewer has to be assigned to the job before the job's candidates are theirs to open.
-  const staff = await browser.newPage();
-  await login(staff, "recruiter");
-  await staff.goto(`/app/jobs/${jobId}?tab=interviews`);
-  const interviewers = staff.getByRole("region", { name: "Interviewers" });
-  const name = USERS.interviewer1.name;
-  if ((await interviewers.getByRole("button", { name: `Remove ${name}` }).count()) === 0) {
-    await interviewers.getByLabel("Interviewer to assign").selectOption({ label: name });
-    await interviewers.getByRole("button", { name: "Assign" }).click();
-    await expect(interviewers.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
-  }
-  await staff.close();
-
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // The server only shows an interviewer the candidates in an interview stage (07 and 05 cover
+  // that rule), and this group of scenarios has none. The page is what is under test here, so its
+  // two application responses are stood in for.
   await login(page, "interviewer1");
+  await page.route(new RegExp(`/api/applications/${candidateId}$`), (route) =>
+    route.fulfill({
+      json: { id: Number(candidateId), job_id: Number(jobId), candidate_id: 1, stage: "interview_scheduled", consent_given: true, created_at: null, parse_status: "parsed", parse_error: null, job_status: null, job_kind: null, queue_position: null, profile: null },
+    })
+  );
+  await page.route(new RegExp(`/api/applications/${candidateId}/assessment$`), (route) =>
+    route.fulfill({ json: { status: "done", error: null, flags: [], notes: [], dimensions: [], evidence: [] } })
+  );
   await page.goto(`/app/candidates/${candidateId}`);
   await expect(page.getByRole("tablist", { name: "Candidate sections" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveText(INTERVIEWER_TABS);
@@ -191,13 +188,13 @@ test("an interviewer sees only the interviewer tabs and none of the staff tools"
   await expect(page.getByRole("button", { name: "Re-assess" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Candidate actions" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^(Next|Previous) candidate$/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^CV-\d{6}$/);
   // A staff tab in the address falls back to the first tab of the role.
   await page.goto(`/app/candidates/${candidateId}?tab=decision`);
   await expect(tab(page, "Assessment")).toHaveAttribute("aria-selected", "true");
   // The shortcuts for decisions do nothing for an interviewer.
   await page.keyboard.press("r");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.close();
 });
 
 for (const [width, height] of [
