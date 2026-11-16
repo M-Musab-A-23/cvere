@@ -104,6 +104,8 @@ describe("BoardPage lanes", () => {
     renderBoard();
     const region = await screen.findByRole("region", { name: "Pipeline lanes" });
     expect(region).toHaveClass("overflow-x-auto");
+    // Positioned, so the screen-reader-only counts inside the lanes are clipped here and do not widen the panel.
+    expect(region).toHaveClass("relative");
     expect(region).toHaveAttribute("tabindex", "0");
   });
 
