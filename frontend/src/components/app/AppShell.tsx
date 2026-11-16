@@ -1,6 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { cn } from "../../utils/cn";
 import { AppSidebar } from "./AppSidebar";
 import { AppTopBar } from "./AppTopBar";
 import { Drawer } from "./Drawer";
@@ -17,15 +16,12 @@ type Props = {
   counts?: NavCounts;
   model: ModelStatus | null;
   onSignOut: () => void;
-  /** A page that has not been restyled yet. It sits on a light surface so its own colours stay
-   *  readable, and keeps the old stylesheet rules. Remove with the last such page. */
-  legacy?: boolean;
   children: ReactNode;
 };
 
 /** The staff workspace: the gradient page with the sidebar at the left, then a column with the
  *  top bar and one glass panel for the page. The panel scrolls inside itself, not the page. */
-export function AppShell({ user, counts, model, onSignOut, legacy = false, children }: Props) {
+export function AppShell({ user, counts, model, onSignOut, children }: Props) {
   const collapsed = useMediaQuery(COLLAPSE_QUERY);
   const drawerMode = useMediaQuery(DRAWER_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -60,9 +56,9 @@ export function AppShell({ user, counts, model, onSignOut, legacy = false, child
         <main
           id="main"
           tabIndex={-1}
-          className={cn("glass-panel min-h-0 flex-1 overflow-y-auto p-6 outline-none", !legacy && "ds")}
+          className="ds glass-panel min-h-0 flex-1 overflow-y-auto p-6 outline-none"
         >
-          {legacy ? <div className="app-legacy">{children}</div> : children}
+          {children}
         </main>
       </div>
     </div>
