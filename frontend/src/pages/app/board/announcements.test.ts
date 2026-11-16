@@ -15,10 +15,12 @@ describe("announcements", () => {
   });
 
   it("says a lane is allowed", () => {
+    const say = makeAnnouncements(CARDS, COLUMNS, MOVES);
     expect(say.onDragOver!({ ...active(shortlisted), ...over("screened") } as never)).toBe("Over Screened, allowed");
   });
 
   it("says a lane is not allowed and names where the card is from", () => {
+    const say = makeAnnouncements(CARDS, COLUMNS, MOVES);
     expect(say.onDragOver!({ ...active(shortlisted), ...over("rejected") } as never)).toBe("Over Rejected, not allowed from Shortlisted");
     expect(say.onDragOver!({ ...active(shortlisted), ...over("interview") } as never)).toBe("Over Interview, not allowed from Shortlisted");
   });
