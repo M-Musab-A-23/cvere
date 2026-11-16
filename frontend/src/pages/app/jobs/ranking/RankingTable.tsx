@@ -8,6 +8,7 @@ import { BandBar } from "../../candidate/BandBar";
 import { Explanation } from "../../candidate/Explanation";
 import type { RankItem } from "../../candidate/types";
 import { STAGES, TIERS, groupByTier, hasFlag, rankDisplay } from "./rankingHelpers";
+import { ScrollArea } from "../../../../components/ui/ScrollArea";
 
 const STABILITY_TONES: Record<string, BadgeTone> = { stable: "success", moderate: "neutral", sensitive: "warning" };
 const TH = "px-ds-sm py-[10px] text-left text-label-s font-medium text-ink-muted";
@@ -32,7 +33,7 @@ type Props = {
 export function RankingTable({ items, visible, selected, expanded, onToggleSelect, onToggleExpand, names = {} }: Props) {
   return (
     <div className="glass-card overflow-hidden p-0">
-      <div className="overflow-x-auto">
+      <ScrollArea label="Ranking, scrolls sideways">
         <table aria-describedby="ranking-help" aria-label="Ranking" className="w-full min-w-[960px] border-collapse text-left">
           <thead>
             <tr className="border-b border-line-subtle bg-overlay">
@@ -156,7 +157,7 @@ export function RankingTable({ items, visible, selected, expanded, onToggleSelec
             </tbody>
           ))}
         </table>
-      </div>
+      </ScrollArea>
     </div>
   );
 }

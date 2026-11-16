@@ -14,6 +14,7 @@ import { queueLabel } from "../../../../utils/queue";
 import useLoad from "../../../../utils/useLoad.js";
 import { STAGE_LABELS, STAGE_TONES, labelFor } from "../../candidate/constants";
 import { DEFAULT_SORT, nextSort, sortApplications, type ApplicationRow, type Sort, type SortKey } from "./sortApplications";
+import { ScrollArea } from "../../../../components/ui/ScrollArea";
 
 const POLL_MS = 5000;
 const IN_PROGRESS = ["pending", "running"];
@@ -88,7 +89,7 @@ export function ApplicationsList({ jobId }: { jobId: number }) {
         </Callout>
       )}
       <div className="glass-card overflow-hidden p-0">
-        <div className="overflow-x-auto">
+        <ScrollArea label="Applications, scrolls sideways">
           <table className="w-full min-w-[720px] border-collapse text-left">
             <caption className="sr-only">Applications, by blind code</caption>
             <thead>
@@ -135,7 +136,7 @@ export function ApplicationsList({ jobId }: { jobId: number }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </div>
     </section>
   );
