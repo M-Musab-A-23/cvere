@@ -24,15 +24,19 @@ const ALL = ["admin", "recruiter", "interviewer"] as const;
 const ADMIN = ["admin"] as const;
 
 const BOARD_PATH = /^\/app\/jobs\/[^/]+\/board\/?$/;
+const CANDIDATE_PATH = /^\/app\/candidates\/[^/]+\/?$/;
 
 /** True for the board of one job, /app/jobs/:jobId/board. */
 export const isBoardPath = (pathname: string) => BOARD_PATH.test(pathname);
 
-/** True for the pages that have the new look: the dashboard, the pipeline and the board of a job.
+/** True for the page of one candidate, /app/candidates/:applicationId. */
+export const isCandidatePath = (pathname: string) => CANDIDATE_PATH.test(pathname);
+
+/** True for the pages that have the new look: the dashboard, the pipeline, the board of a job and a candidate.
  *  The others are shown inside the legacy wrapper until stages 3 and 4 restyle them. */
 export function isRestyledPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "");
-  return path === "/app" || path === "/app/pipeline" || isBoardPath(path);
+  return path === "/app" || path === "/app/pipeline" || isBoardPath(path) || isCandidatePath(path);
 }
 
 /** The workspace navigation, in the order the sidebar shows it. An item whose page does not exist
@@ -63,7 +67,8 @@ export const NAV: readonly NavSection[] = [
         label: "Pipeline board",
         icon: "board",
         roles: STAFF,
-        active: (path) => path === "/app/pipeline" || isBoardPath(path),
+        // A candidate is opened from the board, so the board stays the current item.
+        active: (path) => path === "/app/pipeline" || isBoardPath(path) || isCandidatePath(path),
       },
       { id: "interviews", to: "/app/interviews", label: "Interviews", icon: "calendar", roles: ALL },
       { id: "reviews", to: "/app/reviews", label: "Review requests", icon: "message", roles: STAFF },
