@@ -24,24 +24,41 @@ export function useSceneEnabled(minWidth: number): boolean {
   );
 }
 
-/** Becomes true once the browser is idle after the page has loaded, so the 3D code is fetched
- *  after first paint and never competes with the content that is already visible. Stays false
- *  while `wanted` is false. */
+/** The 3D scene starts on the visitor's first movement (pointer, wheel, scroll, key or touch), or
+ *  this long after the page has loaded if there is none. Creating the WebGL renderer is heavy work
+ *  on the main thread; doing it before then would hold up a page that is already readable. */
+export const SCENE_FALLBACK_MS = 6000;
+const FIRST_MOVES = ["pointermove", "pointerdown", "wheel", "scroll", "keydown", "touchstart"] as const;
+
+/** Becomes true once the page has loaded, the browser is idle and the visitor has moved (or the
+ *  fallback time has passed), so the 3D code is fetched after first paint and never competes with
+ *  the content that is already visible. Stays false while `wanted` is false. */
 export function useAfterIdle(wanted: boolean): boolean {
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     if (!wanted) return;
     let handle = 0;
+    let timer = 0;
     let cancelled = false;
-    const run = () => {
-      const go = () => !cancelled && setIdle(true);
+    const go = () => !cancelled && setIdle(true);
+    const whenIdle = () => {
+      stop();
       if (typeof window.requestIdleCallback === "function") handle = window.requestIdleCallback(go, { timeout: 2000 });
       else handle = window.setTimeout(go, 300);
+    };
+    const stop = () => {
+      FIRST_MOVES.forEach((type) => window.removeEventListener(type, whenIdle));
+      window.clearTimeout(timer);
+    };
+    const run = () => {
+      FIRST_MOVES.forEach((type) => window.addEventListener(type, whenIdle, { once: true, passive: true }));
+      timer = window.setTimeout(whenIdle, SCENE_FALLBACK_MS);
     };
     if (document.readyState === "complete") run();
     else window.addEventListener("load", run, { once: true });
     return () => {
       cancelled = true;
+      stop();
       window.removeEventListener("load", run);
       if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
