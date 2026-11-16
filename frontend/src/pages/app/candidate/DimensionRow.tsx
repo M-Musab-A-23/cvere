@@ -27,7 +27,7 @@ export function DimensionRow({ dimension, defaultOpen = false }: { dimension: Di
           aria-expanded={open}
           aria-controls={panel}
           onClick={() => setOpen((o) => !o)}
-          className="focus-ring flex min-w-0 flex-1 items-start gap-2 rounded-sm text-left after:absolute after:inset-0 after:content-['']"
+          className="focus-ring flex min-w-0 flex-1 items-start gap-2 rounded-sm text-left after:absolute after:inset-0 after:content-[''] max-sm:min-h-10"
         >
           <Icon name={open ? "chevron-down" : "chevron-right"} size={16} className="mt-[2px] shrink-0 text-ink-muted" />
           <span className="flex min-w-0 flex-col gap-[2px]">
