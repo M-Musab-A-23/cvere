@@ -34,12 +34,13 @@ export const isCandidatePath = (pathname: string) => CANDIDATE_PATH.test(pathnam
 
 const JOB_PATH = /^\/app\/jobs(\/new|\/[^/]+)?$/;
 const INTERVIEW_PATH = /^\/app\/interviews(\/[^/]+)?$/;
+const RESTYLED = new Set(["/app", "/app/pipeline", "/app/approvals", "/app/reviews"]);
 
 /** True for the pages that have the new look: the dashboard, the pipeline, the jobs, the board of a
  *  job and a candidate. The others are shown inside the legacy wrapper until they are restyled. */
 export function isRestyledPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "");
-  return path === "/app" || path === "/app/pipeline" || JOB_PATH.test(path) || INTERVIEW_PATH.test(path) || isBoardPath(path) || isCandidatePath(path);
+  return RESTYLED.has(path) || JOB_PATH.test(path) || INTERVIEW_PATH.test(path) || isBoardPath(path) || isCandidatePath(path);
 }
 
 /** The workspace navigation, in the order the sidebar shows it. An item whose page does not exist
