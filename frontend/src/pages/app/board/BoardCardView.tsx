@@ -64,7 +64,8 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
       className={cn(
         "glass-card focus-ring relative flex min-w-0 flex-col p-4",
         dragging && "border-dashed border-focus bg-transparent shadow-none backdrop-blur-none hover:translate-y-0",
-        overlay && "cursor-grabbing shadow-card-hover",
+        overlay &&
+          "cursor-grabbing shadow-card-hover [transform:rotate(2deg)] hover:[transform:rotate(2deg)] motion-reduce:shadow-none motion-reduce:[transform:none] motion-reduce:hover:[transform:none]",
         className
       )}
       {...rest}
