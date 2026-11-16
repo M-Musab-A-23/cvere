@@ -45,7 +45,7 @@ test("recruiter invites both candidates and gets the invitation message", async 
   const { strongId, weakId } = needState("strongId", "weakId");
   await login(page, "recruiter");
   for (const id of [strongId, weakId]) {
-    await page.goto(`/app/applications/${id}`);
+    await page.goto(`/app/candidates/${id}`);
     await page.getByRole("tab", { name: "Interviews" }).click();
     await page.getByRole("button", { name: "Invite to this stage" }).click();
     const message = page.getByLabel("Invitation message");
@@ -86,7 +86,7 @@ test("recruiter sees the bookings", async ({ page }) => {
   await login(page, "recruiter");
   const bookings = {};
   for (const [key, id] of [["strongBooking", strongId], ["weakBooking", weakId]]) {
-    await page.goto(`/app/applications/${id}?tab=interviews`);
+    await page.goto(`/app/candidates/${id}?tab=interviews`);
     await page.getByRole("tab", { name: "Interviews" }).click();
     const link = page.getByRole("link", { name: "Open the interview page" });
     await expect(link).toBeVisible();
@@ -148,7 +148,7 @@ test("interviewers submit scorecards without seeing each other's first", async (
 test("the candidate's Interviews tab flags the disagreement", async ({ page }, testInfo) => {
   const { strongId, weakId } = needState("strongId", "weakId");
   await login(page, "recruiter");
-  await page.goto(`/app/applications/${strongId}`);
+  await page.goto(`/app/candidates/${strongId}`);
   await page.getByRole("tab", { name: "Interviews" }).click();
   const results = page.getByRole("region", { name: "Interview results" });
   const api = results.getByRole("row", { name: /API development/ });
@@ -156,7 +156,7 @@ test("the candidate's Interviews tab flags the disagreement", async ({ page }, t
   await expect(results.getByRole("row", { name: /Communication/ })).not.toContainText("Interviewers disagree");
   await checkA11y(page, testInfo, "candidate-interviews-tab");
 
-  await page.goto(`/app/applications/${weakId}`);
+  await page.goto(`/app/candidates/${weakId}`);
   await page.getByRole("tab", { name: "Interviews" }).click();
   await expect(page.getByRole("region", { name: "Interview results" })).not.toContainText("Interviewers disagree");
 });

@@ -12,7 +12,7 @@ function dayAhead(days) {
 }
 
 async function openDecisionTab(page, applicationId) {
-  await page.goto(`/app/applications/${applicationId}`);
+  await page.goto(`/app/candidates/${applicationId}`);
   await page.getByRole("tab", { name: "Decision" }).click();
   await expect(page.getByRole("heading", { name: "Decision packet" })).toBeVisible();
 }

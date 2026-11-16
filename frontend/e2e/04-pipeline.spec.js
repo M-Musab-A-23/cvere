@@ -46,7 +46,7 @@ test("shortlisting needs a reason only against the suggestion", async ({ page })
   await login(page, "recruiter");
   await page.goto(`/app/jobs/${jobId}?tab=ranking`);
   const rowOf = (id) =>
-    page.locator("table.ranking tbody tr").filter({ has: page.locator(`a[href$="/applications/${id}"]`) });
+    page.locator("table.ranking tbody tr").filter({ has: page.locator(`a[href$="/candidates/${id}"]`) });
   const actions = page.getByRole("group", { name: "Actions for selected candidates" });
 
   // The suggested candidate: no reason asked.
@@ -85,12 +85,12 @@ test("board and candidate page show the shortlisted candidates", async ({ page }
   await expect(shortlisted.getByRole("link", { name: `CV-${String(weakId).padStart(6, "0")}` })).toBeVisible();
   await checkA11y(page, testInfo, "board");
 
-  await page.goto(`/app/applications/${strongId}`);
+  await page.goto(`/app/candidates/${strongId}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await checkA11y(page, testInfo, "candidate-page");
 
   // The self-ID answers the weak candidate kept (03-self-id) are never shown to staff.
-  await page.goto(`/app/applications/${weakId}`);
+  await page.goto(`/app/candidates/${weakId}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/Under 25|Help us check our process/);
 });
