@@ -121,6 +121,8 @@ test("a candidate can be moved with the keyboard alone", async ({ page }) => {
   await openBoard(page);
   await card(page, suggestedCode).focus();
   await page.keyboard.press("Space");
+  // The card is picked up and over its own lane before the first arrow key counts.
+  await expect(lane(page, "Screened")).toHaveAttribute("data-state", "source");
   await page.keyboard.press("ArrowRight");
   await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "active");
   await page.keyboard.press("Space");
