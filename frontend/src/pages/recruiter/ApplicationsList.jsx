@@ -135,7 +135,7 @@ export default function ApplicationsList({ jobId }) {
                   <td>{row.coverage == null ? "–" : `${Math.round(row.coverage * 100)}%`}</td>
                   <td>{row.assessment_status === "done" ? row.flag_count : "–"}</td>
                   <td>
-                    <Link to={`/app/applications/${row.id}`}>Open</Link>{" "}
+                    <Link to={`/app/candidates/${row.id}`}>Open</Link>{" "}
                     {["failed", "partial"].includes(row.parse_status) && (
                       <Button
                         variant="secondary"
