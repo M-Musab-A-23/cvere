@@ -101,4 +101,9 @@ describe("Lane while a card is dragged", () => {
     expect(screen.getByText("Not allowed from Shortlisted")).toBeInTheDocument();
     expect(lane.querySelector("svg")).toBeInTheDocument();
   });
+
+  it("has no transition and no lift under reduced motion, only the colour states", () => {
+    render(<Lane column={screened} count={0} state="active" />);
+    expect(screen.getByTestId("column-screened")).toHaveClass("motion-reduce:transition-none", "motion-reduce:translate-y-0");
+  });
 });
