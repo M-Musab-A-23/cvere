@@ -63,7 +63,7 @@ test("an interviewer publishes availability", async ({ page }) => {
   await form.getByRole("textbox", { name: /^To/ }).fill("11:30");
   await form.getByLabel(/Cut this window/).check();
   await form.getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByText("2 slots published.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "2 slots published" })).toBeVisible();
 });
 
 test("both candidates book a slot on their status page", async ({ page }) => {

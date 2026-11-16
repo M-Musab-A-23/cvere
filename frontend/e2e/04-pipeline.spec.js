@@ -9,8 +9,8 @@ test("both CVs go through parse, assessment and ranking", async ({ page }, testI
   const { jobId } = needState("jobId");
   await login(page, "recruiter");
   await page.goto(`/app/jobs/${jobId}?tab=ranking`);
-  const table = page.locator("table.ranking");
-  const rows = table.locator("tbody tr").filter({ has: page.getByRole("checkbox") });
+  const table = page.getByRole("table", { name: "Ranking" });
+  const rows = table.locator("[data-rank-row]");
 
   // Parse, verification (off), assessment and ranking run in the background queue.
   await expect
@@ -30,7 +30,10 @@ test("both CVs go through parse, assessment and ranking", async ({ page }, testI
   await expect(rows.nth(0)).toContainText("Strong match");
   const weakRow = rows.nth(1);
   await expect(weakRow).not.toContainText("Strong match");
-  await expect(weakRow.locator(".badge").first()).toHaveText(/Possible match|Insufficient evidence|Unlikely match/);
+  // The tier column: the fourth cell of the row.
+  await expect(weakRow.getByRole("cell").nth(3)).toHaveText(/Possible match|Insufficient evidence|Unlikely match/);
+  // The ranking is grouped by tier, strong matches first.
+  await expect(table.locator("tbody[data-tier]").first()).toHaveAttribute("data-tier", "strong_match");
   await checkA11y(page, testInfo, "ranking-tab");
 
   const strongId = Number((await strongRow.getByRole("link").getAttribute("href")).split("/").pop());
@@ -38,7 +41,7 @@ test("both CVs go through parse, assessment and ranking", async ({ page }, testI
   saveState({ strongId, weakId });
 
   await page.getByRole("button", { name: /^Why .* is ranked here$/ }).first().click();
-  await expect(page.locator(".explain-row")).toBeVisible();
+  await expect(page.locator("[data-explain-row]")).toBeVisible();
 });
 
 test("shortlisting needs a reason only against the suggestion", async ({ page }) => {
@@ -46,7 +49,7 @@ test("shortlisting needs a reason only against the suggestion", async ({ page })
   await login(page, "recruiter");
   await page.goto(`/app/jobs/${jobId}?tab=ranking`);
   const rowOf = (id) =>
-    page.locator("table.ranking tbody tr").filter({ has: page.locator(`a[href$="/candidates/${id}"]`) });
+    page.locator("[data-rank-row]").filter({ has: page.locator(`a[href$="/candidates/${id}"]`) });
   const actions = page.getByRole("group", { name: "Actions for selected candidates" });
 
   // The suggested candidate: no reason asked.

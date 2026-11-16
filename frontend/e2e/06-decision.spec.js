@@ -73,6 +73,8 @@ test("another admin approves, and the offer is sent", async ({ page }, testInfo)
   await expect(offer).toContainText(`proposed by ${USERS.admin.name}`);
   await checkA11y(page, testInfo, "approvals");
   await offer.getByRole("button", { name: "Approve the offer" }).click();
+  const approve = page.getByRole("dialog", { name: /^Approve the offer for / });
+  await approve.getByRole("button", { name: "Approve the offer" }).click();
   await expect(page.getByText("No offers are waiting")).toBeVisible();
 
   await openDecisionTab(page, strongId);
