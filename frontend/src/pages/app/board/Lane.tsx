@@ -14,6 +14,16 @@ type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
   children?: ReactNode;
 };
 
+// One entry per state. Every lane has the same 2px border, so a state only changes its colour and
+// style and the lanes never change size. Colours come from the design tokens.
+const STATE_CLASSES: Record<LaneState, string> = {
+  idle: "border-line-subtle",
+  source: "border-line-subtle",
+  allowed: "",
+  active: "",
+  blocked: "",
+};
+
 /** One column of the board, shown as a lane: its title, its count and a scroll area for the cards.
  *  The lane scrolls inside itself, so a long column never makes the page scroll. Extra props and
  *  the ref go to the root, where the drop target attaches. */
@@ -30,11 +40,9 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
       data-state={state}
       data-testid={`column-${column.key}`}
       className={cn(
-        "flex max-h-full min-h-[220px] min-w-[232px] flex-1 basis-[232px] flex-col gap-ds-xs rounded-card border border-line-subtle bg-overlay p-[10px]",
-        "transition-[opacity,border-color,background-color] duration-fast ease-out motion-reduce:transition-none",
-        state === "allowed" && "border-dashed border-focus",
-        state === "active" && "border-solid border-focus bg-glass",
-        state === "blocked" && "opacity-50",
+        "flex max-h-full min-h-[220px] min-w-[232px] flex-1 basis-[232px] flex-col gap-ds-xs rounded-card border-2 bg-overlay p-2",
+        "transition-[opacity,border-color,background-color,transform,box-shadow] duration-fast ease-out motion-reduce:transition-none",
+        STATE_CLASSES[state],
         className
       )}
       {...rest}
