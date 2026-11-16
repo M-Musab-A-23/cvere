@@ -61,3 +61,18 @@ describe("EmptyLane", () => {
     expect(screen.queryByText("Some note")).not.toBeInTheDocument();
   });
 });
+
+describe("Lane while a card is dragged", () => {
+  it("shows an allowed lane with a dashed accent border, a tint and the subtitle", () => {
+    render(<Lane column={screened} count={0} state="allowed" />);
+    const lane = screen.getByTestId("column-screened");
+    expect(lane).toHaveAttribute("data-state", "allowed");
+    expect(lane).toHaveClass("border-2", "border-dashed", "border-focus", "bg-tint-accent-bg");
+    expect(screen.getByText("Drop here to move")).toBeInTheDocument();
+  });
+
+  it("shows no subtitle when nothing is dragged", () => {
+    render(<Lane column={screened} count={0} />);
+    expect(screen.queryByText("Drop here to move")).not.toBeInTheDocument();
+  });
+});
