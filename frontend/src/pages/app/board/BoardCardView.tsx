@@ -17,13 +17,15 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   overlay?: boolean;
   /** The "Move to..." menu. */
   actions?: ReactNode;
+  /** A line under the code, used by the copy that follows the pointer. */
+  chip?: ReactNode;
 };
 
 /** A candidate on the board (Figma "Board card"). It shows the blinded code, never the name. The
  *  code is a link to the candidate page. Extra props go to the root so a drag library can attach
  *  its handlers and ref. */
 export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCardView(
-  { card, subLabel, dragging, sourceLabel, overlay, actions, className, ...rest },
+  { card, subLabel, dragging, sourceLabel, overlay, actions, chip, className, ...rest },
   ref
 ) {
   const fit = card.fit_adjusted == null ? "-" : String(Math.round(card.fit_adjusted));
@@ -41,6 +43,7 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
         </Link>
         {actions}
       </div>
+      {chip}
       <CardBadges card={card} subLabel={subLabel} subTone={card.stage === "interviewed" ? "success" : "info"} />
       <dl className="m-0 flex flex-wrap gap-x-ds-md gap-y-1">
         <Stat label="Fit" value={fit} />
