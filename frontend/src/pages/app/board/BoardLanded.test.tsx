@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../../api.js";
+import { ApiError, api } from "../../../api.js";
 import { ToastProvider } from "../../../components/ui/Toast";
 import BoardPage from "./BoardPage";
 import { CARDS, board } from "./testData";
@@ -71,5 +71,17 @@ describe("a moved card", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("returns without an outline, with the server's message, when the move is refused", async () => {
+    vi.spyOn(api, "decide").mockRejectedValue(new ApiError("Application 1 is 'rejected'", 409));
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000001" });
+    drop(1, "shortlisted");
+    expect(await screen.findByText("CV-000001 was not moved: Application 1 is 'rejected'")).toBeInTheDocument();
+    const back = screen.getByTestId("column-screened").querySelector('[data-card-id="1"]');
+    expect(back).toBeInTheDocument();
+    expect(back).not.toHaveAttribute("data-flash");
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
   });
 });
