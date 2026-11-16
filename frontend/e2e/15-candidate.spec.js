@@ -101,7 +101,8 @@ test("J and K move to the next and the previous candidate in the ranking", async
   await expect(page).not.toHaveURL(new RegExp(`/candidates/${candidateId}`));
   // The tab stays selected on the next candidate.
   await expect(page).toHaveURL(/\?tab=assessment$/);
-  expect((await place())[0]).toBe(forward ? at + 1 : at - 1);
+  // The page fades out the old candidate first, so wait for the new place instead of reading it once.
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`Ranking · ${forward ? at + 1 : at - 1} of ${total}`);
   await page.keyboard.press(forward ? "k" : "j");
   await expect(page).toHaveURL(new RegExp(`/candidates/${candidateId}\\?tab=assessment$`));
   // The buttons do the same for the mouse.
