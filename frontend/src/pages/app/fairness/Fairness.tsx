@@ -14,7 +14,7 @@ function HowToRead() {
   return (
     <details className="glass-card p-ds-md">
       <summary className="focus-ring cursor-pointer rounded-sm text-label-m text-ink">How to read this page</summary>
-      <ul className="m-0 mt-ds-xs flex flex-col gap-1 pl-5 text-body-s text-ink-secondary">
+      <ul className="m-0 list-disc mt-ds-xs flex flex-col gap-1 pl-5 text-body-s text-ink-secondary">
         <li>Only candidates who chose to answer are included, and only in totals. No one here can see any candidate&apos;s answers.</li>
         <li>
           <strong className="text-ink">Rate</strong> is selected divided by considered. Candidates still waiting at a step are not counted.

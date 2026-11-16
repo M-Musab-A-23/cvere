@@ -121,7 +121,7 @@ export function ScorecardForm({ bookingId, dimensions, saved, kitId, onSubmitted
       <Textarea label="Summary" rows={4} disabled={locked} value={card.summary} onChange={(e) => change({ summary: e.target.value })} />
       {warning && (
         <Callout tone="warning" title={warning.message ?? "Check the wording before you submit"} role="alert">
-          <ul className="m-0 mt-1 pl-5">
+          <ul className="m-0 list-disc mt-1 pl-5">
             {warning.warnings.map((w) => (
               <li key={`${w.where}-${w.term}`}>
                 {w.where}: &ldquo;{w.term}&rdquo; ({w.kind})

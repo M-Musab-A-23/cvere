@@ -84,7 +84,7 @@ export function KitView({ kit, onSave, showAnchors = false }: Props) {
       {kit.notes && kit.notes.length > 0 && (
         <details className="text-body-s text-ink-secondary">
           <summary className="focus-ring cursor-pointer rounded-sm text-label-m text-ink">Notes on this kit ({kit.notes.length})</summary>
-          <ul className="mt-2">
+          <ul className="mt-2 list-disc pl-5">
             {kit.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
