@@ -214,7 +214,7 @@ export default function CandidatePage() {
     (step) => {
       const at = order.indexOf(Number(applicationId));
       const next = order[at + step];
-      if (at >= 0 && next != null) navigate(`/app/applications/${next}${params.get("tab") ? `?tab=${params.get("tab")}` : ""}`);
+      if (at >= 0 && next != null) navigate(`/app/candidates/${next}${params.get("tab") ? `?tab=${params.get("tab")}` : ""}`);
     },
     [order, applicationId, navigate, params]
   );
