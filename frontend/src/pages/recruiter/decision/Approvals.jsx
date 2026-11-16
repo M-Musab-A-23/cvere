@@ -35,7 +35,7 @@ function Pending({ item, ownId, onDone }) {
     <article className="card stack" aria-label={`Offer for ${item.label}`}>
       <div className="row-between">
         <h2>
-          <Link to={`/app/applications/${item.application_id}?tab=decision`}>{item.candidate}</Link>{" "}
+          <Link to={`/app/candidates/${item.application_id}?tab=decision`}>{item.candidate}</Link>{" "}
           <span className="muted">({item.label})</span>
         </h2>
         {item.against_panel && <span className="badge badge--warn">Against panel</span>}
