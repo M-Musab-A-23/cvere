@@ -1,0 +1,21 @@
+import { Icon } from "../../../components/ui/Icon";
+import { cn } from "../../../utils/cn";
+import type { MoveChipState } from "./chip";
+
+/** The chip under the code on the dragged card: where the card would go if it were dropped now. */
+export function MoveChip({ chip }: { chip: MoveChipState }) {
+  return (
+    <p
+      data-testid="move-chip"
+      data-kind={chip.kind}
+      className={cn(
+        "m-0 flex w-fit max-w-full items-center gap-1 rounded-full border px-2 py-px text-label-s",
+        chip.kind === "allowed"
+          ? "border-tint-accent-border bg-tint-accent-bg text-ink"
+          : "border-tint-neutral-border bg-tint-neutral-bg text-ink-secondary"
+      )}
+    >
+      Drag to a lane
+    </p>
+  );
+}
