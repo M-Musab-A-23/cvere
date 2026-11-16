@@ -12,9 +12,11 @@ type DragState = {
   dragging: Card | null;
   /** The server's moves, which decide whether a lane takes the card. */
   moves: readonly Move[];
+  /** The name of the lane the dragged card came from, or null. */
+  sourceLabel: string | null;
 };
 
-const Ctx = createContext<DragState>({ dragging: null, moves: [] });
+const Ctx = createContext<DragState>({ dragging: null, moves: [], sourceLabel: null });
 
 /** What the lanes need to know while a card is in the air. */
 export const useDragState = () => useContext(Ctx);
@@ -38,7 +40,10 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   const reduce = useReducedMotion();
   const [dragging, setDragging] = useState<Card | null>(null);
   const byId = useMemo(() => new Map(cards.map((c) => [c.application_id, c])), [cards]);
-  const state = useMemo(() => ({ dragging, moves }), [dragging, moves]);
+  const state = useMemo(() => {
+    const source = dragging ? columns.find((c) => c.stages.includes(dragging.stage)) : undefined;
+    return { dragging, moves, sourceLabel: source?.label ?? null };
+  }, [dragging, moves, columns]);
   const accessibility = useMemo(
     () => ({ announcements: makeAnnouncements(cards, columns, moves), screenReaderInstructions: instructions }),
     [cards, columns, moves]
