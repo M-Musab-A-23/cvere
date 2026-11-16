@@ -19,6 +19,12 @@ vi.mock("@dnd-kit/core", async (original) => {
   };
 });
 
+const motion = vi.hoisted(() => ({ reduce: false }));
+vi.mock("motion/react", async (original) => ({
+  ...(await original<typeof import("motion/react")>()),
+  useReducedMotion: () => motion.reduce,
+}));
+
 const drop = (id: number, over: string) => act(() => dnd.props!.onDragEnd({ active: { id }, over: { id: over } }));
 const scrollIntoView = vi.fn();
 
@@ -83,5 +89,18 @@ describe("a moved card", () => {
     expect(back).toBeInTheDocument();
     expect(back).not.toHaveAttribute("data-flash");
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it("is scrolled into view at once under reduced motion", async () => {
+    motion.reduce = true;
+    try {
+      vi.spyOn(api, "decide").mockResolvedValue({});
+      renderBoard();
+      await screen.findByRole("group", { name: "CV-000001" });
+      drop(1, "shortlisted");
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "nearest", inline: "nearest" });
+    } finally {
+      motion.reduce = false;
+    }
   });
 });
