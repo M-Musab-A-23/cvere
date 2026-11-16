@@ -1,9 +1,9 @@
-import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { useReducedMotion } from "motion/react";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { duration } from "../../../motion";
 import { instructions, makeAnnouncements } from "./announcements";
-import { BoardCardView } from "./BoardCardView";
+import { DragOverlayCard } from "./DragOverlayCard";
 import { laneCollision, useBoardSensors } from "./dnd";
 import type { Card, Column, Move } from "./types";
 
@@ -39,6 +39,7 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   const sensors = useBoardSensors();
   const reduce = useReducedMotion();
   const [dragging, setDragging] = useState<Card | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
   const byId = useMemo(() => new Map(cards.map((c) => [c.application_id, c])), [cards]);
   const state = useMemo(() => {
     const source = dragging ? columns.find((c) => c.stages.includes(dragging.stage)) : undefined;
@@ -50,15 +51,20 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   );
 
   const onDragStart = useCallback(({ active }: DragStartEvent) => setDragging(byId.get(Number(active.id)) ?? null), [byId]);
+  const onDragOver = useCallback(({ over }: DragOverEvent) => setOverKey(over ? String(over.id) : null), []);
   const onDragEnd = useCallback(
     ({ active, over }: DragEndEvent) => {
       const card = byId.get(Number(active.id));
       setDragging(null);
+      setOverKey(null);
       if (card && over) onDrop(card, String(over.id));
     },
     [byId, onDrop]
   );
-  const onDragCancel = useCallback(() => setDragging(null), []);
+  const onDragCancel = useCallback(() => {
+    setDragging(null);
+    setOverKey(null);
+  }, []);
 
   return (
     <DndContext
@@ -66,12 +72,13 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
       accessibility={accessibility}
       collisionDetection={laneCollision}
       onDragStart={onDragStart}
+      onDragOver={onDragOver}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
       <Ctx.Provider value={state}>{children}</Ctx.Provider>
       <DragOverlay dropAnimation={reduce ? null : { duration: duration.base * 1000, easing: DROP_EASING }}>
-        {dragging ? <BoardCardView card={dragging} overlay /> : null}
+        {dragging ? <DragOverlayCard card={dragging} overKey={overKey} columns={columns} moves={moves} /> : null}
       </DragOverlay>
     </DndContext>
   );
