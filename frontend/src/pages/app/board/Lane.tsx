@@ -7,6 +7,8 @@ import type { Column } from "./types";
 type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
   column: Column;
   state?: LaneState;
+  /** The lane the dragged card came from, for the words of the drag states. */
+  sourceLabel?: string;
   /** How many cards the lane holds (after the filters). */
   count: number;
   /** True when a filter is hiding every card the lane has. */
@@ -28,7 +30,7 @@ const STATE_CLASSES: Record<LaneState, string> = {
  *  The lane scrolls inside itself, so a long column never makes the page scroll. Extra props and
  *  the ref go to the root, where the drop target attaches. */
 export const Lane = forwardRef<HTMLElement, Props>(function Lane(
-  { column, state = "idle", count, filtered, children, className, ...rest },
+  { column, state = "idle", sourceLabel, count, filtered, children, className, ...rest },
   ref
 ) {
   const headingId = useId();

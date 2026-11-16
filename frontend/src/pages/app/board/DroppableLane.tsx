@@ -10,8 +10,8 @@ type Props = Omit<ComponentProps<typeof Lane>, "state" | "ref">;
  *  the keyboard can reach a lane the card cannot go to and say why; dropping there does nothing.
  *  The lane the card is in stays a target, so a card can be put back where it was. */
 export function DroppableLane({ column, ...rest }: Props) {
-  const { dragging, moves } = useDragState();
+  const { dragging, moves, sourceLabel } = useDragState();
   const { setNodeRef, isOver } = useDroppable({ id: column.key });
   const state = laneStateFor(dragging, column, moves, isOver);
-  return <Lane ref={setNodeRef} column={column} state={state} {...rest} />;
+  return <Lane ref={setNodeRef} column={column} state={state} sourceLabel={sourceLabel ?? undefined} {...rest} />;
 }
