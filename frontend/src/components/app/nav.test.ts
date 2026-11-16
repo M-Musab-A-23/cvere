@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBoardPath, isRestyledPath, navFor } from "./nav";
+import { isBoardPath, navFor } from "./nav";
 
 const labels = (role: string) => navFor(role).flatMap((s) => s.items.map((i) => i.label));
 
@@ -74,19 +74,5 @@ describe("isBoardPath", () => {
     expect(isBoardPath("/app/jobs/7")).toBe(false);
     expect(isBoardPath("/app/jobs/7/board/extra")).toBe(false);
     expect(isBoardPath("/app/jobs/board")).toBe(false);
-  });
-});
-
-describe("isRestyledPath", () => {
-  it("is true for the dashboard, the pipeline and a job board, with or without a trailing slash", () => {
-    for (const path of ["/app", "/app/", "/app/pipeline", "/app/jobs/7/board", "/app/jobs/7/board/", "/app/candidates/3", "/app/jobs", "/app/jobs/new", "/app/jobs/7", "/app/interviews", "/app/interviews/30", "/app/approvals", "/app/reviews", "/app/fairness", "/app/users", "/app/retention", "/app/activity"]) {
-      expect(isRestyledPath(path), path).toBe(true);
-    }
-  });
-
-  it("is false for the pages not restyled yet", () => {
-    for (const path of ["/app/candidates", "/app/unknown"]) {
-      expect(isRestyledPath(path), path).toBe(false);
-    }
   });
 });
