@@ -11,13 +11,15 @@ type Props = {
   icon?: IconName;
   /** Opens the source in a new tab when it is a web address. */
   href?: string;
+  /** Let a long source and detail wrap onto more lines instead of ending in an ellipsis. */
+  wrap?: boolean;
   className?: string;
 };
 
 /** One verifier result. Unverifiable is neutral, never negative. */
-export function EvidenceItem({ source, detail, verdict, icon = "code", href, className }: Props) {
+export function EvidenceItem({ source, detail, verdict, icon = "code", href, wrap = false, className }: Props) {
   return (
-    <div className={cn("glass-card flex min-h-[60px] items-center gap-ds-sm px-5 py-ds-sm", className)}>
+    <div className={cn("glass-card flex min-h-[60px] items-center gap-ds-sm px-5 py-ds-sm", wrap && "items-start", className)}>
       <span className="flex shrink-0 rounded-[10px] bg-overlay p-2 text-ink-secondary">
         <Icon name={icon} size={16} />
       </span>
@@ -27,15 +29,15 @@ export function EvidenceItem({ source, detail, verdict, icon = "code", href, cla
             href={href}
             target="_blank"
             rel="noreferrer noopener"
-            className="focus-ring truncate rounded-sm font-mono text-mono-s text-ink no-underline hover:underline"
+            className={cn("focus-ring rounded-sm font-mono text-mono-s text-ink no-underline hover:underline", wrap ? "break-all" : "truncate")}
           >
             {source}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
-          <p className="truncate font-mono text-mono-s text-ink">{source}</p>
+          <p className={cn("font-mono text-mono-s text-ink", wrap ? "break-words" : "truncate")}>{source}</p>
         )}
-        <p className="truncate text-label-s text-ink-muted">{detail}</p>
+        <p className={cn("text-label-s text-ink-muted", !wrap && "truncate")}>{detail}</p>
       </div>
       <VerdictBadge verdict={verdict} />
     </div>
