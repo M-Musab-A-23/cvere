@@ -69,3 +69,61 @@ export type StageDraft = {
 };
 
 export type Person = { id: number; full_name: string; email?: string };
+
+export type StageInfo = {
+  id: number;
+  name: string;
+  position: number;
+  duration_minutes: number;
+  dimension_keys: string[];
+  interviewers: Person[];
+};
+
+export type Invitation = { id: number; invited_by: string };
+
+export type StageEntry = { stage: StageInfo; invitation: Invitation | null; kit: Kit | null };
+
+export type ApplicationInterviews = { stage: string; stages: StageEntry[] };
+
+export type Booking = {
+  id: number;
+  stage_id: number;
+  stage: string;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+  duration_minutes: number;
+};
+
+export type ResultPerson = { interviewer: string; stage: string; level: number | null; notes?: string };
+
+export type ResultDimension = {
+  key: string;
+  name: string;
+  cv_level: number | null;
+  mean: number | null;
+  spread: number;
+  disagree: boolean;
+  interview: ResultPerson[];
+  not_assessed: ResultPerson[];
+};
+
+export type ResultRecommendation = {
+  scorecard_id: number;
+  interviewer: string;
+  stage: string;
+  kit_version?: number | null;
+  recommendation: Recommendation;
+  summary?: string | null;
+  lint_warnings?: unknown[];
+};
+
+export type InterviewResultsData = {
+  note: string;
+  bookings: Booking[];
+  dimensions: ResultDimension[];
+  recommendations: ResultRecommendation[];
+  pending: Array<{ booking_id: number; stage: string; interviewer: string }>;
+};
+
+export type OpenSlot = { id: number; starts_at: string; ends_at: string; interviewer: string; booking?: unknown };
