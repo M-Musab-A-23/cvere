@@ -21,7 +21,7 @@ type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
 const STATE_CLASSES: Record<LaneState, string> = {
   idle: "border-line-subtle",
   source: "border-line-subtle",
-  allowed: "",
+  allowed: "border-dashed border-focus bg-tint-accent-bg",
   active: "",
   blocked: "",
 };
@@ -34,6 +34,7 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
   ref
 ) {
   const headingId = useId();
+  const subtitle = state === "allowed" ? "Drop here to move" : null;
   return (
     <section
       ref={ref}
@@ -50,9 +51,12 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
       {...rest}
     >
       <header className="flex items-center justify-between gap-2 px-1">
-        <h2 id={headingId} className="text-label-m text-ink">
-          {column.label}
-        </h2>
+        <div className="min-w-0">
+          <h2 id={headingId} className="text-label-m text-ink">
+            {column.label}
+          </h2>
+          {subtitle && <p className="truncate text-label-s text-ink-secondary">{subtitle}</p>}
+        </div>
         <span className="rounded-full bg-overlay px-2 py-px text-label-s text-ink-muted">
           <span className="sr-only">Candidates: </span>
           {count}
