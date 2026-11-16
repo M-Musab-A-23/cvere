@@ -58,7 +58,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, idBase, classNam
             onClick={() => onChange(t.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "focus-ring relative shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-label-m transition-colors duration-fast ease-out",
+              "focus-ring relative shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-label-m transition-colors duration-fast ease-out max-sm:min-h-10",
               selected ? "text-ink-on-action" : "text-ink-muted hover:text-ink"
             )}
           >
