@@ -335,18 +335,35 @@ test("at 1440px the scroll buttons appear and reveal the Decision lane", async (
   await expect(right).toBeVisible({ timeout: 10_000 });
 });
 
+// A browser window loses height to tabs and bars, so the sidebar is checked at the page heights
+// people really have. Below 860px it may scroll (thin scrollbar); 1366x768 is shown for that case.
 for (const [width, height] of [
-  [1920, 1080],
-  [1440, 900],
+  [1920, 930],
+  [1440, 860],
 ]) {
   test(`the sidebar needs no scrollbar at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await login(page, "admin");
     await page.goto("/app");
-    const sizes = await page.locator("aside").first().evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    const aside = page.locator("aside").first();
+    const sizes = await aside.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+    // The user card stays at the bottom of the panel.
+    const card = await aside.locator("> div").last().boundingBox();
+    const panel = await aside.boundingBox();
+    expect(panel.y + panel.height - (card.y + card.height)).toBeLessThan(24);
   });
 }
+
+test("the sidebar at 1366x768 keeps the user card reachable and may scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await login(page, "admin");
+  await page.goto("/app");
+  const aside = page.locator("aside").first();
+  await expect(aside.getByRole("button", { name: "Sign out" })).toBeAttached();
+  await aside.getByRole("button", { name: "Sign out" }).scrollIntoViewIfNeeded();
+  await expect(aside.getByRole("button", { name: "Sign out" })).toBeInViewport();
+});
 
 test("the board has no accessibility violations while a card is being dragged", async ({ page }, testInfo) => {
   const { suggestedCode } = needState("suggestedCode");
