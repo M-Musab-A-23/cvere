@@ -4,7 +4,6 @@ import { Callout } from "../../../components/ui/Callout";
 import { ReasonModal } from "../../../components/ui/Modal";
 import { STAFF, useAuth } from "../../../auth/AuthContext.jsx";
 import VerificationTab from "./VerificationTab";
-import DecisionTab from "../../recruiter/decision/DecisionTab.jsx";
 import NotesTab from "../../recruiter/candidate/NotesTab.jsx";
 import TimelineTab from "../../recruiter/candidate/TimelineTab.jsx";
 import { reasonPrompt } from "../board/moves";
@@ -18,6 +17,7 @@ import { CandidateSkeleton } from "./CandidateSkeleton";
 import { CandidateTabs } from "./CandidateTabs";
 import { CandidateTitle } from "./CandidateTitle";
 import { CvTab } from "./tabs/CvTab";
+import { DecisionTab } from "./tabs/decision/DecisionTab";
 import { InterviewsTab } from "./tabs/interviews/InterviewsTab";
 import { IdentityControl } from "./IdentityControl";
 import { OverviewTab } from "./OverviewTab";
@@ -140,9 +140,7 @@ export default function CandidatePage() {
         );
       case "decision":
         return (
-          <LegacyPanel>
-            <DecisionTab applicationId={applicationId} onChange={afterDecision} />
-          </LegacyPanel>
+          <DecisionTab applicationId={applicationId} onChange={afterDecision} />
         );
       case "notes":
         return (
