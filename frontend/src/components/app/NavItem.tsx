@@ -40,7 +40,7 @@ export function NavItem({ to, label, icon, count, end, collapsed = false, active
   const name = count === undefined ? label : `${label}, ${count}`;
   const classes = (isActive: boolean) =>
     cn(
-      "focus-ring group relative flex h-9 items-center gap-[10px] rounded-[10px] px-[10px] py-2 no-underline [@media(max-height:800px)]:h-8 [@media(max-height:800px)]:py-1",
+      "focus-ring group relative flex h-9 items-center gap-[10px] rounded-[10px] px-[10px] py-2 no-underline [@media(max-height:1000px)]:h-8 [@media(max-height:1000px)]:py-1",
       "transition-colors duration-fast ease-out",
       collapsed && "justify-center px-0",
       isActive ? "text-ink-on-accent" : "text-ink-secondary hover:bg-overlay hover:text-ink",
