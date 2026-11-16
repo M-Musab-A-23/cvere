@@ -7,7 +7,7 @@ import { useVerificationData } from "./useVerificationData";
 
 type Props = {
   applicationId: string;
-  application: Application | undefined;
+  application: Application | null | undefined;
   result: Assessment | null | undefined;
   rankItem: RankItem | undefined;
   tier: string | null | undefined;
