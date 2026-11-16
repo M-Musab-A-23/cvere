@@ -56,17 +56,11 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
   });
 
-  it("puts a page that is not restyled yet on the light surface", () => {
+  it("puts every page on the design system panel", () => {
     viewport(1440);
-    const { container } = render(
-      <MemoryRouter>
-        <AppShell user={{ name: "Sara Khan", role: "admin" }} model={null} onSignOut={() => undefined} legacy>
-          <p>Old page</p>
-        </AppShell>
-      </MemoryRouter>
-    );
-    expect(container.querySelector(".app-legacy")).toContainElement(screen.getByText("Old page"));
-    expect(screen.getByRole("main").className).not.toContain("ds");
+    renderShell();
+    expect(screen.getByRole("main").className).toContain("ds");
+    expect(document.querySelector(".app-legacy")).toBeNull();
   });
 
   it("keeps the full sidebar and no menu button above 1024px", () => {
