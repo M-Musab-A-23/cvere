@@ -57,6 +57,13 @@ describe("BoardCardView", () => {
     expect(screen.getByTestId("drag-slot")).toHaveTextContent("From Shortlisted");
   });
 
+  it("tilts the copy that follows the pointer and raises it, with neither under reduced motion", () => {
+    renderCard({ overlay: true });
+    const root = document.querySelector("[data-card-id]") as HTMLElement;
+    expect(root).toHaveClass("cursor-grabbing", "shadow-card-hover", "[transform:rotate(2deg)]");
+    expect(root).toHaveClass("motion-reduce:shadow-none", "motion-reduce:[transform:none]");
+  });
+
   it("hides the copy that follows the pointer from assistive technology and the tab order", () => {
     renderCard({ overlay: true });
     const root = document.querySelector("[data-card-id]") as HTMLElement;
