@@ -28,10 +28,15 @@ export function Modal({ open, title, onClose, children, className }: ModalProps)
     const before = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // The page behind the dialog cannot be reached by keyboard, pointer or screen reader while it is open.
+    const root = document.getElementById("root");
+    const blocks = root && panel.current && !root.contains(panel.current) && !root.hasAttribute("inert") ? root : null;
+    blocks?.setAttribute("inert", "");
     const first = panel.current?.querySelector<HTMLElement>("[data-autofocus]") ?? panel.current?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus();
     return () => {
       document.body.style.overflow = overflow;
+      blocks?.removeAttribute("inert");
       before?.focus?.();
     };
   }, [open]);
