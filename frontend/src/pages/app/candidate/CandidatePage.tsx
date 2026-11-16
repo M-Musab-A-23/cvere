@@ -18,7 +18,8 @@ import { CandidateSkeleton } from "./CandidateSkeleton";
 import { CandidateTabs } from "./CandidateTabs";
 import { CandidateTitle } from "./CandidateTitle";
 import { IdentityControl } from "./IdentityControl";
-import { LegacyAssessment, LegacyOverview } from "./LegacyTabs";
+import { OverviewTab } from "./OverviewTab";
+import { LegacyAssessment } from "./LegacyTabs";
 import { LegacyPanel } from "./LegacyPanel";
 import { QueueCallout } from "./QueueCallout";
 import { ShortcutHelp } from "./ShortcutHelp";
@@ -96,15 +97,15 @@ export default function CandidatePage() {
     switch (id) {
       case "overview":
         return (
-          <LegacyPanel>
-            <LegacyOverview
-              applicationId={applicationId}
-              result={result}
-              rankItem={data.rankItem}
-              rankTotal={data.ranking?.candidates.length ?? 0}
-              parsed={parsed}
-            />
-          </LegacyPanel>
+          <OverviewTab
+            applicationId={applicationId}
+            application={data.app}
+            result={result}
+            rankItem={data.rankItem}
+            tier={tier}
+            stage={stage}
+            parsed={parsed}
+          />
         );
       case "assessment":
         return (
