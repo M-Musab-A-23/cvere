@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
-import ChangePassword from "./auth/ChangePassword.jsx";
+import ChangePassword from "./pages/auth/ChangePasswordPage.tsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
 import AppLayout from "./components/app/AppLayout.tsx";
 import { RouteExit } from "./components/PageTransition.tsx";
