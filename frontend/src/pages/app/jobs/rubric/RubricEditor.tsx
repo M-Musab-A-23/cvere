@@ -43,7 +43,7 @@ export function RubricEditor({ rubric, readOnly = false, onSave, saving = false 
     <div className="flex flex-col gap-ds-md">
       {rubric.warnings && rubric.warnings.length > 0 && (
         <Callout tone="warning" title="Review these warnings before approving">
-          <ul className="m-0 pl-5">
+          <ul className="m-0 list-disc pl-5">
             {rubric.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}

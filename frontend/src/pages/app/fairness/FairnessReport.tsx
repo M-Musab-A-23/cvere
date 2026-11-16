@@ -20,7 +20,7 @@ function FlagList({ flags, labels }: { flags: Flag[]; labels: Record<string, str
   }
   return (
     <Callout tone="warning" title={`${flags.length} flag${flags.length > 1 ? "s" : ""} for this job`}>
-      <ul className="m-0 mt-1 pl-5">
+      <ul className="m-0 list-disc mt-1 pl-5">
         {flags.map((f) => (
           <li key={`${f.transition}-${f.attribute}-${f.group}`}>
             {f.transition_label}, {f.attribute_label}: <strong>{labels[f.group] ?? f.group}</strong> impact ratio{" "}

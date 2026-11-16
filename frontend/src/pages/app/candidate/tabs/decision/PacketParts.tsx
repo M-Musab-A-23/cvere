@@ -70,7 +70,7 @@ export function Brief({ brief, applicationId }: { brief: Packet["brief"]; applic
     <div className="grid gap-ds-md md:grid-cols-2">
       <section aria-label="Strengths" className="flex flex-col gap-ds-xs">
         <h4 className="text-label-m text-ink">Strengths</h4>
-        <ul className="m-0 flex flex-col gap-1 pl-5">
+        <ul className="m-0 list-disc flex flex-col gap-1 pl-5">
           {brief.strengths.map((l, n) => (
             <BriefItem key={n} line={l} applicationId={applicationId} />
           ))}
@@ -79,7 +79,7 @@ export function Brief({ brief, applicationId }: { brief: Packet["brief"]; applic
       </section>
       <section aria-label="Concerns" className="flex flex-col gap-ds-xs">
         <h4 className="text-label-m text-ink">Concerns</h4>
-        <ul className="m-0 flex flex-col gap-1 pl-5">
+        <ul className="m-0 list-disc flex flex-col gap-1 pl-5">
           {brief.concerns.map((l, n) => (
             <BriefItem key={n} line={l} applicationId={applicationId} />
           ))}

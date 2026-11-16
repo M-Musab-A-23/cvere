@@ -38,7 +38,7 @@ export function OtherScorecards({ bookingId, dimensions, visible, refreshKey }: 
             {c.interviewer}
             <Badge tone={RECOMMENDATION_TONES[c.recommendation]}>{RECOMMENDATION_LABELS[c.recommendation]}</Badge>
           </h3>
-          <ul className="m-0 flex flex-col gap-1 pl-5 text-body-s text-ink-secondary">
+          <ul className="m-0 list-disc flex flex-col gap-1 pl-5 text-body-s text-ink-secondary">
             {Object.entries(c.ratings).map(([key, r]) => (
               <li key={key}>
                 {names[key] ?? key}: {r.level ?? "not assessed"}
