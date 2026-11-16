@@ -84,7 +84,7 @@ function ScrollButton({ side, onClick }: { side: "left" | "right"; onClick: () =
       aria-label={`Scroll lanes ${side}`}
       onClick={onClick}
       className={cn(
-        "focus-ring absolute top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-raised text-ink shadow-card hover:bg-surface",
+        "focus-ring absolute top-1/2 z-10 flex h-8 w-8 max-sm:h-10 max-sm:w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-raised text-ink shadow-card hover:bg-surface",
         "transition-colors duration-fast ease-out motion-reduce:transition-none",
         side === "left" ? "left-1" : "right-1"
       )}

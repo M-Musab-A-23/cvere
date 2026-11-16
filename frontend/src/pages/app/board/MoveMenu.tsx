@@ -102,7 +102,7 @@ export function MoveMenu({ label, choices, open, onOpenChange, onChoose }: Props
         onMouseDown={contained}
         onTouchStart={contained}
         onKeyDown={(e) => e.stopPropagation()}
-        className="focus-ring -mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors duration-fast ease-out hover:bg-overlay hover:text-ink"
+        className="focus-ring -mr-1 -mt-1 flex h-7 w-7 max-sm:h-10 max-sm:w-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors duration-fast ease-out hover:bg-overlay hover:text-ink"
       >
         <Icon name="more" size={16} />
       </button>
