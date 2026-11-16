@@ -39,7 +39,11 @@ test("recruiter creates a job, approves an edited rubric and publishes", async (
   await expect(page.getByRole("heading", { name: JOB_TITLE })).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
 
-  // The rubric is generated in the queue by the (fake) model.
+  await expect(page.getByText("Publishing is blocked until a rubric is approved")).toBeVisible();
+
+  // The rubric is generated in the queue by the (fake) model, on the Rubric tab.
+  await page.getByRole("tab", { name: "Rubric" }).click();
+  await expect(page).toHaveURL(/\?tab=rubric$/);
   await page.getByRole("button", { name: "Generate rubric" }).click();
   const weight = page.getByLabel("Dimension 1 weight");
   await expect(weight).toBeVisible({ timeout: 60_000 });
@@ -53,10 +57,11 @@ test("recruiter creates a job, approves an edited rubric and publishes", async (
   expect(saved).toBeGreaterThan(0.3); // 0.5 against the others, normalised to a total of 1
 
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.getByRole("button", { name: "Confirm approval" }).click();
+  await page.getByRole("dialog", { name: "Approve this rubric" }).getByRole("button", { name: "Confirm approval" }).click();
   await expect(page.getByText(/approved by Rafia Recruiter/)).toBeVisible();
 
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("button", { name: "Close job" })).toBeVisible();
+  await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByRole("link", { name: "View public posting" })).toBeVisible();
 });
