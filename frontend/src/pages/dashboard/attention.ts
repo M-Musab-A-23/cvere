@@ -55,7 +55,7 @@ export function attentionItems(a: DashboardAttention): AttentionItem[] {
       badges: [{ tone: "warning", label: "Against panel" }],
       title: d.label,
       detail: `${d.job_title}: ${d.outcome} proposed by ${d.proposed_by}`,
-      to: `/app/applications/${d.application_id}?tab=decision`,
+      to: `/app/candidates/${d.application_id}?tab=decision`,
     });
   }
   for (const d of a.old_holds ?? []) {
@@ -64,7 +64,7 @@ export function attentionItems(a: DashboardAttention): AttentionItem[] {
       badges: [{ tone: "neutral", label: "On hold over a week" }],
       title: d.label,
       detail: `${d.job_title}, since ${formatDate(d.proposed_at)}`,
-      to: `/app/applications/${d.application_id}?tab=decision`,
+      to: `/app/candidates/${d.application_id}?tab=decision`,
     });
   }
   for (const r of a.rubrics) {
@@ -82,7 +82,7 @@ export function attentionItems(a: DashboardAttention): AttentionItem[] {
       badges: f.flags.map((flag) => ({ tone: "warning" as const, label: FLAG_LABELS[flag] ?? flag })),
       title: f.label,
       detail: `${f.job_title}, not yet decided`,
-      to: `/app/applications/${f.application_id}`,
+      to: `/app/candidates/${f.application_id}`,
     });
   }
   for (const p of a.parse_failed) {
@@ -91,7 +91,7 @@ export function attentionItems(a: DashboardAttention): AttentionItem[] {
       badges: [{ tone: "danger", label: "CV not read" }],
       title: p.label,
       detail: `${p.job_title}: the CV could not be read`,
-      to: `/app/applications/${p.application_id}`,
+      to: `/app/candidates/${p.application_id}`,
     });
   }
   for (const job of a.failed_jobs) {
@@ -100,7 +100,7 @@ export function attentionItems(a: DashboardAttention): AttentionItem[] {
       badges: [{ tone: "danger", label: "Failed job" }],
       title: KIND_LABELS[job.kind] ?? job.kind,
       detail: job.error ?? "failed",
-      to: job.application_id ? `/app/applications/${job.application_id}` : undefined,
+      to: job.application_id ? `/app/candidates/${job.application_id}` : undefined,
       retryJobId: job.id,
     });
   }
