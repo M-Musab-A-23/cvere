@@ -22,16 +22,27 @@ export function makeAnnouncements(cards: readonly Card[], columns: readonly Colu
     return column ? laneStateFor(card, column, moves, true) : "blocked";
   };
 
+  // The library may report an over target in the same tick as the pickup (the first collision). That
+  // is not a move, and it must not replace "Picked up ..." before the person has pressed a key.
+  // Coming back to the lane the card started in later is announced as usual.
+  let justPicked = false;
+  let moved = false;
+
   return {
     onDragStart({ active }) {
+      justPicked = true;
+      moved = false;
+      setTimeout(() => (justPicked = false), 0);
       const card = cardOf(active.id);
       return card ? `Picked up ${card.label} from ${homeName(card)}` : undefined;
     },
     onDragOver({ active, over }) {
       const card = cardOf(active.id);
-      if (!card) return undefined;
-      if (!over) return `${card.label} is not over a lane`;
+      if (!card || justPicked) return undefined;
+      if (!over) return moved ? `${card.label} is not over a lane` : undefined;
       const state = stateOver(card, over.id);
+      if (state === "source" && !moved) return undefined;
+      moved = true;
       if (state === "source") return `Over ${laneName(over.id)}, where ${card.label} started`;
       if (state === "blocked") return `Over ${laneName(over.id)}, not allowed from ${homeName(card)}`;
       return `Over ${laneName(over.id)}, allowed`;
