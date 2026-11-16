@@ -1,5 +1,14 @@
 /* Page background, glass surfaces and focus ring. */
 
+@layer base {
+  /* Behind every page, so an overscroll or a slow first paint never shows white. */
+  body {
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+  }
+}
+
 @layer components {
   /* Gradient page with soft, blurred sky-blue glow blobs behind the content. */
   .bg-page {
