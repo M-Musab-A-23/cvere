@@ -24,9 +24,9 @@ import ReviewRequests from "./pages/recruiter/decision/ReviewRequests.jsx";
 import CandidatePage from "./pages/app/candidate/CandidatePage.tsx";
 import InterviewPage from "./pages/recruiter/interviews/InterviewPage.jsx";
 import MyInterviews from "./pages/recruiter/interviews/MyInterviews.jsx";
-import JobPage from "./pages/recruiter/JobPage.jsx";
-import JobsList from "./pages/recruiter/JobsList.jsx";
-import NewJob from "./pages/recruiter/NewJob.jsx";
+import JobPage from "./pages/app/jobs/JobPage.tsx";
+import JobsList from "./pages/app/jobs/JobsList.tsx";
+import NewJob from "./pages/app/jobs/NewJob.tsx";
 import { LegacyRedirect } from "./components/LegacyRedirect.tsx";
 import { Redirect } from "./components/Redirect.tsx";
 
