@@ -22,7 +22,7 @@ const STATE_CLASSES: Record<LaneState, string> = {
   idle: "border-line-subtle",
   source: "border-line-subtle",
   allowed: "border-dashed border-focus bg-tint-accent-bg",
-  active: "",
+  active: "-translate-y-1 border-solid border-focus bg-tint-accent-border shadow-card-hover",
   blocked: "",
 };
 
@@ -34,7 +34,7 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
   ref
 ) {
   const headingId = useId();
-  const subtitle = state === "allowed" ? "Drop here to move" : null;
+  const subtitle = state === "allowed" ? "Drop here to move" : state === "active" ? `Release to move to ${column.label}` : null;
   return (
     <section
       ref={ref}
