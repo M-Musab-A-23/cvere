@@ -29,6 +29,7 @@ export function MoveMenu({ label, choices, open, onOpenChange, onChoose }: Props
 
   // Nothing to choose from (an applied or decided candidate): no menu at all.
   const anyAllowed = choices.some((c) => c.allowed);
+  const from = choices.find((c) => c.current)?.label ?? "here";
 
   useLayoutEffect(() => {
     if (!open || !button.current) return;
@@ -123,28 +124,48 @@ export function MoveMenu({ label, choices, open, onOpenChange, onChoose }: Props
             <p aria-hidden="true" className="px-3 py-1 text-label-s text-ink-muted">
               Move to...
             </p>
-            {choices.map((choice) => (
-              <button
-                key={choice.key}
-                type="button"
-                role="menuitem"
-                aria-disabled={!choice.allowed || undefined}
-                tabIndex={-1}
-                onClick={() => {
-                  if (!choice.allowed) return;
-                  // Focus goes back to the button first, so a dialog that opens next returns here.
-                  button.current?.focus();
-                  onChoose(choice.key);
-                }}
-                className={cn(
-                  "focus-ring flex items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-left text-label-m",
-                  choice.allowed ? "text-ink hover:bg-overlay" : "cursor-not-allowed text-ink-subtle"
-                )}
-              >
-                {choice.label}
-                {choice.current && <span className="text-label-s text-ink-muted">Current</span>}
-              </button>
-            ))}
+            {choices.map((choice) => {
+              const state = choice.current ? "source" : choice.allowed ? "allowed" : "blocked";
+              const noteId = `${menuId}-${choice.key}`;
+              return (
+                <button
+                  key={choice.key}
+                  type="button"
+                  role="menuitem"
+                  aria-label={choice.label}
+                  aria-describedby={state === "allowed" ? undefined : noteId}
+                  aria-disabled={!choice.allowed || undefined}
+                  data-state={state}
+                  tabIndex={-1}
+                  onClick={() => {
+                    if (!choice.allowed) return;
+                    // Focus goes back to the button first, so a dialog that opens next returns here.
+                    button.current?.focus();
+                    onChoose(choice.key);
+                  }}
+                  className={cn(
+                    "focus-ring flex flex-col items-start gap-px rounded-[8px] border-2 border-transparent px-3 py-2 text-left text-label-m",
+                    // The same states as the lanes: allowed, active (under the pointer or the focus), blocked.
+                    state === "allowed" && "border-dashed text-ink hover:border-solid hover:border-focus hover:bg-tint-accent-border focus:border-solid focus:border-focus focus:bg-tint-accent-border",
+                    state === "source" && "text-ink",
+                    state === "blocked" && "cursor-not-allowed text-ink-subtle opacity-[0.45]"
+                  )}
+                >
+                  {choice.label}
+                  {state === "source" && (
+                    <span id={noteId} className="text-label-s text-ink-muted">
+                      Current
+                    </span>
+                  )}
+                  {state === "blocked" && (
+                    <span id={noteId} className="flex items-center gap-1 text-label-s text-ink-secondary">
+                      <Icon name="lock" size={16} className="shrink-0" />
+                      Not allowed from {from}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>,
           document.body
         )}
