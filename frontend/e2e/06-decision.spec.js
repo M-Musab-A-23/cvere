@@ -14,7 +14,19 @@ function dayAhead(days) {
 async function openDecisionTab(page, applicationId) {
   await page.goto(`/app/candidates/${applicationId}`);
   await page.getByRole("tab", { name: "Decision" }).click();
-  await expect(page.getByRole("heading", { name: "Decision packet" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Decision summary" })).toBeVisible();
+}
+
+// Picks the outcome on the form, then gives the reason in the dialog and confirms there.
+async function decide(page, outcome, action, reason) {
+  const form = page.getByRole("form", { name: "Decision" });
+  await form.getByRole("radio", { name: outcome }).check();
+  await form.getByRole("button", { name: action }).click();
+  const dialog = page.getByRole("dialog", { name: outcome });
+  await dialog.getByLabel(/Reason/).fill(reason);
+  await dialog.getByRole("button", { name: action }).click();
+  await expect(dialog).toHaveCount(0);
+  return dialog;
 }
 
 test("an admin proposes an offer and cannot approve it", async ({ page }, testInfo) => {
@@ -25,12 +37,20 @@ test("an admin proposes an offer and cannot approve it", async ({ page }, testIn
 
   const form = page.getByRole("form", { name: "Decision" });
   await form.getByRole("radio", { name: "Make an offer" }).check();
-  await expect(form.getByText("An offer needs the approval of an admin other than you")).toBeVisible();
-  await form.getByLabel(/Reason/).fill("Both interviewers recommend her and the CV evidence is strong.");
   await form.getByRole("button", { name: "Propose the offer" }).click();
+  const dialog = page.getByRole("dialog", { name: "Make an offer" });
+  await expect(dialog.getByText("An offer needs the approval of an admin other than you")).toBeVisible();
+  await checkA11y(page, testInfo, "decision-reason-modal");
+  await dialog.getByLabel(/Reason/).fill("Both interviewers recommend her and the CV evidence is strong.");
+  await dialog.getByRole("button", { name: "Propose the offer" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "The offer was proposed" })).toBeVisible();
   await expect(
     page.getByText(`The offer is waiting for approval by an admin other than ${USERS.admin.name}.`)
   ).toBeVisible();
+  const summary = page.getByRole("region", { name: "Decision summary" });
+  await expect(summary).toContainText("Waiting for approval");
+  await expect(summary.getByTestId("next-step")).toHaveText(`An admin other than ${USERS.admin.name} approves or returns the offer.`);
 
   await page.goto("/app/approvals");
   const offer = page.getByRole("article", { name: /^Offer for / });
@@ -62,6 +82,10 @@ test("another admin approves, and the offer is sent", async ({ page }, testInfo)
   await details.getByRole("button", { name: "Preview the letter" }).click();
   await details.getByRole("button", { name: "Send the offer" }).click();
   await expect(page.getByLabel("Message to the candidate")).toHaveValue(/\/status\//);
+  const offerCard = page.getByRole("region", { name: "Offer" });
+  await expect(offerCard.getByText("Sent", { exact: true })).toBeVisible();
+  const summary = page.getByRole("region", { name: "Decision summary" });
+  await expect(summary).toContainText(/Approved by /);
 });
 
 test("the candidate accepts the offer", async ({ page }, testInfo) => {
@@ -80,10 +104,7 @@ test("a recruiter rejects the other candidate and approves feedback", async ({ p
   const { weakId } = needState("weakId");
   await login(page, "recruiter");
   await openDecisionTab(page, weakId);
-  const form = page.getByRole("form", { name: "Decision" });
-  await form.getByRole("radio", { name: "Reject" }).check();
-  await form.getByLabel(/Reason/).fill("The panel found too little API experience for this role.");
-  await form.getByRole("button", { name: "Reject the candidate" }).click();
+  await decide(page, "Reject", "Reject the candidate", "The panel found too little API experience for this role.");
 
   const feedback = page.getByRole("region", { name: "Feedback for the candidate" });
   await feedback.getByRole("button", { name: "Prepare feedback" }).click();
