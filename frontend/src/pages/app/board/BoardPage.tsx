@@ -17,6 +17,9 @@ import { NO_FILTERS, applyFilters, columnOf, filtersActive, sortCards, type Filt
 import type { BoardData, Card } from "./types";
 import { useBoardMoves } from "./useBoardMoves";
 
+/** How long a moved card keeps its outline. */
+export const FLASH_MS = 1200;
+
 /** /app/jobs/:jobId/board: every application of one job as a card in the lane of its stage. */
 export default function BoardPage() {
   const { jobId = "" } = useParams();
@@ -35,6 +38,7 @@ function BoardView({ data }: { data: BoardData }) {
   const { cards: current, landed, request, pending, busy, reasonError, confirmReason, cancelReason } = useBoardMoves(data);
   const refocus = useRef<number | null>(null);
   const reduce = useReducedMotion();
+  const [flashId, setFlashId] = useState<number | null>(null);
   const prompt = pending ? reasonPrompt(pending.move, pending.card) : null;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const visible = useMemo(() => applyFilters(current, filters), [current, filters]);
@@ -59,6 +63,10 @@ function BoardView({ data }: { data: BoardData }) {
     if (!landed) return;
     const el = document.querySelector<HTMLElement>(`[data-card-id="${landed.id}"]`);
     el?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "nearest", inline: "nearest" });
+    // A short accent outline on the card, about a second and a bit, then it goes.
+    setFlashId(landed.id);
+    const timer = window.setTimeout(() => setFlashId(null), FLASH_MS);
+    return () => window.clearTimeout(timer);
   }, [landed, reduce]);
 
   return (
@@ -84,6 +92,7 @@ function BoardView({ data }: { data: BoardData }) {
                     <li key={card.application_id}>
                       <DraggableCard
                         card={card}
+                        flash={flashId === card.application_id}
                         subLabel={column.sub_labels?.[card.stage]}
                         choices={laneChoices(card, data.columns, data.moves)}
                         onMove={(laneKey) => move(card, laneKey)}

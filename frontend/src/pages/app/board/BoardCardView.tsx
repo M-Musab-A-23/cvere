@@ -11,6 +11,8 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   /** True while the card is being dragged: its place in the lane becomes a dashed slot of the same
    *  height, labelled with the lane it came from. */
   dragging?: boolean;
+  /** True for a moment after the card was moved, so the eye can find it in its new lane. */
+  flash?: boolean;
   /** The name of the lane the card is dragged from, for the slot's label. */
   sourceLabel?: string;
   /** True for the copy that follows the pointer. */
@@ -25,7 +27,7 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
  *  code is a link to the candidate page. Extra props go to the root so a drag library can attach
  *  its handlers and ref. */
 export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCardView(
-  { card, subLabel, dragging, sourceLabel, overlay, actions, chip, className, ...rest },
+  { card, subLabel, dragging, flash, sourceLabel, overlay, actions, chip, className, ...rest },
   ref
 ) {
   const fit = card.fit_adjusted == null ? "-" : String(Math.round(card.fit_adjusted));
@@ -61,9 +63,11 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
       aria-hidden={overlay || undefined}
       data-interactive
       data-dragging={dragging || undefined}
+      data-flash={flash || undefined}
       className={cn(
         "glass-card focus-ring relative flex min-w-0 flex-col p-4",
         dragging && "border-dashed border-focus bg-transparent shadow-none backdrop-blur-none hover:translate-y-0",
+        flash && "outline outline-2 outline-offset-2 outline-focus",
         overlay &&
           "cursor-grabbing shadow-card-hover [transform:rotate(2deg)] hover:[transform:rotate(2deg)] motion-reduce:shadow-none motion-reduce:[transform:none] motion-reduce:hover:[transform:none]",
         className
