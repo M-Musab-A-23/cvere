@@ -5,7 +5,6 @@ import { ReasonModal } from "../../../components/ui/Modal";
 import { STAFF, useAuth } from "../../../auth/AuthContext.jsx";
 import VerificationTab from "./VerificationTab";
 import DecisionTab from "../../recruiter/decision/DecisionTab.jsx";
-import CvTab from "../../recruiter/candidate/CvTab.jsx";
 import InterviewsTab from "../../recruiter/candidate/InterviewsTab.jsx";
 import NotesTab from "../../recruiter/candidate/NotesTab.jsx";
 import TimelineTab from "../../recruiter/candidate/TimelineTab.jsx";
@@ -19,6 +18,7 @@ import { CandidatePanels } from "./CandidatePanels";
 import { CandidateSkeleton } from "./CandidateSkeleton";
 import { CandidateTabs } from "./CandidateTabs";
 import { CandidateTitle } from "./CandidateTitle";
+import { CvTab } from "./tabs/CvTab";
 import { IdentityControl } from "./IdentityControl";
 import { OverviewTab } from "./OverviewTab";
 import { LegacyPanel } from "./LegacyPanel";
@@ -126,9 +126,13 @@ export default function CandidatePage() {
         );
       case "cv":
         return (
-          <LegacyPanel>
-            <CvTab applicationId={applicationId} identity={who.identity} onShowIdentity={who.reveal} busy={who.busy} />
-          </LegacyPanel>
+          <CvTab
+            applicationId={applicationId}
+            application={data.app}
+            identity={who.identity}
+            onShowIdentity={who.reveal}
+            busy={who.busy}
+          />
         );
       case "interviews":
         return (
