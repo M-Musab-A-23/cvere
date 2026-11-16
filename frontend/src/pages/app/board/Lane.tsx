@@ -1,11 +1,8 @@
 import { forwardRef, useId, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../../utils/cn";
 import { EmptyLane } from "./EmptyLane";
+import type { LaneState } from "./laneState";
 import type { Column } from "./types";
-
-/** How the lane looks while a card is dragged: it accepts the card (valid), the card is over it
- *  (over), or the server has no such move (refused). */
-export type LaneState = "idle" | "valid" | "over" | "refused";
 
 type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
   column: Column;
@@ -29,15 +26,15 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
     <section
       ref={ref}
       aria-labelledby={headingId}
-      aria-disabled={state === "refused" || undefined}
+      aria-disabled={state === "blocked" || undefined}
       data-state={state}
       data-testid={`column-${column.key}`}
       className={cn(
         "flex max-h-full min-h-[220px] min-w-[232px] flex-1 basis-[232px] flex-col gap-ds-xs rounded-card border border-line-subtle bg-overlay p-[10px]",
         "transition-[opacity,border-color,background-color] duration-fast ease-out motion-reduce:transition-none",
-        state === "valid" && "border-dashed border-focus",
-        state === "over" && "border-solid border-focus bg-glass",
-        state === "refused" && "opacity-50",
+        state === "allowed" && "border-dashed border-focus",
+        state === "active" && "border-solid border-focus bg-glass",
+        state === "blocked" && "opacity-50",
         className
       )}
       {...rest}
@@ -51,8 +48,8 @@ export const Lane = forwardRef<HTMLElement, Props>(function Lane(
           {count}
         </span>
       </header>
-      {state === "refused" && <p className="px-1 text-label-s text-ink-secondary">Not allowed from here</p>}
-      {column.note && count > 0 && state !== "refused" && <p className="px-1 text-label-s text-ink-muted">{column.note}</p>}
+      {state === "blocked" && <p className="px-1 text-label-s text-ink-secondary">Not allowed from here</p>}
+      {column.note && count > 0 && state !== "blocked" && <p className="px-1 text-label-s text-ink-muted">{column.note}</p>}
       {count === 0 ? (
         <EmptyLane filtered={filtered} note={column.note} />
       ) : (

@@ -23,14 +23,14 @@ export function useBoardSensors() {
 }
 
 /** The lane under the pointer; when there is no pointer (the keyboard), the lane the card overlaps
- *  most. A lane that is disabled is not a drop target and is never returned. */
+ *  most. */
 export const laneCollision: CollisionDetection = (args) => {
   const hit = pointerWithin(args);
   return hit.length > 0 ? hit : rectIntersection(args);
 };
 
-/** Left and Right Arrow move a picked-up card to the next lane that accepts it, skipping lanes that
- *  are disabled for this card. Up and Down do nothing: the lanes are side by side. */
+/** Left and Right Arrow move a picked-up card to the next lane, whether or not it accepts the card:
+ *  a lane it cannot go to is announced as such. Up and Down do nothing: the lanes are side by side. */
 export const laneCoordinates: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
   const forward = event.code === "ArrowRight";
   if (!forward && event.code !== "ArrowLeft") return undefined;
