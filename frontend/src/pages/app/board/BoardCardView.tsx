@@ -44,7 +44,7 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
     >
       <div className="flex items-start justify-between gap-x-2 gap-y-1">
         <Link
-          to={`/app/applications/${card.application_id}`}
+          to={`/app/candidates/${card.application_id}`}
           draggable={false}
           tabIndex={overlay ? -1 : undefined}
           className="focus-ring min-w-0 rounded-sm font-mono text-mono-s text-ink no-underline hover:underline"

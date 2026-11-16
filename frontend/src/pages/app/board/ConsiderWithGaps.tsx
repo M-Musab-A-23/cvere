@@ -19,7 +19,7 @@ export function ConsiderWithGaps({ cards }: { cards: readonly Card[] }) {
         <ul className="m-0 mt-ds-xs flex list-none flex-col gap-ds-xs p-0">
           {group.map((card) => (
             <li key={card.application_id} className="flex flex-wrap items-center gap-ds-xs">
-              <Link to={`/app/applications/${card.application_id}`} className="focus-ring rounded-sm font-mono text-mono-s text-ink">
+              <Link to={`/app/candidates/${card.application_id}`} className="focus-ring rounded-sm font-mono text-mono-s text-ink">
                 {card.label}
               </Link>
               <Badge tone="warning" noDot>
