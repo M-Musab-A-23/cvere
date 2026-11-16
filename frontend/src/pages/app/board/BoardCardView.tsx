@@ -8,8 +8,11 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   card: Card;
   /** The stage detail of the lane, for example "Scheduled" in Interview. */
   subLabel?: string;
-  /** True while the card is being dragged: it stays in the lane as a faded placeholder. */
+  /** True while the card is being dragged: its place in the lane becomes a dashed slot of the same
+   *  height, labelled with the lane it came from. */
   dragging?: boolean;
+  /** The name of the lane the card is dragged from, for the slot's label. */
+  sourceLabel?: string;
   /** True for the copy that follows the pointer. */
   overlay?: boolean;
   /** The "Move to..." menu. */
@@ -20,28 +23,13 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
  *  code is a link to the candidate page. Extra props go to the root so a drag library can attach
  *  its handlers and ref. */
 export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCardView(
-  { card, subLabel, dragging, overlay, actions, className, ...rest },
+  { card, subLabel, dragging, sourceLabel, overlay, actions, className, ...rest },
   ref
 ) {
   const fit = card.fit_adjusted == null ? "-" : String(Math.round(card.fit_adjusted));
   const coverage = card.coverage == null ? "-" : `${Math.round(card.coverage * 100)}%`;
-  return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label={card.label}
-      data-card-id={card.application_id}
-      aria-hidden={overlay || undefined}
-      data-interactive
-      data-dragging={dragging || undefined}
-      className={cn(
-        "glass-card focus-ring flex min-w-0 flex-col gap-[10px] p-4",
-        dragging && "opacity-40",
-        overlay && "cursor-grabbing shadow-card-hover",
-        className
-      )}
-      {...rest}
-    >
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-x-2 gap-y-1">
         <Link
           to={`/app/candidates/${card.application_id}`}
@@ -59,6 +47,33 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
         <Stat label="Coverage" value={coverage} />
         <Stat label="Notes" value={String(card.note_count)} aria-label={`${card.note_count} notes`} />
       </dl>
+    </>
+  );
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={card.label}
+      data-card-id={card.application_id}
+      aria-hidden={overlay || undefined}
+      data-interactive
+      data-dragging={dragging || undefined}
+      className={cn(
+        "glass-card focus-ring relative flex min-w-0 flex-col p-4",
+        dragging && "border-dashed border-focus bg-transparent shadow-none backdrop-blur-none hover:translate-y-0",
+        overlay && "cursor-grabbing shadow-card-hover",
+        className
+      )}
+      {...rest}
+    >
+      <div aria-hidden={dragging || undefined} className={cn("flex flex-col gap-[10px]", dragging && "invisible")}>
+        {body}
+      </div>
+      {dragging && (
+        <span data-testid="drag-slot" className="absolute inset-0 flex items-center justify-center text-label-s text-ink-secondary">
+          From {sourceLabel ?? "this lane"}
+        </span>
+      )}
     </div>
   );
 });
