@@ -1,5 +1,5 @@
 import { Callout } from "../../../components/ui/Callout";
-import { queueLabel } from "../../../components/QueueIndicator.jsx";
+import { queueLabel } from "../../../utils/queue";
 import { formatElapsed } from "../../../utils/format.js";
 import type { Application, Assessment } from "./types";
 
