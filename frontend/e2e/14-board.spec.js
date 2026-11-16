@@ -286,27 +286,60 @@ test("while a Shortlisted card is dragged, every lane shows its state and the ch
   await expect(lane(page, "Screened")).toHaveAttribute("data-state", "idle");
 });
 
-test("a keyboard move shows the same lane states and announces both lanes", async ({ page }) => {
+// Records every text the live region gets, in order, so a later text that replaces an earlier one
+// before it is read cannot go unseen.
+async function recordAnnouncements(page) {
+  await page.evaluate(() => {
+    window.__announcements = [];
+    const region = document.querySelector('[id^="DndLiveRegion"]');
+    new MutationObserver(() => {
+      const text = region.textContent;
+      const all = window.__announcements;
+      if (text && all[all.length - 1] !== text) all.push(text);
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+}
+const announced = (page) => page.evaluate(() => window.__announcements);
+
+test("a keyboard move shows the same lane states and announces both lanes, in order", async ({ page }) => {
   const { suggestedCode } = needState("suggestedCode");
   await login(page, "recruiter");
   await openBoard(page);
+  // A slow machine is where the pickup used to be overwritten, so the page runs at a quarter speed.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await recordAnnouncements(page);
   await card(page, suggestedCode).focus();
   await page.keyboard.press("Space");
-  const live = page.locator('[id^="DndLiveRegion"]');
-  await expect(live).toHaveText(`Picked up ${suggestedCode} from Screened`);
+  // The card has not moved: it is over its own lane, which holds the placeholder, and nothing else is said.
+  await expect.poll(() => announced(page)).toEqual([`Picked up ${suggestedCode} from Screened`]);
+  await expect(lane(page, "Screened")).toHaveAttribute("data-state", "source");
+  await expect(inLane(page, "Screened", suggestedCode)).toContainText("From Screened");
+  await page.waitForTimeout(1000);
+  expect(await announced(page)).toEqual([`Picked up ${suggestedCode} from Screened`]);
+
+  // The first arrow goes to the neighbour, then on to a lane the card cannot go to.
   await page.keyboard.press("ArrowRight");
-  await expect(lane(page, "Rejected")).toHaveAttribute("data-state", /allowed|active/);
-  await expect(live).toHaveText(/^Over (Shortlisted|Rejected), allowed$/);
-  for (let i = 0; i < 5 && !(await live.innerText()).includes("Interview"); i++) {
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(300);
-  }
+  await expect.poll(() => announced(page)).toHaveLength(2);
+  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "active");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => announced(page)).toHaveLength(3);
+  await expect(lane(page, "Rejected")).toHaveAttribute("data-state", "active");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => announced(page)).toHaveLength(4);
   await expect(lane(page, "Interview")).toHaveAttribute("data-state", "blocked");
   await expect(lane(page, "Interview")).toContainText("Not allowed from Screened");
-  await expect(live).toHaveText("Over Interview, not allowed from Screened");
   await page.keyboard.press("Escape");
-  await expect(live).toHaveText(`Move cancelled, ${suggestedCode} stays in Screened`);
+  await expect.poll(() => announced(page)).toHaveLength(5);
+  expect(await announced(page)).toEqual([
+    `Picked up ${suggestedCode} from Screened`,
+    "Over Shortlisted, allowed",
+    "Over Rejected, allowed",
+    "Over Interview, not allowed from Screened",
+    `Move cancelled, ${suggestedCode} stays in Screened`,
+  ]);
   await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   // The Move to menu marks the same states.
   await card(page, suggestedCode).getByRole("button", { name: `Move ${suggestedCode} to...` }).click();
   const menu = page.getByRole("menu", { name: `Move ${suggestedCode} to` });
