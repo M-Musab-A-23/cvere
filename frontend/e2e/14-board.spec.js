@@ -246,6 +246,13 @@ test("while a Shortlisted card is dragged, every lane shows its state and the ch
   await openBoard(page);
   await moveWithMenu(page, suggestedCode, "Shortlisted");
   await pickUp(page, suggestedCode);
+  // The card in the air is under the pointer (it was once drawn away from it and clipped by the panel).
+  const flying = await page.locator('[data-card-id][aria-hidden="true"]').boundingBox();
+  const pointer = await card(page, suggestedCode).boundingBox();
+  expect(flying.x).toBeLessThan(pointer.x + 70);
+  expect(flying.x + flying.width).toBeGreaterThan(pointer.x + 70);
+  expect(flying.y).toBeLessThan(pointer.y + 40);
+  expect(flying.y + flying.height).toBeGreaterThan(pointer.y + 40);
   const chip = page.getByTestId("move-chip");
 
   // Over no lane yet: the allowed lane is marked, the blocked ones say why, the source holds a slot.
