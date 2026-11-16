@@ -67,7 +67,7 @@ describe("AppSidebar", () => {
   });
 
   it("spaces its groups and items with the spacing tokens and keeps the user card at the bottom", () => {
-    const nav = renderSidebar("admin");
+    renderSidebar("admin");
     const aside = document.querySelector("aside")!;
     expect(aside).toHaveClass("py-ds-sm", "gap-[calc(var(--spacing-xs)/2)]");
     expect(document.querySelector("nav")).toHaveClass("mt-ds-xs");
