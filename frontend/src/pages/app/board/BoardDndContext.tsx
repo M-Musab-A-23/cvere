@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { duration } from "../../../motion";
 import { instructions, makeAnnouncements } from "./announcements";
 import { DragOverlayCard } from "./DragOverlayCard";
-import { laneCollision, useBoardSensors } from "./dnd";
+import { holdEarlyArrows, laneCollision, useBoardSensors } from "./dnd";
 import type { Card, Column, Move } from "./types";
 
 type DragState = {
@@ -61,7 +61,14 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
     [cards, columns, moves]
   );
 
-  const onDragStart = useCallback(({ active }: DragStartEvent) => setDragging(byId.get(Number(active.id)) ?? null), [byId]);
+  const onDragStart = useCallback(
+    ({ active, activatorEvent }: DragStartEvent) => {
+      // A pickup with the keyboard: an arrow pressed at once is held until the sensor listens.
+      if (typeof KeyboardEvent !== "undefined" && activatorEvent instanceof KeyboardEvent) holdEarlyArrows();
+      setDragging(byId.get(Number(active.id)) ?? null);
+    },
+    [byId]
+  );
   // The library reports a lane that was left for no lane only with the move events, so the chip
   // reads both.
   const onDragOver = useCallback(({ over }: DragOverEvent | DragMoveEvent) => setOverKey(over ? String(over.id) : null), []);
