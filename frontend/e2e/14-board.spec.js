@@ -91,7 +91,7 @@ test("dragging a suggested candidate to Shortlisted moves it and shows a toast",
   await expect(lane(page, "Decision")).toHaveAttribute("aria-disabled", "true");
   await drop();
   await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
-  await expect(page.getByRole("status").getByText(`${suggestedCode} moved to Shortlisted.`)).toBeVisible();
+  await expect(page.getByText(`${suggestedCode} moved from Screened to Shortlisted`)).toBeVisible();
   // The move reached the server.
   await page.reload();
   await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
@@ -215,7 +215,7 @@ test("a drop the server does not allow does nothing", async ({ page }) => {
     await drop();
     await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
   }
-  await expect(page.getByText(/moved to/)).toHaveCount(0);
+  await expect(page.getByText(/ moved from /)).toHaveCount(0);
   await page.reload();
   await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
 });
