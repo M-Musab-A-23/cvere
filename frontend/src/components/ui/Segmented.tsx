@@ -49,7 +49,7 @@ export function Segmented<T extends string>({ options, value, onChange, classNam
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => move(e, i)}
             className={cn(
-              "focus-ring relative rounded-full px-[14px] py-[7px] text-label-s transition-colors duration-fast ease-out",
+              "focus-ring relative rounded-full px-[14px] py-[7px] text-label-s transition-colors duration-fast ease-out max-sm:min-h-10",
               selected ? "text-ink-on-action" : "text-ink-muted hover:text-ink"
             )}
           >
