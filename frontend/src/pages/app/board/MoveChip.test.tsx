@@ -18,4 +18,11 @@ describe("MoveChip", () => {
     expect(chip).not.toHaveTextContent("->");
     expect(chip).toHaveClass("bg-tint-accent-bg");
   });
+
+  it("says the card cannot move there, in the neutral tone, over a blocked lane", () => {
+    render(<MoveChip chip={{ kind: "blocked", to: "Rejected" }} />);
+    const chip = screen.getByTestId("move-chip");
+    expect(chip).toHaveTextContent("Can't move to Rejected");
+    expect(chip).toHaveClass("bg-tint-neutral-bg");
+  });
 });
