@@ -32,11 +32,13 @@ export const isBoardPath = (pathname: string) => BOARD_PATH.test(pathname);
 /** True for the page of one candidate, /app/candidates/:applicationId. */
 export const isCandidatePath = (pathname: string) => CANDIDATE_PATH.test(pathname);
 
-/** True for the pages that have the new look: the dashboard, the pipeline, the board of a job and a candidate.
- *  The others are shown inside the legacy wrapper until stages 3 and 4 restyle them. */
+const JOB_PATH = /^\/app\/jobs(\/new|\/[^/]+)?$/;
+
+/** True for the pages that have the new look: the dashboard, the pipeline, the jobs, the board of a
+ *  job and a candidate. The others are shown inside the legacy wrapper until they are restyled. */
 export function isRestyledPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "");
-  return path === "/app" || path === "/app/pipeline" || isBoardPath(path) || isCandidatePath(path);
+  return path === "/app" || path === "/app/pipeline" || JOB_PATH.test(path) || isBoardPath(path) || isCandidatePath(path);
 }
 
 /** The workspace navigation, in the order the sidebar shows it. An item whose page does not exist
