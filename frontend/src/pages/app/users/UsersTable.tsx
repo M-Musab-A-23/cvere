@@ -3,6 +3,7 @@ import { Button } from "../../../components/ui/Button";
 import { Select } from "../../../components/ui/Select";
 import { formatDate } from "../../../utils/format.js";
 import { ROLES } from "./CreateUserForm";
+import { ScrollArea } from "../../../components/ui/ScrollArea";
 
 export type User = {
   id: number;
@@ -33,7 +34,7 @@ type Props = {
 export function UsersTable({ users, meId, busy, onRole, onAction }: Props) {
   return (
     <div className="glass-card overflow-hidden p-0">
-      <div className="overflow-x-auto">
+      <ScrollArea label="Users, scrolls sideways">
         <table className="w-full min-w-[880px] border-collapse text-left">
           <caption className="sr-only">Users</caption>
           <thead>
@@ -105,7 +106,7 @@ export function UsersTable({ users, meId, busy, onRole, onAction }: Props) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </div>
   );
 }

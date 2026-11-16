@@ -1,6 +1,7 @@
 import { Badge } from "../../../components/ui/Badge";
 import { cn } from "../../../utils/cn";
 import { VERDICTS, pct, type BandCheck, type GroupRow } from "./fairnessFormat";
+import { ScrollArea } from "../../../components/ui/ScrollArea";
 
 const TH = "px-ds-sm py-[10px] text-left text-label-s font-medium text-ink-muted";
 const TD = "px-ds-sm py-ds-sm align-middle text-body-s text-ink-secondary";
@@ -37,7 +38,7 @@ export function BandTable({ check, labels, groups }: { check: BandCheck; labels:
       <p className="m-0 text-body-s font-medium text-ink" data-verdict={check.verdict}>
         {VERDICTS[check.verdict] ?? check.verdict}
       </p>
-      <div className="overflow-x-auto rounded-lg border border-line-subtle">
+      <ScrollArea label="Rates within fit bands, scrolls sideways" className="rounded-lg border border-line-subtle">
         <table className="w-full min-w-[560px] border-collapse text-left">
           <caption className="sr-only">Selection rate by group within each fit band</caption>
           <thead>
@@ -63,7 +64,7 @@ export function BandTable({ check, labels, groups }: { check: BandCheck; labels:
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       {check.without_fit > 0 && <p className="m-0 text-label-s text-ink-muted">{check.without_fit} considered without a CV fit are not in any band.</p>}
     </section>
   );

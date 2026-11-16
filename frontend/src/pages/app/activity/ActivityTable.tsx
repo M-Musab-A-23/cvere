@@ -6,6 +6,7 @@ import { exactTime, relativeTime } from "../../../utils/relativeTime";
 import { labelFor } from "../candidate/constants";
 import { isIdentityReveal } from "../candidate/tabs/timeline/timelineIcons";
 import type { ActivityRow } from "./activityFilters";
+import { ScrollArea } from "../../../components/ui/ScrollArea";
 
 const TH = "px-5 py-[10px] text-left text-label-s font-medium text-ink-muted";
 const TD = "px-5 py-[14px] align-middle text-body-s text-ink-secondary";
@@ -33,7 +34,7 @@ function About({ row }: { row: ActivityRow }) {
 export function ActivityTable({ rows }: { rows: readonly ActivityRow[] }) {
   return (
     <div className="glass-card overflow-hidden p-0">
-      <div className="overflow-x-auto">
+      <ScrollArea label="Activity log, scrolls sideways">
         <table className="w-full min-w-[720px] border-collapse text-left">
           <caption className="sr-only">Activity log</caption>
           <thead>
@@ -74,7 +75,7 @@ export function ActivityTable({ rows }: { rows: readonly ActivityRow[] }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
     </div>
   );
 }
