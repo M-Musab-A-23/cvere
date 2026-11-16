@@ -52,4 +52,24 @@ describe("a moved card", () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest", inline: "nearest" });
     expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("group", { name: "CV-000001" }));
   });
+
+  it("gets an accent outline that goes after about a second", async () => {
+    vi.spyOn(api, "decide").mockResolvedValue({});
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000001" });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      drop(1, "shortlisted");
+      const moved = screen.getByRole("group", { name: "CV-000001" });
+      expect(moved).toHaveAttribute("data-flash", "true");
+      expect(moved).toHaveClass("outline", "outline-focus");
+      expect(screen.getByRole("group", { name: "CV-000002" })).not.toHaveAttribute("data-flash");
+      act(() => vi.advanceTimersByTime(1150));
+      expect(screen.getByRole("group", { name: "CV-000001" })).toHaveAttribute("data-flash");
+      act(() => vi.advanceTimersByTime(100));
+      expect(screen.getByRole("group", { name: "CV-000001" })).not.toHaveAttribute("data-flash");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
