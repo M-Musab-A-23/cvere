@@ -24,7 +24,7 @@ const sizes: Record<ButtonSize, string> = {
 
 export function buttonClasses(variant: ButtonVariant, size: ButtonSize, extra?: string) {
   return cn(
-    "focus-ring inline-flex select-none items-center justify-center gap-ds-xs whitespace-nowrap rounded-full font-body font-semibold leading-[1.3] no-underline",
+    "focus-ring inline-flex select-none items-center justify-center gap-ds-xs whitespace-nowrap rounded-full font-body font-semibold leading-[1.3] no-underline max-sm:min-h-10",
     "transition-colors duration-fast ease-out disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
     variants[variant],
     sizes[size],
