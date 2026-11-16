@@ -81,9 +81,12 @@ export default function CandidatePage() {
   const loadError = application.error ?? assessment.error;
   if (loadError && !application.data) {
     return (
-      <Callout tone="danger" title="The candidate could not be loaded" role="alert">
-        {loadError.message}
-      </Callout>
+      <div className="flex min-w-0 flex-col gap-ds-md">
+        <h1 className="text-h2 text-ink">Candidate not available</h1>
+        <Callout tone="danger" title="The candidate could not be loaded" role="alert">
+          {loadError.message}
+        </Callout>
+      </div>
     );
   }
 
