@@ -19,6 +19,7 @@ function renderAt(entry: string | { pathname: string; search?: string; state?: u
       <Routes>
         <Route path="/recruiter/*" element={<LegacyRedirect />} />
         <Route path="/recruiter" element={<LegacyRedirect />} />
+        <Route path="/app/applications/*" element={<LegacyRedirect />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>
@@ -29,6 +30,8 @@ describe("appPath", () => {
   it("swaps the old base for /app and leaves other paths alone", () => {
     expect(appPath("/recruiter")).toBe("/app");
     expect(appPath("/recruiter/jobs/7/board")).toBe("/app/jobs/7/board");
+    expect(appPath("/recruiter/applications/9")).toBe("/app/candidates/9");
+    expect(appPath("/app/applications/9")).toBe("/app/candidates/9");
     expect(appPath("/recruiters")).toBe("/recruiters");
     expect(appPath("/careers/recruiter")).toBe("/careers/recruiter");
   });
@@ -41,7 +44,8 @@ describe("old /recruiter URLs", () => {
     ["/recruiter/jobs/new", "/app/jobs/new"],
     ["/recruiter/jobs/7", "/app/jobs/7"],
     ["/recruiter/jobs/7/board", "/app/jobs/7/board"],
-    ["/recruiter/applications/12", "/app/applications/12"],
+    ["/recruiter/applications/12", "/app/candidates/12"],
+    ["/app/applications/12", "/app/candidates/12"],
     ["/recruiter/interviews", "/app/interviews"],
     ["/recruiter/interviews/5", "/app/interviews/5"],
     ["/recruiter/activity", "/app/activity"],
@@ -57,7 +61,12 @@ describe("old /recruiter URLs", () => {
 
   it("keeps the query string and hash", async () => {
     renderAt("/recruiter/applications/12?tab=decision#notes");
-    expect(await screen.findByTestId("where")).toHaveTextContent("/app/applications/12?tab=decision#notes REPLACE");
+    expect(await screen.findByTestId("where")).toHaveTextContent("/app/candidates/12?tab=decision#notes REPLACE");
+  });
+
+  it("keeps ?tab= when the app path is the old one", async () => {
+    renderAt("/app/applications/12?tab=verification");
+    expect(await screen.findByTestId("where")).toHaveTextContent("/app/candidates/12?tab=verification REPLACE");
   });
 
   it("keeps the history state", async () => {
