@@ -58,6 +58,7 @@ describe("JobPage", () => {
     const user = userEvent.setup();
     show();
     expect(await screen.findByText("No such job")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Job not available" })).toBeInTheDocument();
     spy.mockReturnValue(new Promise(() => undefined));
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("status", { name: "Loading the job" })).toBeInTheDocument();
