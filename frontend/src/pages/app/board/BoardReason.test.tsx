@@ -83,7 +83,7 @@ describe("rejecting", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(inLane("rejected", "CV-000002")).toBeInTheDocument();
     expect(inLane("screened", "CV-000002")).not.toBeInTheDocument();
-    expect(await screen.findByText("CV-000002 moved to Rejected.")).toBeInTheDocument();
+    expect(await screen.findByText("CV-000002 moved from Screened to Rejected")).toBeInTheDocument();
   });
 
   it("keeps the card where it was when the dialog is cancelled", async () => {

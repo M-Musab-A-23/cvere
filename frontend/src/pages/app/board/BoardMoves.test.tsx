@@ -84,7 +84,7 @@ describe("optimistic moves", () => {
     expect(inLane("screened", "CV-000001")).not.toBeInTheDocument();
     expect(api.decide).toHaveBeenCalledWith(1, "shortlist", undefined);
     await act(async () => finish({}));
-    expect(await screen.findByText("CV-000001 moved to Shortlisted.")).toBeInTheDocument();
+    expect(await screen.findByText("CV-000001 moved from Screened to Shortlisted")).toBeInTheDocument();
     expect(inLane("shortlisted", "CV-000001")).toBeInTheDocument();
   });
 

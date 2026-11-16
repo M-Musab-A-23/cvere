@@ -49,7 +49,7 @@ describe("undo", () => {
     renderBoard();
     await screen.findByRole("group", { name: "CV-000001" });
     drop(1, "shortlisted");
-    await screen.findByText("CV-000001 moved to Shortlisted.");
+    await screen.findByText("CV-000001 moved from Screened to Shortlisted");
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(api.decide).toHaveBeenLastCalledWith(1, "undo", undefined);
     await waitFor(() => expect(inLane("screened", "CV-000001")).toBeInTheDocument());
@@ -60,7 +60,7 @@ describe("undo", () => {
     renderBoard();
     await screen.findByRole("group", { name: "CV-000003" });
     drop(3, "screened");
-    expect(await screen.findByText("CV-000003 moved to Screened.")).toBeInTheDocument();
+    expect(await screen.findByText("CV-000003 moved from Shortlisted to Screened")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe("undo", () => {
     const first = await screen.findByRole("dialog");
     await user.type(within(first).getByRole("textbox", { name: "Reason" }), "Not enough depth in the portfolio.");
     await user.click(within(first).getByRole("button", { name: "Reject" }));
-    await screen.findByText("CV-000002 moved to Rejected.");
+    await screen.findByText("CV-000002 moved from Screened to Rejected");
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
     const second = await screen.findByRole("dialog", { name: "Reopen CV-000002" });
@@ -88,7 +88,7 @@ describe("undo", () => {
     renderBoard();
     await screen.findByRole("group", { name: "CV-000001" });
     drop(1, "shortlisted");
-    await screen.findByText("CV-000001 moved to Shortlisted.");
+    await screen.findByText("CV-000001 moved from Screened to Shortlisted");
     vi.spyOn(api, "decide").mockRejectedValue(new ApiError("Application 1 is 'interview_scheduled'", 409));
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText("CV-000001 was not moved: Application 1 is 'interview_scheduled'")).toBeInTheDocument();
