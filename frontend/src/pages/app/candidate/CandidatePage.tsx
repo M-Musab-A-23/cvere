@@ -13,6 +13,7 @@ import { reasonPrompt } from "../board/moves";
 import { AssessmentTab } from "./AssessmentTab";
 import { CandidateActions } from "./CandidateActions";
 import { CandidateBreadcrumb } from "./CandidateBreadcrumb";
+import { CandidateHeaderRow } from "./CandidateHeaderRow";
 import { CandidateNav } from "./CandidateNav";
 import { CandidatePanels } from "./CandidatePanels";
 import { CandidateSkeleton } from "./CandidateSkeleton";
@@ -160,38 +161,44 @@ export default function CandidatePage() {
     <div className="flex min-w-0 flex-col gap-ds-md">
       <header className="flex flex-col gap-ds-sm">
         <CandidateBreadcrumb jobId={data.app?.job_id} jobTitle={data.job?.title} staff={staff} position={position} total={total} />
-        <div className="flex flex-wrap items-start justify-between gap-ds-md">
-          <div className="flex min-w-0 flex-col gap-2">
-            <CandidateTitle
-              heading={who.identity ? who.identity.name : label}
-              stage={stage}
-              tier={tier}
-              suggested={Boolean(data.card?.suggested)}
-            />
-            {staff && (
-              <IdentityControl label={label} identity={who.identity} busy={who.busy} onReveal={who.reveal} onHide={who.hide} />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-ds-sm">
-            {staff && (
-              <CandidateNav
-                previousHref={previous == null ? null : hrefFor(previous)}
-                nextHref={next == null ? null : hrefFor(next)}
+        <CandidateHeaderRow
+          title={
+            <>
+              <CandidateTitle
+                heading={who.identity ? who.identity.name : label}
+                stage={stage}
+                tier={tier}
+                suggested={Boolean(data.card?.suggested)}
               />
-            )}
-            <ShortcutHelp open={helpOpen} onToggle={() => setHelpOpen((open) => !open)} staff={staff} />
-          </div>
-        </div>
-        {staff && (
-          <CandidateActions
-            available={data.available}
-            onDecision={requestDecision}
-            canAssess={canAssess}
-            assessLabel={result?.status === "none" ? "Assess" : "Re-assess"}
-            assessBusy={reassess.busy}
-            onAssess={reassess.start}
-          />
-        )}
+              {staff && (
+                <IdentityControl label={label} identity={who.identity} busy={who.busy} onReveal={who.reveal} onHide={who.hide} />
+              )}
+            </>
+          }
+          actions={
+            <>
+              <div className="flex flex-wrap items-center gap-ds-sm">
+                {staff && (
+                  <CandidateNav
+                    previousHref={previous == null ? null : hrefFor(previous)}
+                    nextHref={next == null ? null : hrefFor(next)}
+                  />
+                )}
+                <ShortcutHelp open={helpOpen} onToggle={() => setHelpOpen((open) => !open)} staff={staff} />
+              </div>
+              {staff && (
+                <CandidateActions
+                  available={data.available}
+                  onDecision={requestDecision}
+                  canAssess={canAssess}
+                  assessLabel={result?.status === "none" ? "Assess" : "Re-assess"}
+                  assessBusy={reassess.busy}
+                  onAssess={reassess.start}
+                />
+              )}
+            </>
+          }
+        />
       </header>
 
       {message && (
