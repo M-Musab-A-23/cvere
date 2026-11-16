@@ -65,21 +65,54 @@ describe("VerificationTab", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("lists each checked claim with verdict, verifier, reason and evidence links that open in a new tab", async () => {
+  it("lists each checked claim with its source link, check, detail and time checked", async () => {
     render(<VerificationTab applicationId="7" />);
     await screen.findByRole("list", { name: "Checked claims" });
     const items = claimItems();
     expect(items).toHaveLength(3);
-    expect(within(items[0]).getAllByText("Supported")).toHaveLength(2);
-    expect(within(items[0]).getByText("GitHub repository")).toBeInTheDocument();
-    expect(within(items[0]).getByText(/owns jane\/shop/)).toBeInTheDocument();
-    const link = within(items[0]).getByRole("link", { name: "https://github.com/jane/shop" });
+    // contradicted first, then supported, then unverifiable
+    expect(items.map((li) => within(li).getByText(/^Built|^Lists/).textContent)).toEqual([
+      "Built a project called Flask clone.",
+      "Built a project called Shop.",
+      "Lists the skill Rust.",
+    ]);
+    const shop = items[1];
+    expect(within(shop).getByText("PROJ-0")).toBeInTheDocument();
+    expect(within(shop).getByText("Supported")).toBeInTheDocument();
+    expect(within(shop).getByText(/GitHub repository: jane owns jane\/shop, with 12 commits\./)).toBeInTheDocument();
+    expect(within(shop).getByText(/12 commits in jane\/shop\./)).toBeInTheDocument();
+    expect(within(shop).getByText(/Checked 4 Nov 2026/)).toBeInTheDocument();
+    const link = within(shop).getByRole("link", { name: /github\.com\/jane\/shop/ });
+    expect(link).toHaveAttribute("href", "https://github.com/jane/shop");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
-    expect(within(items[1]).getAllByText("Contradicted")).toHaveLength(2);
-    expect(within(items[2]).getAllByText("Unverifiable")).toHaveLength(2);
     // a claim nobody checked is not listed
     expect(screen.queryByText("Lists the skill Go.")).not.toBeInTheDocument();
+  });
+
+  it("groups claims by status with their counts, in a fixed order", async () => {
+    render(<VerificationTab applicationId="7" />);
+    const list = await screen.findByRole("list", { name: "Checked claims" });
+    const headings = within(list).getAllByRole("heading", { level: 3 });
+    expect(headings.map((h) => h.textContent)).toEqual(["Contradicted (1)", "Supported (1)", "Unverifiable (1)"]);
+  });
+
+  it("shows unverifiable in neutral and contradicted in danger, never the other way round", async () => {
+    render(<VerificationTab applicationId="7" />);
+    await screen.findByRole("list", { name: "Checked claims" });
+    const items = claimItems();
+    expect(within(items[0]).getByText("Contradicted").className).toMatch(/tint-danger/);
+    expect(within(items[1]).getByText("Supported").className).toMatch(/tint-success/);
+    const unverifiable = within(items[2]).getByText("Unverifiable");
+    expect(unverifiable.className).toMatch(/tint-neutral/);
+    expect(unverifiable.className).not.toMatch(/danger|warning/);
+  });
+
+  it("names the check when it looked at no page", async () => {
+    render(<VerificationTab applicationId="7" />);
+    await screen.findByRole("list", { name: "Checked claims" });
+    expect(within(claimItems()[0]).getByText("GitHub repository", { selector: "p" })).toBeInTheDocument();
+    expect(within(claimItems()[0]).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("shows the mode used and the counts of checks by result", async () => {
@@ -93,7 +126,7 @@ describe("VerificationTab", () => {
   it("marks only results confirmed by an outside source", async () => {
     render(<VerificationTab applicationId="7" />);
     await screen.findByRole("list", { name: "Checked claims" });
-    expect(screen.getAllByText("Confirmed by an outside source")).toHaveLength(1);
+    expect(screen.getAllByText(/Confirmed by an outside source/)).toHaveLength(1);
   });
 
   it("keeps the request log in a collapsed section with domain, path and status, never a query", async () => {
