@@ -102,7 +102,7 @@ describe("Users", () => {
     vi.spyOn(api, "resetPassword").mockResolvedValue({ full_name: "Rae Recruiter", email: "rae@example.com", one_time_password: "new-pass-1" } as never);
     const user = userEvent.setup();
     show();
-    await user.click(await screen.findByRole("button", { name: "Reset the password of Rae Recruiter" }));
+    await user.click(await screen.findByRole("button", { name: "Reset password for Rae Recruiter" }));
     expect(api.resetPassword).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("dialog", { name: "Reset this password" })).getByRole("button", { name: "Reset password" }));
     expect(await screen.findByTestId("one-time-password")).toHaveTextContent("new-pass-1");
