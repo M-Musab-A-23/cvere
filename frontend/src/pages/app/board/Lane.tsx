@@ -23,7 +23,7 @@ const STATE_CLASSES: Record<LaneState, string> = {
   idle: "border-line-subtle",
   source: "border-line-subtle",
   allowed: "border-dashed border-focus bg-tint-accent-bg",
-  active: "-translate-y-1 border-solid border-focus bg-tint-accent-border shadow-card-hover",
+  active: "-translate-y-1 border-solid border-focus bg-tint-accent-border shadow-card-hover motion-reduce:translate-y-0 motion-reduce:shadow-none",
   blocked: "border-line-subtle opacity-[0.45]",
 };
 
