@@ -48,6 +48,47 @@ function sourceLane({ active, collisionRect, droppableRects, droppableContainers
   return null;
 }
 
+/** Marks a key this module presses again, so it is not held a second time. */
+const PRESSED_AGAIN = Symbol("pressed again");
+
+/** The keyboard sensor listens for keys on the document, so a key pressed again goes there. */
+function pressAgain(code: string, key: string) {
+  const event = new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true });
+  Object.defineProperty(event, PRESSED_AGAIN, { value: true });
+  document.dispatchEvent(event);
+}
+
+const ARROWS = ["ArrowLeft", "ArrowRight"];
+
+/** The keyboard sensor starts listening for keys a moment after the pickup, so an arrow pressed at
+ *  once would reach nobody. From the pickup until the sensor listens, this holds the arrow keys and
+ *  then presses them again, in order. Returns a function that stops holding at once. */
+export function holdEarlyArrows(): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const held: Array<{ code: string; key: string }> = [];
+  let done = false;
+  const hold = (event: KeyboardEvent) => {
+    if (PRESSED_AGAIN in event || !ARROWS.includes(event.code)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    held.push({ code: event.code, key: event.key });
+  };
+  const release = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("keydown", hold, true);
+    held.forEach(({ code, key }) => pressAgain(code, key));
+  };
+  window.addEventListener("keydown", hold, true);
+  // The sensor attaches its listener in a timeout after the pickup; two frames and a timeout later
+  // it is listening and the lanes have been measured.
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.setTimeout(release, 0)));
+  return () => {
+    done = true;
+    window.removeEventListener("keydown", hold, true);
+  };
+}
+
 /** How many frames a key pressed before the lanes are measured waits for them, at most. */
 export const MAX_WAIT_FRAMES = 60;
 let waiting: { frame: number; tries: number } | null = null;
@@ -65,7 +106,7 @@ export function replayWhenMeasured(code: string, key: string) {
   if (waiting) window.cancelAnimationFrame(waiting.frame);
   const frame = window.requestAnimationFrame(() => {
     if (waiting) waiting = { ...waiting, frame: -1 };
-    window.dispatchEvent(new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true }));
+    pressAgain(code, key);
   });
   waiting = { frame, tries };
 }
