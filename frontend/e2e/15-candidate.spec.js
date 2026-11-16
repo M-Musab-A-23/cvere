@@ -197,6 +197,45 @@ test("an interviewer sees only the interviewer tabs and none of the staff tools"
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("the CV tab shows the parsed claims by section and keeps the PDF behind the identity", async ({ page }) => {
+  await login(page, "recruiter");
+  await openCandidate(page, "?tab=cv");
+  const panel = page.getByRole("tabpanel");
+  const section = panel.getByRole("region", { name: /^(Education|Experience|Projects|Skills|Credentials|Links)$/ });
+  await expect(section.first()).toBeVisible();
+  // Claim IDs are shown in upper case, for example EXP-0.
+  await expect(panel.locator("[data-claim]").first()).toContainText(/[A-Z]+-[A-Z0-9-]+/);
+  await expect(panel.getByTitle("Original CV")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Show identity" }).click();
+  await expect(panel.getByTitle("Original CV")).toBeVisible();
+});
+
+test("a note added on the Notes tab appears at the top and on the Timeline", async ({ page }) => {
+  await login(page, "recruiter");
+  await openCandidate(page, "?tab=notes");
+  const text = `Checked the portfolio links on ${Date.now()}`;
+  const box = page.getByLabel("Add a note");
+  await box.fill(text);
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Note added" })).toBeVisible();
+  await expect(box).toHaveValue("");
+  const list = page.getByRole("list", { name: "Notes, newest first" });
+  await expect(list.getByRole("listitem").first()).toContainText(text);
+  await tab(page, "Timeline").click();
+  const timeline = page.getByRole("list", { name: "Timeline" });
+  await expect(timeline.locator('[data-action="note_added"]').last()).toBeVisible();
+  await expect(timeline.locator("time").first()).toHaveAttribute("title", /\d/);
+});
+
+test("the Decision tab says what is needed before a decision", async ({ page }) => {
+  await login(page, "recruiter");
+  await openCandidate(page, "?tab=decision");
+  const panel = page.getByRole("tabpanel");
+  // This candidate has not been interviewed, so there is no packet and nothing to approve yet.
+  await expect(panel.getByText("The decision packet is available once the interviews are done.")).toBeVisible();
+  await expect(panel.getByRole("form", { name: "Decision" })).toHaveCount(0);
+});
+
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
@@ -204,7 +243,7 @@ for (const [width, height] of [
   test(`the candidate page has no accessibility violations at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await login(page, "recruiter");
-    for (const name of ["overview", "assessment", "verification"]) {
+    for (const name of ["overview", "assessment", "verification", "cv", "interviews", "decision", "notes", "timeline"]) {
       await openCandidate(page, name === "overview" ? "" : `?tab=${name}`);
       await expect(page.getByRole("tabpanel")).toBeVisible();
       await checkA11y(page, testInfo, `candidate-${name}-${width}`);
