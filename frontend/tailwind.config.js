@@ -29,9 +29,9 @@ const textStyles = {
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
-  // The legacy pages still rely on the old stylesheets. Turn preflight back on in the change
-  // that deletes the last of them.
-  corePlugins: { preflight: false },
+  // Preflight is on: every page is on the design system, so the browser defaults are reset once
+  // for the whole app.
+  corePlugins: { preflight: true },
   theme: {
     extend: {
       colors: {
