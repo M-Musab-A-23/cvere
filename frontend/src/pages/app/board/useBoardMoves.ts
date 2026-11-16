@@ -9,8 +9,9 @@ import type { BoardData, Card, Move } from "./types";
 /** A move waiting for the reason a person has to write first. */
 export type PendingMove = { card: Card; move: Move };
 
-/** The card a move last touched. seq changes with every move, so the same card moved twice is seen. */
-export type Landed = { id: number; seq: number };
+/** The card a move last touched. seq changes with every move, so the same card moved twice is seen.
+ *  rolledBack is true when the server refused and the card went back where it was. */
+export type Landed = { id: number; seq: number; rolledBack?: boolean };
 
 /** The moves of one board. A card moves at once on the page; the decision is sent to the server in
  *  the background, and if the server refuses, the card goes back and a toast says why. Nothing
@@ -64,6 +65,7 @@ export function useBoardMoves(data: BoardData) {
       } catch (err) {
         const message = (err as Error).message;
         setEdits((e) => ({ ...e, [id]: card.stage }));
+        setLanded({ id, seq: ++seq.current, rolledBack: true });
         toast.show({ tone: "danger", message: `${card.label} was not moved: ${message}` });
         return message;
       } finally {

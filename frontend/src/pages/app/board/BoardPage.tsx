@@ -63,6 +63,11 @@ function BoardView({ data }: { data: BoardData }) {
     if (!landed) return;
     const el = document.querySelector<HTMLElement>(`[data-card-id="${landed.id}"]`);
     el?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "nearest", inline: "nearest" });
+    // A card that went back after a refusal is shown, not celebrated: no outline.
+    if (landed.rolledBack) {
+      setFlashId(null);
+      return;
+    }
     // A short accent outline on the card, about a second and a bit, then it goes.
     setFlashId(landed.id);
     const timer = window.setTimeout(() => setFlashId(null), FLASH_MS);
