@@ -5,17 +5,16 @@ import { duration } from "../../../motion";
 import { instructions, makeAnnouncements } from "./announcements";
 import { BoardCardView } from "./BoardCardView";
 import { laneCollision, useBoardSensors } from "./dnd";
-import { allowedLanes } from "./moves";
 import type { Card, Column, Move } from "./types";
 
 type DragState = {
   /** The card being dragged, or null. */
   dragging: Card | null;
-  /** The lanes the dragged card may be dropped in. */
-  targets: readonly string[];
+  /** The server's moves, which decide whether a lane takes the card. */
+  moves: readonly Move[];
 };
 
-const Ctx = createContext<DragState>({ dragging: null, targets: [] });
+const Ctx = createContext<DragState>({ dragging: null, moves: [] });
 
 /** What the lanes need to know while a card is in the air. */
 export const useDragState = () => useContext(Ctx);
@@ -39,8 +38,7 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   const reduce = useReducedMotion();
   const [dragging, setDragging] = useState<Card | null>(null);
   const byId = useMemo(() => new Map(cards.map((c) => [c.application_id, c])), [cards]);
-  const targets = useMemo(() => (dragging ? allowedLanes(dragging, columns, moves) : []), [dragging, columns, moves]);
-  const state = useMemo(() => ({ dragging, targets }), [dragging, targets]);
+  const state = useMemo(() => ({ dragging, moves }), [dragging, moves]);
   const accessibility = useMemo(
     () => ({ announcements: makeAnnouncements(cards, columns, moves), screenReaderInstructions: instructions }),
     [cards, columns, moves]
