@@ -105,7 +105,7 @@ export function ScrollStory({ beats, onFail }: { beats: StoryBeat[]; onFail: () 
                 <button
                   type="button"
                   onClick={() => goTo(i)}
-                  aria-label={`Step ${i + 1}: ${b.label}`}
+                  aria-label={`Step ${b.n}: ${b.label}`}
                   aria-current={i === active ? "step" : undefined}
                   className={cn(
                     "focus-ring flex h-10 items-center gap-2 rounded-full border px-3 text-label-s transition-colors duration-fast ease-out",
