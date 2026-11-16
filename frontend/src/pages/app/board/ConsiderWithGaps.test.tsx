@@ -20,7 +20,7 @@ describe("ConsiderWithGaps", () => {
   it("lists the gap candidates with a link and the gap named", () => {
     renderGroup([...CARDS, card(6, { consider_with_gaps: true, gaps: ["Python", "SQL"], flags: ["must_have_gap"] })]);
     const group = screen.getByRole("region", { name: "Consider, with gaps" });
-    expect(within(group).getByRole("link", { name: "CV-000006" })).toHaveAttribute("href", "/app/applications/6");
+    expect(within(group).getByRole("link", { name: "CV-000006" })).toHaveAttribute("href", "/app/candidates/6");
     expect(within(group).getByText("Must-have gap: Python, SQL")).toBeInTheDocument();
   });
 });

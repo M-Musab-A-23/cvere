@@ -16,7 +16,7 @@ describe("BoardCardView", () => {
   it("shows the blinded code as a link to the candidate page", () => {
     renderCard();
     const group = screen.getByRole("group", { name: "CV-000001" });
-    expect(within(group).getByRole("link", { name: "CV-000001" })).toHaveAttribute("href", "/app/applications/1");
+    expect(within(group).getByRole("link", { name: "CV-000001" })).toHaveAttribute("href", "/app/candidates/1");
   });
 
   it("shows fit, coverage and notes, rounded", () => {
