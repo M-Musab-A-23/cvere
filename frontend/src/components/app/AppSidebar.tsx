@@ -28,14 +28,14 @@ export function AppSidebar({ user, counts, onSignOut, collapsed = false, classNa
     >
       <Logo size="sm" markOnly={collapsed} />
       {!collapsed && <p className="text-label-s text-ink-muted">Recruiter workspace</p>}
-      <nav aria-label="Workspace" className="mt-ds-xs flex w-full flex-col gap-[calc(var(--spacing-xs)/2)]">
+      <nav aria-label="Workspace" className="mt-[calc(var(--spacing-xs)/2)] flex w-full flex-col gap-[calc(var(--spacing-xs)/2)]">
         <NavGroup>
           {sections.map((section) => (
             <div key={section.title} role="group" aria-label={section.title} className="flex flex-col gap-[calc(var(--spacing-xs)/2)]">
               {collapsed ? (
-                <span aria-hidden="true" className="mx-2 mt-ds-xs h-px bg-line-subtle" />
+                <span aria-hidden="true" className="mx-2 mt-[calc(var(--spacing-xs)/2)] h-px bg-line-subtle" />
               ) : (
-                <p aria-hidden="true" className="pb-0 pl-[10px] pt-ds-xs font-mono text-overline text-ink-subtle">
+                <p aria-hidden="true" className="pb-0 pl-[10px] pt-[calc(var(--spacing-xs)/2)] font-mono text-overline text-ink-subtle">
                   {section.title}
                 </p>
               )}
