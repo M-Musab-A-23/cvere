@@ -1,5 +1,6 @@
 import { useDraggable } from "@dnd-kit/core";
 import { useState, type ComponentProps, type KeyboardEvent } from "react";
+import { useDragState } from "./BoardDndContext";
 import { BoardCardView } from "./BoardCardView";
 import { MoveMenu } from "./MoveMenu";
 import type { LaneChoice } from "./moves";
@@ -17,6 +18,7 @@ type Props = Omit<ComponentProps<typeof BoardCardView>, "dragging" | "overlay" |
  *  keyboard can pick it up. */
 export function DraggableCard({ card, choices, onMove, ...rest }: Props) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.application_id });
+  const { sourceLabel } = useDragState();
   const [menuOpen, setMenuOpen] = useState(false);
   // The library describes the card as a button. It holds a link, so it stays a group: a button
   // inside a button is not valid, and aria-pressed is not allowed on a group. Only the attributes
@@ -38,6 +40,7 @@ export function DraggableCard({ card, choices, onMove, ...rest }: Props) {
       ref={setNodeRef}
       card={card}
       dragging={isDragging}
+      sourceLabel={sourceLabel ?? undefined}
       tabIndex={tabIndex}
       aria-roledescription={roleDescription}
       aria-describedby={describedBy}
