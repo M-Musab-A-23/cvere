@@ -95,7 +95,7 @@ export function UsersTable({ users, meId, busy, onRole, onAction }: Props) {
                           Reactivate
                         </Button>
                       )}
-                      <Button variant="ghost" disabled={busy} aria-label={`Reset the password of ${user.full_name}`} onClick={() => onAction(user, "reset")}>
+                      <Button variant="ghost" disabled={busy} aria-label={`Reset password for ${user.full_name}`} onClick={() => onAction(user, "reset")}>
                         Reset password
                       </Button>
                     </div>
