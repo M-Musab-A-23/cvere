@@ -160,3 +160,15 @@ describe("screen reader support", () => {
     await waitFor(() => expect(document.querySelector('[aria-live="assertive"]')).toBeInTheDocument());
   });
 });
+
+describe("the cursor while dragging", () => {
+  it("shows the grabbing cursor on the page from pick up until the card is let go", async () => {
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000001" });
+    expect(document.documentElement).not.toHaveClass("board-dragging");
+    pick(1);
+    expect(document.documentElement).toHaveClass("board-dragging");
+    act(() => dnd.props!.onDragCancel(null));
+    expect(document.documentElement).not.toHaveClass("board-dragging");
+  });
+});
