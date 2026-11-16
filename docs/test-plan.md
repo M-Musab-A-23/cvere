@@ -121,11 +121,36 @@ notes. `ruff check .` and `ruff format --check .` run in CI.
 ### 5.5 Frontend tests
 
 Components and pages are tested with Vitest, Testing Library and jsdom, with the API client
-mocked: form validation and error linking, the status page, booking in the candidate's time zone,
-the self-identification card, the dashboard, the board (drag and drop and the keyboard menu), the
-ranking tab, the candidate page with its keyboard shortcuts, the decision, offer and feedback
-panels, the interview page and the fairness page. `npm run build` checks that the production build
-succeeds.
+mocked. Every workspace page has its own test file covering its loading skeleton, an error whose
+retry shows the loading state at once, its empty state, the main data and every role rule; the
+pages are the dashboard, the jobs list, the new job and job form, the job page and its tabs (rubric
+editor, applications, ranking and comparison, interview plan), the board, the candidate page and
+its eight tabs (CV, interviews, decision with offer and feedback, notes, timeline among them), My
+interviews, the interview page, availability, approvals, review requests, fairness, users, data
+retention and activity. The public pages (home, careers, job, apply, status, sign-in and request
+access, change password) have their own files. Guards: `src/noEmoji.test.ts` (no emoji or text
+symbols standing in for icons), `src/legacyGuard.test.ts` (no page under the old folders and no
+import of the old components or stylesheets), `src/staffPages.test.ts` (the routes import no staff
+page statically) and `src/pages/home/scene/chunking.test.ts` (three.js stays out of the main
+bundle). `npm run lint` must report no error and no warning, `npm run typecheck` must pass, and
+`npm run build` checks that the production build succeeds.
+
+### 5.5.1 End-to-end tests
+
+`frontend/e2e/` runs the whole pipeline in Chromium against the real backend and a fake model
+server (see [frontend/e2e/README.md](../frontend/e2e/README.md)). The files share one database
+that starts empty, so they run in four groups, each starting with `01`:
+
+| Group | Files | What it shows |
+|---|---|---|
+| a | 01 to 04, 14, 15, 17 | A job is created, its rubric approved and published; two candidates apply, are parsed, assessed, ranked and shortlisted; the board moves candidates by mouse and keyboard (including an arrow key pressed at once after the pickup); the candidate page with its tabs, notes on the timeline and blind mode; the jobs pages (rubric edits, publishing, blind applications list, ranking by tier, comparison) |
+| b | 01 to 09, 18, 19 | Interview plan, invitations, bookings and independent scorecards; decisions with reasons, two-person offer approval, the offer and its acceptance, feedback and a human review; role permissions and old addresses; the fairness report; privacy; My interviews by day, scorecards hidden until one's own is in, availability with the overlap and past checks, stage edits; approvals and review requests with the sidebar counts |
+| c | 01, 10 to 13, 20 | Sign-in and request access, the home page and its 3D scene budget, a clean console for signed-out visitors (and no staff code downloaded), the app shell and its drawer; users with the one-time password, data retention confirmations, an identity reveal in the activity log, the small-sample fairness warning |
+| d | 01 to 04, 16 | Every route as a visitor and as each role at 390, 768, 1280, 1440 and 1920x930: no sideways page scroll, axe at 390 and 1440, and every button in the page at least 40px tall on a phone |
+
+Each page is checked with axe for WCAG 2.1 A and AA; a serious or critical finding fails the test.
+The axe helper waits until no running transition or animation is left on the page, so colours are
+read as they are, not mid-fade.
 
 ### 5.6 Migration tests
 
@@ -148,7 +173,8 @@ database; its name must contain "test" because the suite empties it first.
 | `commit-hygiene` | `scripts/commit_hygiene.py` over every commit message of the pull request and its description | Yes |
 | `backend` | `ruff check .`, `ruff format --check .`, `alembic upgrade head` and `alembic check` on SQLite, `pytest backend -q --cov=backend/app --cov=agents --cov-report=term-missing` | Yes |
 | `backend-postgres` | The same migrations and tests on PostgreSQL 16 | Yes |
-| `frontend` | `npm ci`, `npm test`, `npm run build` | Yes |
+| `frontend` | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | Yes |
+| `e2e` | `npx playwright test`: every file of Section 5.5.1 in order, on one database (the groups are for running a part locally) | Yes |
 
 A pull request also needs one review before it is merged.
 
@@ -193,7 +219,7 @@ Counted on `main` with `pytest backend --collect-only -q` and `npx vitest list` 
 | Suite | Files | Test functions | Collected or executed tests | Result of the run |
 |---|---|---|---|---|
 | Backend (`pytest backend`) | 67 | 994 | 1489 collected (parametrised cases counted) | 1485 passed, 4 skipped (full run 2026-11-07) |
-| Frontend (`vitest`) | 26 | 251 listed | 253 executed (one `it.each` with 3 cases is listed once) | 253 passed |
+| Frontend (`vitest`) | 109 | 868 listed | 943 executed (`it.each` tables are listed once) | 943 passed |
 
 ### 6.2 Backend by level
 
@@ -234,19 +260,23 @@ Evaluation and tooling files: `test_eval_harness.py`, `test_eval_m6.py`,
 
 ### 6.3 Frontend by area
 
+Listed with `npx vitest list` on the branch that finished the frontend; the full run executed 943
+tests in 109 files (some `it.each` tables are listed once), all passing.
+
 | Area | Files | Tests listed |
 |---|---|---|
-| Authentication and API client (`src/auth/`) | 1 | 14 |
-| Shared components (`src/components/`) | 2 | 11 |
-| Candidate pages (`src/pages/candidate/`) | 4 | 43 |
-| Recruiter pages: jobs, rubric, applications, verification, activity, dashboard | 7 | 44 |
-| Board (`src/pages/app/board/`) | 17 | 135 |
-| Candidate page (`src/pages/recruiter/candidate/`) | 2 | 35 |
-| Decisions (`src/pages/recruiter/decision/`) | 3 | 29 |
-| Interviews (`src/pages/recruiter/interviews/`) | 2 | 15 |
-| Ranking (`src/pages/recruiter/ranking/`) | 2 | 25 |
-| Administration (`src/pages/admin/`) | 2 | 13 |
-| **Total** | **42** | **364** |
+| Authentication (`src/auth/`) | 1 | 18 |
+| Shared components (`src/components/`, `components/app/`, `components/ui/`) | 15 | 106 |
+| Public pages (`src/pages/candidate/`, `pages/auth/`, `pages/home/`) | 15 | 115 |
+| Dashboard (`src/pages/dashboard/`) | 1 | 20 |
+| Board (`src/pages/app/board/`) | 27 | 192 |
+| Candidate page and its tabs (`src/pages/app/candidate/`) | 24 | 217 |
+| Jobs, rubric, applications and ranking (`src/pages/app/jobs/`) | 6 | 68 |
+| Interviews (`src/pages/app/interviews/`) | 8 | 57 |
+| Approvals and review requests (`src/pages/app/approvals/`, `pages/app/reviews/`) | 2 | 14 |
+| Administration and insight (`src/pages/app/users/`, `retention/`, `fairness/`, `activity/`) | 4 | 39 |
+| Utilities and guards (`src/utils/`, `src/*.test.ts`) | 6 | 22 |
+| **Total** | **109** | **868** |
 
 ### 6.4 Coverage
 
