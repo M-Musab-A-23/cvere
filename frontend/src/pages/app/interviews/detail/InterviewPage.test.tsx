@@ -61,6 +61,7 @@ describe("InterviewPage", () => {
     const user = userEvent.setup();
     show();
     expect(await screen.findByText("Not your interview")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Interview not available" })).toBeInTheDocument();
     spy.mockReturnValue(new Promise(() => undefined));
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("status", { name: "Loading the interview" })).toBeInTheDocument();
