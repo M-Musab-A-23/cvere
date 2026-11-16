@@ -75,4 +75,20 @@ describe("Lane while a card is dragged", () => {
     render(<Lane column={screened} count={0} />);
     expect(screen.queryByText("Drop here to move")).not.toBeInTheDocument();
   });
+
+  it("raises an active lane with a solid accent border and a stronger tint, and names the target", () => {
+    render(<Lane column={screened} count={0} state="active" />);
+    const lane = screen.getByTestId("column-screened");
+    expect(lane).toHaveAttribute("data-state", "active");
+    expect(lane).toHaveClass("border-solid", "border-focus", "bg-tint-accent-border", "-translate-y-1", "shadow-card-hover");
+    expect(screen.getByText("Release to move to Screened")).toBeInTheDocument();
+  });
+
+  it("gives every state the same border width, so no lane changes size", () => {
+    for (const state of ["idle", "source", "allowed", "active", "blocked"] as const) {
+      const { unmount } = render(<Lane column={screened} count={0} state={state} />);
+      expect(screen.getByTestId("column-screened")).toHaveClass("border-2", "p-2");
+      unmount();
+    }
+  });
 });
