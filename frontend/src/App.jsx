@@ -21,7 +21,7 @@ import PipelinePage from "./pages/app/board/PipelinePage.tsx";
 import Dashboard from "./pages/dashboard/Dashboard.tsx";
 import Approvals from "./pages/recruiter/decision/Approvals.jsx";
 import ReviewRequests from "./pages/recruiter/decision/ReviewRequests.jsx";
-import CandidatePage from "./pages/recruiter/candidate/CandidatePage.jsx";
+import CandidatePage from "./pages/app/candidate/CandidatePage.tsx";
 import InterviewPage from "./pages/recruiter/interviews/InterviewPage.jsx";
 import MyInterviews from "./pages/recruiter/interviews/MyInterviews.jsx";
 import JobPage from "./pages/recruiter/JobPage.jsx";
