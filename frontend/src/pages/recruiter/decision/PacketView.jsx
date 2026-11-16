@@ -109,7 +109,7 @@ function BriefLine({ line, applicationId }) {
       {ref.claim && applicationId && (
         <>
           {" "}
-          <Link to={`/app/applications/${applicationId}?tab=verification`}>claim</Link>
+          <Link to={`/app/candidates/${applicationId}?tab=verification`}>claim</Link>
         </>
       )}
     </li>

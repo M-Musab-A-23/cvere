@@ -33,7 +33,7 @@ function Request({ item, onDone }) {
   return (
     <article className="card stack" aria-label={`Review request for ${item.label}`}>
       <h2>
-        <Link to={`/app/applications/${item.application_id}?tab=decision`}>{item.candidate}</Link>{" "}
+        <Link to={`/app/candidates/${item.application_id}?tab=decision`}>{item.candidate}</Link>{" "}
         <span className="muted">({item.label})</span>
       </h2>
       <p className="muted">
