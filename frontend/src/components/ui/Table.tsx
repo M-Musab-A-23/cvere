@@ -1,17 +1,18 @@
 import type { HTMLAttributes, KeyboardEvent, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { cn } from "../../utils/cn";
+import { ScrollArea } from "./ScrollArea";
 
 /** A glass card holding a data table. It scrolls sideways inside itself on narrow screens, so the
  *  page never does. */
 export function Table({ children, caption, className }: { children: ReactNode; caption?: string; className?: string }) {
   return (
     <div className={cn("glass-card overflow-hidden p-0", className)}>
-      <div className="overflow-x-auto">
+      <ScrollArea label={caption ? `${caption}, scrolls sideways` : "Table, scrolls sideways"}>
         <table className="w-full min-w-[640px] border-collapse text-left">
           {caption && <caption className="sr-only">{caption}</caption>}
           {children}
         </table>
-      </div>
+      </ScrollArea>
     </div>
   );
 }
