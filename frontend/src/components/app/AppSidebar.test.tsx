@@ -70,7 +70,7 @@ describe("AppSidebar", () => {
     renderSidebar("admin");
     const aside = document.querySelector("aside")!;
     expect(aside).toHaveClass("py-ds-sm", "gap-[calc(var(--spacing-xs)/2)]");
-    expect(document.querySelector("nav")).toHaveClass("mt-ds-xs");
+    expect(document.querySelector("nav")).toHaveClass("mt-[calc(var(--spacing-xs)/2)]");
     expect(aside.lastElementChild).toHaveClass("mt-auto");
     expect(aside.lastElementChild).toHaveTextContent("Sara Khan");
   });
