@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
 import { useParams } from "react-router-dom";
 import { api } from "../../../api.js";
 import { EmptyState } from "../../../components/ui/EmptyState";
@@ -31,8 +32,9 @@ export default function BoardPage() {
 }
 
 function BoardView({ data }: { data: BoardData }) {
-  const { cards: current, request, pending, busy, reasonError, confirmReason, cancelReason } = useBoardMoves(data);
+  const { cards: current, landed, request, pending, busy, reasonError, confirmReason, cancelReason } = useBoardMoves(data);
   const refocus = useRef<number | null>(null);
+  const reduce = useReducedMotion();
   const prompt = pending ? reasonPrompt(pending.move, pending.card) : null;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const visible = useMemo(() => applyFilters(current, filters), [current, filters]);
@@ -51,6 +53,13 @@ function BoardView({ data }: { data: BoardData }) {
     document.querySelector<HTMLElement>(`[data-card-id="${refocus.current}"]`)?.focus();
     refocus.current = null;
   }, [current]);
+
+  // The moved card is in a new lane, maybe out of sight to the side: bring it into view.
+  useEffect(() => {
+    if (!landed) return;
+    const el = document.querySelector<HTMLElement>(`[data-card-id="${landed.id}"]`);
+    el?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "nearest", inline: "nearest" });
+  }, [landed, reduce]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ds-md">
