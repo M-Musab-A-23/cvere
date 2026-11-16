@@ -170,10 +170,10 @@ describe("Needs attention", () => {
     renderDashboard();
     const section = await attentionSection();
     expect(within(section).getByText(/Rubric version 2 is a draft/)).toBeInTheDocument();
-    expect(within(section).getByRole("link", { name: /CV-000012/ })).toHaveAttribute("href", "/app/applications/12");
+    expect(within(section).getByRole("link", { name: /CV-000012/ })).toHaveAttribute("href", "/app/candidates/12");
     expect(within(section).getByText("Must-have gap")).toBeInTheDocument();
     expect(within(section).getByText("Ownership check")).toBeInTheDocument();
-    expect(within(section).getByRole("link", { name: /CV-000015/ })).toHaveAttribute("href", "/app/applications/15");
+    expect(within(section).getByRole("link", { name: /CV-000015/ })).toHaveAttribute("href", "/app/candidates/15");
     expect(within(section).getByText(/Model timed out/)).toBeInTheDocument();
     for (const link of within(section).getAllByRole("link")) expect(link.getAttribute("href")).toMatch(/^\/app/);
   });
@@ -206,7 +206,7 @@ describe("Needs attention", () => {
     expect(within(section).getByText("Against panel")).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: /CV-000022/ })).toHaveAttribute(
       "href",
-      "/app/applications/22?tab=decision"
+      "/app/candidates/22?tab=decision"
     );
     expect(within(section).getByText("On hold over a week")).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: /CV-000024/ })).toHaveAttribute("href", "/app/reviews");

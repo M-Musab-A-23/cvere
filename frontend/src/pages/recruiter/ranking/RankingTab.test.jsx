@@ -294,8 +294,8 @@ describe("RankingTab", () => {
       const python = panel.getByText("Python").closest("tr");
       expect(python).toHaveClass("differs");
       expect(panel.getByText("SQL").closest("tr")).not.toHaveClass("differs");
-      expect(panel.getByRole("link", { name: "CV-000001" })).toHaveAttribute("href", "/app/applications/1");
-      expect(panel.getByRole("link", { name: "CV-000002" })).toHaveAttribute("href", "/app/applications/2");
+      expect(panel.getByRole("link", { name: "CV-000001" })).toHaveAttribute("href", "/app/candidates/1");
+      expect(panel.getByRole("link", { name: "CV-000002" })).toHaveAttribute("href", "/app/candidates/2");
     });
   });
   it("lists gap candidates in a separate group below the suggestions, with the gap named", async () => {

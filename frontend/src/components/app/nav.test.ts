@@ -85,7 +85,7 @@ describe("isRestyledPath", () => {
   });
 
   it("is false for the pages not restyled yet", () => {
-    for (const path of ["/app/jobs", "/app/jobs/7", "/app/applications/3", "/app/activity", "/app/interviews"]) {
+    for (const path of ["/app/jobs", "/app/jobs/7", "/app/candidates/3", "/app/activity", "/app/interviews"]) {
       expect(isRestyledPath(path), path).toBe(false);
     }
   });

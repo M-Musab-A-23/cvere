@@ -119,7 +119,7 @@ describe("BoardPage lanes", () => {
   it("opens the candidate page from a card, and shows the code, never a name", async () => {
     renderBoard();
     const card1 = await screen.findByRole("group", { name: "CV-000001" });
-    expect(within(card1).getByRole("link", { name: "CV-000001" })).toHaveAttribute("href", "/app/applications/1");
+    expect(within(card1).getByRole("link", { name: "CV-000001" })).toHaveAttribute("href", "/app/candidates/1");
   });
 });
 
