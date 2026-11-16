@@ -152,8 +152,11 @@ test("the candidate's Interviews tab flags the disagreement", async ({ page }, t
   await page.getByRole("tab", { name: "Interviews" }).click();
   const results = page.getByRole("region", { name: "Interview results" });
   const api = results.getByRole("row", { name: /API development/ });
-  await expect(api).toContainText("Interviewers disagree");
-  await expect(results.getByRole("row", { name: /Communication/ })).not.toContainText("Interviewers disagree");
+  await expect(api).toContainText("Disagree");
+  await expect(results.getByRole("row", { name: /Communication/ })).not.toContainText("Disagree");
+  const warning = results.getByRole("note").filter({ hasText: "Interviewers disagree" });
+  await expect(warning).toContainText("API development");
+  await expect(page.getByRole("table", { name: "Interview stages for this candidate" })).toContainText("Booked");
   await checkA11y(page, testInfo, "candidate-interviews-tab");
 
   await page.goto(`/app/candidates/${weakId}`);
