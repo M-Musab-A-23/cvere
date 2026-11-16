@@ -29,7 +29,7 @@ async function dragTo(page, code, laneName) {
   await page.mouse.down();
   await page.mouse.move(from.x + 70, from.y + 40, { steps: 3 });
   await page.mouse.move(to.x + to.width / 2, to.y + 140, { steps: 14 });
-  await expect(lane(page, laneName)).toHaveAttribute("data-state", /over|refused/);
+  await expect(lane(page, laneName)).toHaveAttribute("data-state", /active|blocked/);
   return () => page.mouse.up();
 }
 
@@ -122,7 +122,7 @@ test("a candidate can be moved with the keyboard alone", async ({ page }) => {
   await card(page, suggestedCode).focus();
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
-  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "over");
+  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "active");
   await page.keyboard.press("Space");
   await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
   // Focus returns to the card in its new lane.
