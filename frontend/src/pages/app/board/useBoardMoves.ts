@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../api.js";
 import { useToast } from "../../../components/ui/Toast";
 import { moveFor } from "./helpers";
+import { movedMessage } from "./messages";
 import { askForReason, undoFor } from "./moves";
 import type { BoardData, Card, Move } from "./types";
 
@@ -29,6 +30,11 @@ export function useBoardMoves(data: BoardData) {
     [data.cards, edits]
   );
   const laneLabel = useCallback((key: string) => data.columns.find((c) => c.key === key)?.label ?? key, [data.columns]);
+  // A move's from is a stage; the lane that holds it is what a person knows.
+  const stageLane = useCallback(
+    (stage: string) => data.columns.find((c) => c.stages.includes(stage))?.label ?? stage,
+    [data.columns]
+  );
 
   /** Moves the card on the page, asks the server, and puts the card back if the server says no.
    *  Resolves to the server's message when the move failed, or null when it worked. */
@@ -44,7 +50,7 @@ export function useBoardMoves(data: BoardData) {
         // for its reason again. An undo itself has no Undo.
         const undo = undoFor(data.moves, move);
         toast.show({
-          message: `${card.label} moved to ${laneLabel(move.to)}.`,
+          message: movedMessage(card.label, stageLane(move.from), laneLabel(move.to)),
           actionLabel: undo ? "Undo" : undefined,
           onAction: undo ? () => requestRef.current({ ...card, stage: move.to }, move.from) : undefined,
         });
@@ -58,7 +64,7 @@ export function useBoardMoves(data: BoardData) {
         sending.current.delete(id);
       }
     },
-    [toast, laneLabel, data.moves]
+    [toast, laneLabel, stageLane, data.moves]
   );
 
   /** A person dropped the card in a lane, or chose it from the menu. Does nothing when the server
