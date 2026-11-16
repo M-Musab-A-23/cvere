@@ -48,6 +48,28 @@ function sourceLane({ active, collisionRect, droppableRects, droppableContainers
   return null;
 }
 
+/** How many frames a key pressed before the lanes are measured waits for them, at most. */
+export const MAX_WAIT_FRAMES = 60;
+let waiting: { frame: number; tries: number } | null = null;
+
+/** A key pressed right after the pickup, before the library has measured the lanes, would be lost.
+ *  It is pressed again on the next frame instead, until the lanes are measured or a second has
+ *  passed, so a fast keypress still moves the card. */
+export function replayWhenMeasured(code: string, key: string) {
+  if (typeof window === "undefined") return;
+  const tries = (waiting?.tries ?? 0) + 1;
+  if (tries > MAX_WAIT_FRAMES) {
+    waiting = null;
+    return;
+  }
+  if (waiting) window.cancelAnimationFrame(waiting.frame);
+  const frame = window.requestAnimationFrame(() => {
+    if (waiting) waiting = { ...waiting, frame: -1 };
+    window.dispatchEvent(new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true }));
+  });
+  waiting = { frame, tries };
+}
+
 /** Left and Right Arrow move a picked-up card to the next lane, whether or not it accepts the card:
  *  a lane it cannot go to is announced as such. Up and Down do nothing: the lanes are side by side. */
 export const laneCoordinates: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
@@ -55,13 +77,17 @@ export const laneCoordinates: KeyboardCoordinateGetter = (event, { currentCoordi
   if (!forward && event.code !== "ArrowLeft") return undefined;
   event.preventDefault();
   const { collisionRect, droppableRects, droppableContainers } = context;
-  if (!collisionRect) return undefined;
-  const middle = collisionRect.left + collisionRect.width / 2;
   const lanes = droppableContainers
     .getEnabled()
     .map((container) => ({ rect: droppableRects.get(container.id) }))
     .flatMap(({ rect }) => (rect ? [rect] : []))
     .sort((a, b) => a.left - b.left);
+  if (!collisionRect || lanes.length === 0) {
+    replayWhenMeasured(event.code, event.key);
+    return undefined;
+  }
+  waiting = null;
+  const middle = collisionRect.left + collisionRect.width / 2;
   // The lane the card is in (the last one that starts at or before its middle), then the one beside it
   // in the direction of the key. The first key press from a pickup so goes to the neighbour, never
   // skips one.
