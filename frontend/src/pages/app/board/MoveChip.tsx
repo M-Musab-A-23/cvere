@@ -16,6 +16,7 @@ export function MoveChip({ chip }: { chip: MoveChipState }) {
       )}
     >
       {chip.kind === "none" && "Drag to a lane"}
+      {chip.kind === "blocked" && `Can't move to ${chip.to}`}
       {chip.kind === "allowed" && (
         <>
           <span>{chip.from}</span>
