@@ -23,11 +23,30 @@ export function useBoardSensors() {
 }
 
 /** The lane under the pointer; when there is no pointer (the keyboard), the lane the card overlaps
- *  most. */
+ *  most. A card picked up with the keyboard has not moved yet, so it is over the lane it came from:
+ *  the overlap alone could name the neighbouring lane and announce a move nobody made. */
 export const laneCollision: CollisionDetection = (args) => {
   const hit = pointerWithin(args);
-  return hit.length > 0 ? hit : rectIntersection(args);
+  if (hit.length > 0) return hit;
+  const home = sourceLane(args);
+  return home ? [home] : rectIntersection(args);
 };
+
+/** The lane a keyboard drag started in, while the card has not moved from its place; otherwise null. */
+function sourceLane({ active, collisionRect, droppableRects, droppableContainers, pointerCoordinates }: Parameters<CollisionDetection>[0]) {
+  const initial = active?.rect.current.initial;
+  if (pointerCoordinates || !initial || !collisionRect) return null;
+  if (Math.abs(collisionRect.left - initial.left) > 1 || Math.abs(collisionRect.top - initial.top) > 1) return null;
+  const x = initial.left + initial.width / 2;
+  const y = initial.top + initial.height / 2;
+  for (const container of droppableContainers) {
+    const rect = droppableRects.get(container.id);
+    if (rect && x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height) {
+      return { id: container.id, data: { droppableContainer: container, value: 0 } };
+    }
+  }
+  return null;
+}
 
 /** Left and Right Arrow move a picked-up card to the next lane, whether or not it accepts the card:
  *  a lane it cannot go to is announced as such. Up and Down do nothing: the lanes are side by side. */
