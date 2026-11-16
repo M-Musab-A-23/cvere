@@ -46,7 +46,7 @@ export default function ComparePanel({ jobId, ids, reveal, onClose }) {
                 <th scope="col">Dimension</th>
                 {data.candidates.map((c) => (
                   <th scope="col" key={c.application_id}>
-                    <Link to={`/app/applications/${c.application_id}`}>{c.name ?? c.label}</Link>
+                    <Link to={`/app/candidates/${c.application_id}`}>{c.name ?? c.label}</Link>
                     <div className="muted">
                       {c.rank != null && `Rank ${c.rank}`}
                       {c.tier && ` · ${TIERS[c.tier]}`}

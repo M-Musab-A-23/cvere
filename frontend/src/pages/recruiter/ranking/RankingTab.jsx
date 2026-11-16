@@ -115,7 +115,7 @@ export function ConsiderWithGaps({ items, nameOf = (i) => i.label }) {
       <ul>
         {group.map((i) => (
           <li key={i.application_id}>
-            <Link to={`/app/applications/${i.application_id}`}>{nameOf(i)}</Link>{" "}
+            <Link to={`/app/candidates/${i.application_id}`}>{nameOf(i)}</Link>{" "}
             <span className="badge badge--warn">Must-have gap: {(i.gaps ?? []).join(", ")}</span>
           </li>
         ))}
@@ -346,7 +346,7 @@ export default function RankingTab({ jobId }) {
                             )}
                           </td>
                           <td>
-                            <Link to={`/app/applications/${item.application_id}`}>{item.name ?? item.label}</Link>
+                            <Link to={`/app/candidates/${item.application_id}`}>{item.name ?? item.label}</Link>
                             {item.name && <div className="muted">{item.label}</div>}
                             {item.suggested && <span className="badge badge--ok suggested">Suggested</span>}
                           </td>
