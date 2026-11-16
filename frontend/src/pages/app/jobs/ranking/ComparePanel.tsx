@@ -8,6 +8,7 @@ import { cn } from "../../../../utils/cn";
 import useLoad from "../../../../utils/useLoad.js";
 import { Card } from "../../candidate/Card";
 import { TIERS } from "./rankingHelpers";
+import { ScrollArea } from "../../../../components/ui/ScrollArea";
 
 type CompareValue = { application_id: number; level: number | null; confidence: number | null; evidence_count: number };
 
@@ -66,7 +67,7 @@ export function ComparePanel({ jobId, ids, reveal, onClose }: Props) {
       {loading && !data && <Skeleton className="h-40 w-full" />}
       {!loading && !data && <PageError title="The comparison could not be loaded" message={error?.message} onRetry={retry} />}
       {data && (
-        <div className="overflow-x-auto rounded-lg border border-line-subtle">
+        <ScrollArea label="Comparison, scrolls sideways" className="rounded-lg border border-line-subtle">
           <table className="w-full min-w-[560px] border-collapse text-left">
             <caption className="sr-only">Dimension levels side by side</caption>
             <thead>
@@ -106,7 +107,7 @@ export function ComparePanel({ jobId, ids, reveal, onClose }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </Card>
   );
