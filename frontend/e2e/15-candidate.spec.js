@@ -81,7 +81,7 @@ test("tabs switch with the arrow keys, Home and End", async ({ page }) => {
   await expect(tab(page, "Overview")).toHaveAttribute("aria-selected", "true");
   // The panel belongs to its tab.
   const controls = await tab(page, "Overview").getAttribute("aria-controls");
-  await expect(page.locator(`#${controls}`)).toHaveAttribute("role", "tabpanel");
+  await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute("role", "tabpanel");
 });
 
 test("J and K move to the next and the previous candidate in the ranking", async ({ page }) => {
