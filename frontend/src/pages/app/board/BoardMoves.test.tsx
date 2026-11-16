@@ -55,7 +55,7 @@ describe("dragging", () => {
     expect(lane("applied")).toHaveAttribute("aria-disabled", "true");
     expect(lane("interview")).toHaveAttribute("aria-disabled", "true");
     expect(lane("decision")).toHaveAttribute("aria-disabled", "true");
-    expect(within(lane("applied")).getByText("Not allowed from here")).toBeInTheDocument();
+    expect(within(lane("applied")).getByText("Not allowed from Screened")).toBeInTheDocument();
     act(() => dnd.props!.onDragCancel(null));
     expect(lane("applied")).not.toHaveAttribute("aria-disabled");
   });

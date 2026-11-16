@@ -91,4 +91,14 @@ describe("Lane while a card is dragged", () => {
       unmount();
     }
   });
+
+  it("fades a blocked lane, shows a lock and the reason, and marks it disabled", () => {
+    render(<Lane column={screened} count={0} state="blocked" sourceLabel="Shortlisted" />);
+    const lane = screen.getByTestId("column-screened");
+    expect(lane).toHaveAttribute("data-state", "blocked");
+    expect(lane).toHaveAttribute("aria-disabled", "true");
+    expect(lane).toHaveClass("opacity-[0.45]");
+    expect(screen.getByText("Not allowed from Shortlisted")).toBeInTheDocument();
+    expect(lane.querySelector("svg")).toBeInTheDocument();
+  });
 });
