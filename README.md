@@ -295,7 +295,7 @@ Candidate CVs and evaluation data live in `data/` and model weights in `models/`
 
 The public home page (`frontend/src/pages/home/`) has a 3D hero and a pinned six-step scroll story (Parse, Assess, Verify, Blind, Rank, Decide). Both are an enhancement over static art and follow a performance budget:
 
-- **Own chunk.** The scene (`scene/SceneCanvas.tsx`) and three.js load through one `import()` in `LazyScene.tsx` and are never in the main bundle. `scene/chunking.test.ts` fails if something imports three.js or `SceneCanvas` statically. Fetching starts only after the page has loaded and the browser is idle.
+- **Own chunk.** The scene (`scene/SceneCanvas.tsx`) and three.js load through one `import()` in `LazyScene.tsx` and are never in the main bundle. `scene/chunking.test.ts` fails if something imports three.js or `SceneCanvas` statically. Fetching starts only after the page has loaded, on the visitor's first movement (pointer, wheel, scroll, key or touch) or six seconds after load, and when the browser is idle, so creating the renderer never holds up a page that is already readable. Whether WebGL exists is read from the API, not by creating a context during the first render.
 - **Who gets it.** `scene/capability.ts` decides: not for reduced motion, not below 1024px (hero) or 1280px (story), not on a touch device, not with data saver, not on a low-end device (under 4 GB of memory or 4 cores, when reported), not without WebGL. Everyone else gets the static SVG art (the stacked cards, or the illustrated rows at wide widths) and never downloads the 3D code. A lost context or a failed start falls back to the same static art.
 - **Render cost.** The pixel ratio is capped at 1.5, the loop stops when the canvas is off screen or the tab is hidden (`data-rendering` on the canvas holder shows it), the story stops once it has caught up with the scroll position, and there are no textures or model files: every shape is basic geometry. The cards are real HTML placed in 3D with the same camera (CSS 3D, `scene/SceneSlots.tsx`), so their text is sharp; discs, connectors and score bars are WebGL. The canvas is allowed to bleed past its column, and the scene checks that every pose fits inside it (`data-fit`). The camera floats slowly and follows the pointer a little (neither under reduced motion). Poses for the six steps are plain data in `scene/poses.ts`.
 - **Page transitions** (`components/PageTransition.tsx`, timings from `src/motion.ts`): the old page fades and blurs out in 240ms, then the new page's blocks rise in 60ms apart. `/login` and `/register` are one screen: no page transition between them, only the blade slide. Reduced motion gets an opacity-only fade.
@@ -306,8 +306,84 @@ The app asks the server who is signed in (`/api/auth/me`) only when the readable
 
 ## Routes
 
-Candidates: `/careers`, `/careers/:jobId`, `/careers/:jobId/apply`, `/application/submitted`, `/status/:token`.
-Everyone: `/login`, `/change-password`.
-Workspace (login needed): `/recruiter` (dashboard), `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId` (tabs: job and rubric, applications, ranking, interviews; `?tab=ranking` opens the ranking directly), `/recruiter/jobs/:jobId/board`, `/recruiter/applications/:id` (tabs: overview, assessment, verification, CV, interviews, notes, timeline), `/recruiter/interviews` (My interviews), `/recruiter/interviews/:bookingId` (the interview page), `/recruiter/activity`, `/recruiter/users` (admin), `/recruiter/fairness` (admin), `/recruiter/retention` (admin, Data retention).
+Every page, who can open it, and where the old addresses go. The workspace lives under `/app`; it needs a login, and some pages need a role (the server checks the same roles on every API call).
+
+### Public
+
+| Route | Page | Who |
+|---|---|---|
+| `/` | Home | Everyone |
+| `/careers` | Open roles | Everyone |
+| `/careers/:jobId` | One job with its assessment criteria | Everyone |
+| `/careers/:jobId/apply` | Application form | Everyone |
+| `/application/submitted` | Confirmation with the status link | Everyone |
+| `/status/:token` | The candidate's status page: interviews, offer, feedback, data rights, human review | The holder of the link |
+| `/login`, `/register` | Sign in, and request access (one page, two states) | Everyone |
+| `/change-password` | Change password (forced at the first sign-in) | Signed in |
+
+### Workspace
+
+| Route | Page | Admin | Recruiter | Interviewer |
+|---|---|---|---|---|
+| `/app` | Dashboard | yes | yes | sent to `/app/jobs` |
+| `/app/jobs` | Jobs list | yes | yes | assigned jobs only |
+| `/app/jobs/new` | New job | yes | yes | no |
+| `/app/jobs/:jobId` | Job, with tabs Overview, Rubric, Applications, Ranking, Interviews (`?tab=`; an unknown tab opens Overview) | yes | yes | Applications tab only |
+| `/app/jobs/:jobId/board` | Pipeline board of a job | yes | yes | no |
+| `/app/pipeline` | Board of the latest open job | yes | yes | no |
+| `/app/candidates/:applicationId` | Candidate, with tabs Overview, Assessment, Verification, CV, Interviews, Decision, Notes, Timeline (`?tab=`) | yes | yes | Assessment, Verification, Interviews, Notes |
+| `/app/interviews` | My interviews and availability | yes | yes | yes |
+| `/app/interviews/:bookingId` | One interview: kit and scorecard | yes | yes | yes, on the panel |
+| `/app/reviews` | Review requests | yes | yes | no |
+| `/app/activity` | Activity log | yes | yes | no |
+| `/app/approvals` | Offers waiting for a second admin | yes | no | no |
+| `/app/users` | Users | yes | no | no |
+| `/app/fairness` | Fairness monitor | yes | no | no |
+| `/app/retention` | Data retention | yes | no | no |
+
+### Old addresses
+
+The workspace moved from `/recruiter` to `/app`. Every old address is replaced with the same page under `/app`, keeping its parameters, query string and hash, and the history entry is replaced so Back does not return to the old address (`frontend/src/components/LegacyRedirect.tsx`).
+
+| Old | New |
+|---|---|
+| `/recruiter` | `/app` |
+| `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:jobId`, `/recruiter/jobs/:jobId/board` | the same under `/app/jobs` |
+| `/recruiter/applications/:id` and `/app/applications/:id` | `/app/candidates/:id` |
+| `/recruiter/interviews`, `/recruiter/interviews/:bookingId` | `/app/interviews`, `/app/interviews/:bookingId` |
+| `/recruiter/activity`, `/recruiter/reviews`, `/recruiter/approvals`, `/recruiter/users`, `/recruiter/fairness`, `/recruiter/retention` | the same under `/app` |
 
 Demo flow: sign in, create a job, generate and approve its rubric, publish it, then apply from `/careers`.
+
+## Frontend design system
+
+The pages follow one design system (Figma file `RmKLCnP1zhlLmVw1Y9EiQk`); the code is its source of truth.
+
+- **Tokens.** Colours, type, spacing, radii, shadows, blur and motion are CSS variables in `frontend/src/styles/tokens.css`, exposed to Tailwind in `tailwind.config.js`. Components use tokens, never raw colours.
+- **Two colour modes.** Text and borders default to the on-dark mode for the gradient page and the glass panel. `.glass-card` (the light raised card) switches them to the on-card mode, so text on a card is ink and text on the panel is light. Status tones: success, info, warning, danger (only for destructive actions and real failures such as a contradicted claim) and neutral. Unverifiable and insufficient evidence are always neutral.
+- **Surfaces.** The workspace is `AppShell`: a glass sidebar, the top bar and one glass panel that scrolls inside itself. Wide tables scroll sideways inside a focusable `ScrollArea` with a faded edge, never the page.
+- **Buttons.** Primary (a solid pill), Secondary (glass outline), Ghost and Danger, from `components/ui/Button.tsx` only; no gradients, glows or shadows; at most one primary per area; at least 40px tall on phones. An icon-only button is an `IconButton` with an `aria-label`.
+- **Icons.** lucide-react through `components/ui/Icon.tsx`, at 16, 18, 20 or 24px. An icon beside text is decorative; an icon alone needs a label.
+- **Motion.** Durations and easings come from `frontend/src/motion.ts` only. Pages leave with a fade and blur (240ms) and their blocks enter 60ms apart; active pills slide on one spring. Reduced motion gets opacity only.
+- **Text.** No emoji and no text symbols standing in for icons, anywhere; `src/noEmoji.test.ts` enforces it. Candidates are shown by code (CV-000012) until a person reveals the identity, which the server records.
+- **Guards.** `src/legacyGuard.test.ts` fails if a page comes back under `src/pages/recruiter` or `src/pages/admin`, or if anything imports the old components or stylesheets. The staff workspace is loaded in its own chunks (`src/staffPages.js`), so a visitor to the public site never downloads it.
+
+## End-to-end groups
+
+The Playwright files share one database that starts empty, so every group starts with `01`. Run one group per command from `frontend/`, after stopping anything listening on ports 5173, 4173 and 8000:
+
+```powershell
+npx playwright test e2e/01-recruiter.spec.js e2e/02-candidate.spec.js e2e/03-self-id.spec.js e2e/04-pipeline.spec.js e2e/14-board.spec.js e2e/15-candidate.spec.js e2e/17-jobs.spec.js --reporter=line
+npx playwright test e2e/01-recruiter.spec.js e2e/02-candidate.spec.js e2e/03-self-id.spec.js e2e/04-pipeline.spec.js e2e/05-interviews.spec.js e2e/06-decision.spec.js e2e/07-permissions.spec.js e2e/08-fairness-report.spec.js e2e/09-privacy.spec.js e2e/18-interviews-pages.spec.js e2e/19-approvals-reviews.spec.js --reporter=line
+npx playwright test e2e/01-recruiter.spec.js e2e/10-auth-pages.spec.js e2e/11-home.spec.js e2e/12-public-console.spec.js e2e/13-app-shell.spec.js e2e/20-admin.spec.js --reporter=line
+npx playwright test e2e/01-recruiter.spec.js e2e/02-candidate.spec.js e2e/03-self-id.spec.js e2e/04-pipeline.spec.js e2e/16-responsive.spec.js --reporter=line
+```
+
+| Group | Files | Covers |
+|---|---|---|
+| a | 01 to 04, 14, 15, 17 | job, application, pipeline, board, candidate page, jobs pages |
+| b | 01 to 09, 18, 19 | interviews, decisions, permissions, fairness, privacy, interview pages, approvals and reviews |
+| c | 01, 10 to 13, 20 | sign-in pages, home, public console, app shell, admin pages |
+| d | 01 to 04, 16 | every route as each role at 390, 768, 1280, 1440 and 1920x930 |
+
+The frontend unit tests run with `npm test` from `frontend/`; on Windows, run them from the path with an uppercase drive letter (`D:\...`), or the suites fail to load.
