@@ -65,4 +65,18 @@ describe("AppSidebar", () => {
     expect(nav.getByRole("link", { name: "Jobs" })).toBeInTheDocument();
     expect(screen.queryByText("Recruiter workspace")).not.toBeInTheDocument();
   });
+
+  it("spaces its groups and items with the spacing tokens and keeps the user card at the bottom", () => {
+    const nav = renderSidebar("admin");
+    const aside = nav.container.querySelector("aside")!;
+    expect(aside).toHaveClass("py-ds-sm", "gap-[calc(var(--spacing-xs)/2)]");
+    expect(nav.getByRole("navigation", { name: "Workspace" })).toHaveClass("mt-ds-xs");
+    expect(aside.lastElementChild).toHaveClass("mt-auto");
+    expect(aside.lastElementChild).toHaveTextContent("Sara Khan");
+  });
+
+  it("scrolls only when it has to, with a thin scrollbar in the panel colours", () => {
+    const aside = renderSidebar("admin").container.querySelector("aside")!;
+    expect(aside).toHaveClass("overflow-y-auto", "[scrollbar-width:thin]", "[scrollbar-color:var(--color-border-strong)_transparent]");
+  });
 });
