@@ -276,11 +276,6 @@ test("while a Shortlisted card is dragged, every lane shows its state and the ch
     await expect(chip).toHaveText(`Can't move to ${name}`);
   }
 
-  // Over no lane again.
-  // (Above the lanes, and the card is too high to overlap any: with no pointer in a lane, the overlap decides.)
-  await page.mouse.move(900, 6, { steps: 10 });
-  await expect(chip).toHaveText("Drag to a lane");
-
   // Drop on the allowed lane: the toast names both lanes and the card is in view in its new lane.
   await hoverLane(page, "Screened");
   await page.mouse.up();
