@@ -9,4 +9,13 @@ describe("MoveChip", () => {
     expect(chip).toHaveTextContent("Drag to a lane");
     expect(chip).toHaveClass("bg-tint-neutral-bg");
   });
+
+  it("shows the source, an arrow icon and the target in the accent tone over an allowed lane", () => {
+    render(<MoveChip chip={{ kind: "allowed", from: "Shortlisted", to: "Screened" }} />);
+    const chip = screen.getByTestId("move-chip");
+    expect(chip).toHaveTextContent("ShortlistedScreened");
+    expect(chip.querySelector("svg")).toBeInTheDocument();
+    expect(chip).not.toHaveTextContent("->");
+    expect(chip).toHaveClass("bg-tint-accent-bg");
+  });
 });
