@@ -23,9 +23,11 @@ describe("announcements", () => {
     expect(say.onDragOver!({ ...active(shortlisted), ...over("interview") } as never)).toBe("Over Interview, not allowed from Shortlisted");
   });
 
-  it("says when the card is over the lane it started in, or over no lane", () => {
-    expect(say.onDragOver!({ ...active(shortlisted), ...over("shortlisted") } as never)).toBe("Over Shortlisted, where CV-000003 started");
-    expect(say.onDragOver!({ ...active(shortlisted), ...over(null) } as never)).toBe("CV-000003 is not over a lane");
+  it("says when the card is back over the lane it started in, or over no lane, once it has moved", () => {
+    const sayNow = makeAnnouncements(CARDS, COLUMNS, MOVES);
+    sayNow.onDragOver!({ ...active(shortlisted), ...over("screened") } as never);
+    expect(sayNow.onDragOver!({ ...active(shortlisted), ...over("shortlisted") } as never)).toBe("Over Shortlisted, where CV-000003 started");
+    expect(sayNow.onDragOver!({ ...active(shortlisted), ...over(null) } as never)).toBe("CV-000003 is not over a lane");
   });
 
   it("says where the card moved from and to", () => {
@@ -56,5 +58,37 @@ describe("announcements", () => {
     expect(instructions.draggable).toMatch(/arrow keys/);
     expect(instructions.draggable).toMatch(/Escape/);
     expect(instructions.draggable).toMatch(/Move to menu/);
+  });
+
+  describe("at pickup", () => {
+    it("does not announce the source lane before the card has moved, so the pick up stays", () => {
+      const sayNow = makeAnnouncements(CARDS, COLUMNS, MOVES);
+      expect(sayNow.onDragStart!(active(shortlisted) as never)).toBe("Picked up CV-000003 from Shortlisted");
+      expect(sayNow.onDragOver!({ ...active(shortlisted), ...over("shortlisted") } as never)).toBeUndefined();
+      expect(sayNow.onDragOver!({ ...active(shortlisted), ...over(null) } as never)).toBeUndefined();
+    });
+
+    it("does not announce an over change that comes in the same tick as the pickup", () => {
+      const sayNow = makeAnnouncements(CARDS, COLUMNS, MOVES);
+      sayNow.onDragStart!(active(shortlisted) as never);
+      expect(sayNow.onDragOver!({ ...active(shortlisted), ...over("screened") } as never)).toBeUndefined();
+    });
+
+    it("announces the first lane the person moves to, once the tick has passed", async () => {
+      const sayNow = makeAnnouncements(CARDS, COLUMNS, MOVES);
+      sayNow.onDragStart!(active(shortlisted) as never);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(sayNow.onDragOver!({ ...active(shortlisted), ...over("screened") } as never)).toBe("Over Screened, allowed");
+      expect(sayNow.onDragOver!({ ...active(shortlisted), ...over("rejected") } as never)).toBe("Over Rejected, not allowed from Shortlisted");
+    });
+
+    it("starts again for the next pickup", async () => {
+      const sayNow = makeAnnouncements(CARDS, COLUMNS, MOVES);
+      sayNow.onDragStart!(active(shortlisted) as never);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      sayNow.onDragOver!({ ...active(shortlisted), ...over("screened") } as never);
+      sayNow.onDragStart!(active(shortlisted) as never);
+      expect(sayNow.onDragOver!({ ...active(shortlisted), ...over("shortlisted") } as never)).toBeUndefined();
+    });
   });
 });
