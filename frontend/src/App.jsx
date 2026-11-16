@@ -102,6 +102,7 @@ function AppRoutes({ location }) {
       <Route path="/recruiter" element={<LegacyRedirect />} />
       <Route path="/recruiter/jobs/*" element={<LegacyRedirect />} />
       <Route path="/recruiter/applications/*" element={<LegacyRedirect />} />
+      <Route path="/app/applications/*" element={<LegacyRedirect />} />
       <Route path="/recruiter/interviews/*" element={<LegacyRedirect />} />
       <Route path="/recruiter/activity" element={<LegacyRedirect />} />
       <Route path="/recruiter/reviews" element={<LegacyRedirect />} />
@@ -129,7 +130,6 @@ function AppRoutes({ location }) {
         </Route>
         <Route path="/app/jobs/:jobId" element={<JobPage />} />
         <Route path="/app/candidates/:applicationId" element={<CandidatePage />} />
-        <Route path="/app/applications/:applicationId" element={<CandidatePage />} />
         <Route path="/app/interviews" element={<MyInterviews />} />
         <Route path="/app/interviews/:bookingId" element={<InterviewPage />} />
         <Route element={<RequireAuth roles={["admin"]} />}>
