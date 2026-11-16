@@ -1,4 +1,4 @@
-import { DndContext, DragOverlay, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, type DragEndEvent, type DragMoveEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { useReducedMotion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { duration } from "../../../motion";
@@ -61,7 +61,9 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   );
 
   const onDragStart = useCallback(({ active }: DragStartEvent) => setDragging(byId.get(Number(active.id)) ?? null), [byId]);
-  const onDragOver = useCallback(({ over }: DragOverEvent) => setOverKey(over ? String(over.id) : null), []);
+  // The library reports a lane that was left for no lane only with the move events, so the chip
+  // reads both.
+  const onDragOver = useCallback(({ over }: DragOverEvent | DragMoveEvent) => setOverKey(over ? String(over.id) : null), []);
   const onDragEnd = useCallback(
     ({ active, over }: DragEndEvent) => {
       const card = byId.get(Number(active.id));
@@ -84,6 +86,7 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
       autoScroll={AUTO_SCROLL}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
+      onDragMove={onDragOver}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
