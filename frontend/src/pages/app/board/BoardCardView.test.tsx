@@ -50,9 +50,11 @@ describe("BoardCardView", () => {
     expect(screen.getByRole("group", { name: "CV-000001" })).toHaveAttribute("data-extra", "yes");
   });
 
-  it("fades the placeholder while dragging", () => {
-    renderCard({ dragging: true });
-    expect(screen.getByRole("group", { name: "CV-000001" })).toHaveClass("opacity-40");
+  it("turns into a dashed slot labelled with the source lane while dragging", () => {
+    renderCard({ dragging: true, sourceLabel: "Shortlisted" });
+    const group = screen.getByRole("group", { name: "CV-000001" });
+    expect(group).toHaveClass("border-dashed", "border-focus");
+    expect(screen.getByTestId("drag-slot")).toHaveTextContent("From Shortlisted");
   });
 
   it("hides the copy that follows the pointer from assistive technology and the tab order", () => {
