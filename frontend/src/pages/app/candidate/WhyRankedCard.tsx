@@ -1,5 +1,5 @@
 import { Badge } from "../../../components/ui/Badge";
-import { rankDisplay } from "../../recruiter/ranking/helpers.js";
+import { rankDisplay } from "../jobs/ranking/rankingHelpers";
 import { BandBar } from "./BandBar";
 import { Card } from "./Card";
 import { Explanation } from "./Explanation";
