@@ -52,7 +52,14 @@ export default function InterviewPage() {
       </div>
     );
   }
-  if (!data) return <PageError title="The interview could not be loaded" message={error?.message} onRetry={retry} />;
+  if (!data) {
+    return (
+      <div className="flex min-w-0 flex-col gap-ds-md">
+        <PageHeader before={back} overline="Interviews" title="Interview not available" />
+        <PageError title="The interview could not be loaded" message={error?.message} onRetry={retry} />
+      </div>
+    );
+  }
   const { booking, stage, kit, dimensions } = data;
   return (
     <div className="flex min-w-0 flex-col gap-ds-md">
