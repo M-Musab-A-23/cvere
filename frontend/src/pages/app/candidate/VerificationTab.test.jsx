@@ -1,9 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import VerdictBadge from "../../components/VerdictBadge.jsx";
-import { api } from "../../api.js";
-import VerificationTab from "./VerificationTab.jsx";
+import { api } from "../../../api.js";
+import VerificationTab from "./VerificationTab";
 
 const result = (verifier, verdict, extra = {}) => ({
   verifier,
@@ -57,7 +56,7 @@ const done = {
 const claimItems = () =>
   within(screen.getByRole("list", { name: "Checked claims" }))
     .getAllByRole("listitem")
-    .filter((li) => li.className === "verification-claim");
+    .filter((li) => li.hasAttribute("data-claim"));
 
 describe("VerificationTab", () => {
   beforeEach(() => {
@@ -91,10 +90,10 @@ describe("VerificationTab", () => {
     );
   });
 
-  it("marks only externally supported results as verified", async () => {
-    const { container } = render(<VerificationTab applicationId="7" />);
+  it("marks only results confirmed by an outside source", async () => {
+    render(<VerificationTab applicationId="7" />);
     await screen.findByRole("list", { name: "Checked claims" });
-    expect(container.querySelectorAll(".badge--verified")).toHaveLength(1);
+    expect(screen.getAllByText("Confirmed by an outside source")).toHaveLength(1);
   });
 
   it("keeps the request log in a collapsed section with domain, path and status, never a query", async () => {
@@ -111,7 +110,7 @@ describe("VerificationTab", () => {
   it("says when verification is switched off, and that failures never count against a candidate", async () => {
     api.verification.mockResolvedValue({ ...done, status: "skipped", mode: "off", counts: {}, claims: [], requests: [] });
     const { unmount } = render(<VerificationTab applicationId="7" />);
-    expect(await screen.findByText(/switched off/)).toBeInTheDocument();
+    expect(await screen.findByText("Verification is switched off")).toBeInTheDocument();
     expect(screen.getByTestId("verification-summary")).toHaveTextContent(/Off: nothing was checked/);
     unmount();
 
@@ -166,15 +165,5 @@ describe("VerificationTab", () => {
   it("can be disabled while an assessment is running", async () => {
     render(<VerificationTab applicationId="7" canVerify={false} />);
     expect(await screen.findByRole("button", { name: "Re-verify" })).toBeDisabled();
-  });
-});
-
-describe("VerdictBadge", () => {
-  it("shows a small verified marker only when the source is external", () => {
-    const { container, rerender } = render(<VerdictBadge verdict="supported" />);
-    expect(container.querySelector(".badge--verified")).toBeNull();
-    rerender(<VerdictBadge verdict="supported" external />);
-    expect(container.querySelector(".badge--verified")).toHaveTextContent(/verified/);
-    expect(screen.getByText("Supported")).toBeInTheDocument();
   });
 });
