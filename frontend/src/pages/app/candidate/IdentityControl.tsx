@@ -9,7 +9,7 @@ type Props = {
   onHide: () => void;
 };
 
-const LINK = "focus-ring rounded-sm font-semibold text-accent hover:text-accent-hover disabled:opacity-50";
+const LINK = "focus-ring rounded-sm font-semibold text-accent hover:text-accent-hover disabled:opacity-50 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center";
 
 /** "Identity hidden . Show identity" under the heading. Showing it asks the server, which records
  *  who looked; hiding it again only covers the name on this page. */
