@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../../api.js";
 import * as auth from "../../../auth/AuthContext.jsx";
-import CandidatePage from "./CandidatePage.jsx";
+import { ToastProvider } from "../../../components/ui/Toast";
+import CandidatePage from "./CandidatePage";
 
 const evidenceItem = (claim_id, verdict, text, extra = {}) => ({
   id: 1,
@@ -129,10 +130,10 @@ function renderPage(role = "recruiter", path = "/app/candidates/7") {
         <Route
           path="/app/candidates/:applicationId"
           element={
-            <>
+            <ToastProvider>
               <CandidatePage />
               <Where />
-            </>
+            </ToastProvider>
           }
         />
       </Routes>
@@ -163,14 +164,15 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("header", () => {
-  it("shows the blinded label, job, stage, tier and fit with its band", async () => {
+  it("shows the blinded label, the job, the place in the ranking, the stage and the tier", async () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: "CV-000007" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Lecturer in Computing" })).toBeInTheDocument();
-    expect(await screen.findByText("Screened")).toBeInTheDocument();
-    expect(await screen.findByText("Possible match")).toBeInTheDocument();
-    expect(await screen.findByTestId("header-fit")).toHaveTextContent("Fit 62 / 100 (plausible range 50–75)");
+    expect(await screen.findByRole("link", { name: "Lecturer in Computing" })).toHaveAttribute("href", "/app/jobs/1/board");
+    expect(await screen.findByText("Ranking · 2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Screened")).toBeInTheDocument();
+    expect(screen.getByText("Possible match")).toBeInTheDocument();
     expect(screen.getByText("Suggested")).toBeInTheDocument();
+    expect(screen.getByText("Identity hidden")).toBeInTheDocument();
   });
 
   it("hides the identity until asked, and the request is recorded by the server", async () => {
@@ -401,55 +403,99 @@ describe("notes", () => {
 });
 
 describe("stage actions", () => {
-  it("lists the actions the stage allows and confirms one without a reason when it agrees", async () => {
-    vi.spyOn(api, "decide").mockResolvedValue({});
-    const user = userEvent.setup();
+  it("offers the actions the stage allows and nothing else", async () => {
     renderPage();
-    const menu = await screen.findByRole("combobox", { name: "Stage actions" });
-    expect(within(menu).getAllByRole("option").map((o) => o.textContent)).toEqual(["Actions…", "Shortlist", "Reject"]);
-    await user.selectOptions(menu, "Shortlist");
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByLabelText(/Reason/)).not.toBeInTheDocument(); // CV-000007 is suggested
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("7", "shortlist", undefined));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  });
-
-  it("asks for a reason when the action disagrees with the suggestion", async () => {
-    vi.spyOn(api, "decide").mockResolvedValue({});
-    const user = userEvent.setup();
-    renderPage();
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Stage actions" }), "Reject");
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/Reason/), "Not what we need right now");
-    await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("7", "reject", "Not what we need right now"));
-  });
-
-  it("shows the server's refusal inside the dialog", async () => {
-    vi.spyOn(api, "decide").mockRejectedValue(new ApiError("Application 7 is 'rejected'", 409));
-    const user = userEvent.setup();
-    renderPage();
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Stage actions" }), "Shortlist");
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm" }));
-    expect(await within(screen.getByRole("dialog")).findByText("Application 7 is 'rejected'")).toBeInTheDocument();
+    const group = await screen.findByRole("group", { name: "Candidate actions" });
+    await screen.findByRole("button", { name: "Reject" });
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Re-assess", "Shortlist", "Reject"]);
   });
 
   it("offers undo for a shortlisted candidate", async () => {
     api.board.mockResolvedValue({ job: { id: 1 }, moves: MOVES, cards: [boardCard(7, { stage: "shortlisted", suggested: true })] });
     renderPage();
-    const menu = await screen.findByRole("combobox", { name: "Stage actions" });
-    expect(within(menu).getAllByRole("option").map((o) => o.textContent)).toEqual(["Actions…", "Undo shortlist"]);
+    const group = await screen.findByRole("group", { name: "Candidate actions" });
+    await screen.findByRole("button", { name: "Undo shortlist" });
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Re-assess", "Undo shortlist"]);
+  });
+
+  it("shortlists a suggested candidate with one click, without a reason", async () => {
+    vi.spyOn(api, "decide").mockResolvedValue({});
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Shortlist" }));
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("7", "shortlist", undefined));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("CV-000007: shortlist recorded.")).toBeInTheDocument();
+  });
+
+  it("asks for a reason when shortlisting someone the system did not suggest", async () => {
+    api.board.mockResolvedValue({ job: { id: 1 }, moves: MOVES, cards: [boardCard(7, { suggested: false })] });
+    vi.spyOn(api, "decide").mockResolvedValue({});
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Shortlist" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("This goes against the suggestion")).toBeInTheDocument();
+    expect(api.decide).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText("Reason"), "Strong portfolio of projects");
+    await user.click(within(dialog).getByRole("button", { name: "Shortlist" }));
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("7", "shortlist", "Strong portfolio of projects"));
+  });
+
+  it("always asks for a reason to reject, even a candidate the system did not suggest", async () => {
+    api.board.mockResolvedValue({ job: { id: 1 }, moves: MOVES, cards: [boardCard(7, { suggested: false })] });
+    vi.spyOn(api, "decide").mockResolvedValue({});
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reject CV-000007" });
+    const confirm = within(dialog).getByRole("button", { name: "Reject" });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText("Reason"), "Not what we need right now");
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("7", "reject", "Not what we need right now"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("cancelling the reason dialog sends nothing", async () => {
+    vi.spyOn(api, "decide").mockResolvedValue({});
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.decide).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal inside the dialog and keeps it open", async () => {
+    vi.spyOn(api, "decide").mockRejectedValue(new ApiError("Application 7 is 'rejected'", 409));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Reason"), "Not what we need right now");
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+    expect(await within(dialog).findByText("Application 7 is 'rejected'")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("tells a person when the server refuses a one-click decision", async () => {
+    vi.spyOn(api, "decide").mockRejectedValue(new ApiError("Application 7 is 'rejected'", 409));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Shortlist" }));
+    expect(await screen.findByText("Application 7 is 'rejected'")).toBeInTheDocument();
   });
 });
 
 describe("keyboard shortcuts", () => {
   const press = (key, target = document.body) => fireEvent.keyDown(target, { key });
 
-  it("j and k go to the next and previous candidate in the ranking order", async () => {
+  it("j goes to the next candidate in the ranking order", async () => {
     renderPage();
     await screen.findByRole("heading", { name: "CV-000007" });
-    await screen.findByRole("combobox", { name: "Stage actions" }); // the board has loaded
+    await screen.findByRole("button", { name: "Reject" }); // the board has loaded
     press("j");
     expect(screen.getByTestId("where")).toHaveTextContent("/app/candidates/8");
   });
@@ -458,7 +504,7 @@ describe("keyboard shortcuts", () => {
     renderPage("recruiter", "/app/candidates/6");
     api.application.mockResolvedValue({ id: 6, job_id: 1, parse_status: "parsed", stage: "screened" });
     await screen.findByRole("heading", { name: "CV-000006" });
-    await screen.findByRole("combobox", { name: "Stage actions" });
+    await screen.findByRole("button", { name: "Reject" });
     press("k");
     expect(screen.getByTestId("where")).toHaveTextContent("/app/candidates/6");
     press("j");
@@ -467,20 +513,31 @@ describe("keyboard shortcuts", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/app/candidates/6");
   });
 
-  it("s and r open the same decision dialog", async () => {
+  it("the next and previous buttons do what j and k do", async () => {
+    const user = userEvent.setup();
     renderPage();
-    await screen.findByRole("combobox", { name: "Stage actions" });
-    press("s");
-    expect(within(await screen.findByRole("dialog")).getByRole("heading")).toHaveTextContent("Shortlist 1 candidate");
-    await userEvent.setup().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("button", { name: "Reject" });
+    expect(screen.getByRole("link", { name: "Next candidate" })).toHaveAttribute("href", "/app/candidates/8");
+    expect(screen.getByRole("link", { name: "Previous candidate" })).toHaveAttribute("href", "/app/candidates/6");
+    await user.click(screen.getByRole("link", { name: "Next candidate" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/app/candidates/8");
+  });
+
+  it("r opens the reason dialog and s shortlists a suggested candidate", async () => {
+    vi.spyOn(api, "decide").mockResolvedValue({});
+    renderPage();
+    await screen.findByRole("button", { name: "Reject" });
     press("r");
-    expect(within(await screen.findByRole("dialog")).getByRole("heading")).toHaveTextContent("Reject 1 candidate");
+    expect(within(await screen.findByRole("dialog")).getByRole("heading")).toHaveTextContent("Reject CV-000007");
+    await userEvent.setup().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    press("s");
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("7", "shortlist", undefined));
   });
 
   it("says so when the key does not apply to the stage", async () => {
     api.board.mockResolvedValue({ job: { id: 1 }, moves: MOVES, cards: [boardCard(7, { stage: "shortlisted" })] });
     renderPage();
-    await screen.findByRole("combobox", { name: "Stage actions" });
+    await screen.findByRole("button", { name: "Undo shortlist" });
     press("s");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByText(/Shortlist is not possible while the candidate is shortlisted/)).toBeInTheDocument();
@@ -497,8 +554,8 @@ describe("keyboard shortcuts", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent("/app/candidates/7");
 
-    await screen.findByRole("combobox", { name: "Stage actions" });
-    press("s");
+    await screen.findByRole("button", { name: "Reject" });
+    press("r");
     await screen.findByRole("dialog");
     press("j");
     expect(screen.getByTestId("where")).toHaveTextContent("/app/candidates/7");
@@ -524,7 +581,7 @@ describe("interviewer", () => {
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Assessment", "Verification", "Interviews", "Notes"]);
     expect(screen.queryByRole("button", { name: "Show identity" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Re-assess" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Stage actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Candidate actions" })).not.toBeInTheDocument();
     expect(api.board).not.toHaveBeenCalled();
     expect(api.ranking).not.toHaveBeenCalled();
     act(() => {
