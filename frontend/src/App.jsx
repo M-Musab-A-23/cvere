@@ -1,13 +1,8 @@
-import { lazy, Suspense } from "react";
+import { createElement, lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
-import ChangePassword from "./pages/auth/ChangePasswordPage.tsx";
 import { RequireAuth, useAuth } from "./auth/AuthContext.jsx";
-import AppLayout from "./components/app/AppLayout.tsx";
 import { RouteExit } from "./components/PageTransition.tsx";
 import SiteLayout from "./components/SiteLayout.tsx";
-import DataRetention from "./pages/app/retention/DataRetention.tsx";
-import Fairness from "./pages/app/fairness/Fairness.tsx";
-import Users from "./pages/app/users/Users.tsx";
 import AuthPage from "./pages/auth/AuthPage.tsx";
 import ApplyForm from "./pages/candidate/ApplyForm.tsx";
 import CareersList from "./pages/candidate/CareersList.tsx";
@@ -15,20 +10,41 @@ import JobDetail from "./pages/candidate/JobDetail.tsx";
 import StatusPage from "./pages/candidate/StatusPage.tsx";
 import Submitted from "./pages/candidate/Submitted.tsx";
 import HomePage from "./pages/home/HomePage.tsx";
-import Activity from "./pages/app/activity/Activity.tsx";
-import BoardPage from "./pages/app/board/BoardPage.tsx";
-import PipelinePage from "./pages/app/board/PipelinePage.tsx";
-import Dashboard from "./pages/dashboard/Dashboard.tsx";
-import Approvals from "./pages/app/approvals/Approvals.tsx";
-import ReviewRequests from "./pages/app/reviews/ReviewRequests.tsx";
-import CandidatePage from "./pages/app/candidate/CandidatePage.tsx";
-import InterviewPage from "./pages/app/interviews/detail/InterviewPage.tsx";
-import MyInterviews from "./pages/app/interviews/mine/MyInterviews.tsx";
-import JobPage from "./pages/app/jobs/JobPage.tsx";
-import JobsList from "./pages/app/jobs/JobsList.tsx";
-import NewJob from "./pages/app/jobs/NewJob.tsx";
 import { LegacyRedirect } from "./components/LegacyRedirect.tsx";
 import { Redirect } from "./components/Redirect.tsx";
+import { loaders } from "./staffPages.js";
+
+// The staff workspace is split from the public site: a visitor to the home page or the careers
+// pages never downloads it (see staffPages.js).
+const ChangePassword = lazy(loaders.ChangePassword);
+const AppLayout = lazy(loaders.AppLayout);
+const Dashboard = lazy(loaders.Dashboard);
+const JobsList = lazy(loaders.JobsList);
+const NewJob = lazy(loaders.NewJob);
+const JobPage = lazy(loaders.JobPage);
+const BoardPage = lazy(loaders.BoardPage);
+const PipelinePage = lazy(loaders.PipelinePage);
+const CandidatePage = lazy(loaders.CandidatePage);
+const MyInterviews = lazy(loaders.MyInterviews);
+const InterviewPage = lazy(loaders.InterviewPage);
+const Approvals = lazy(loaders.Approvals);
+const ReviewRequests = lazy(loaders.ReviewRequests);
+const Activity = lazy(loaders.Activity);
+const Fairness = lazy(loaders.Fairness);
+const Users = lazy(loaders.Users);
+const DataRetention = lazy(loaders.DataRetention);
+
+// While a staff page's code loads, the panel says so; the shell stays where it is.
+function PageLoading() {
+  return (
+    <p role="status" className="text-body-s text-ink-muted">
+      Loading
+    </p>
+  );
+}
+
+// A lazily loaded page, with its loading state.
+const page = (component) => <Suspense fallback={<PageLoading />}>{createElement(component)}</Suspense>;
 
 // Developer-only pages; the route does not exist in a production build.
 const TokenGallery = import.meta.env.DEV ? lazy(() => import("./dev/TokenGallery.tsx")) : null;
@@ -43,7 +59,7 @@ const authPage = <AuthPage />;
 // /app is the dashboard for staff; an interviewer has no dashboard and goes to the jobs.
 function Home() {
   const { user } = useAuth();
-  return STAFF.includes(user.role) ? <Dashboard /> : <Redirect to="/app/jobs" />;
+  return STAFF.includes(user.role) ? page(Dashboard) : <Redirect to="/app/jobs" />;
 }
 
 export default function App() {
@@ -92,7 +108,7 @@ function AppRoutes({ location }) {
         path="/change-password"
         element={
           <RequireAuth>
-            <ChangePassword />
+            {page(ChangePassword)}
           </RequireAuth>
         }
       />
@@ -115,28 +131,30 @@ function AppRoutes({ location }) {
       <Route
         element={
           <RequireAuth>
-            <AppLayout />
+            <Suspense fallback={<PageLoading />}>
+              <AppLayout />
+            </Suspense>
           </RequireAuth>
         }
       >
         <Route path="/app" element={<Home />} />
-        <Route path="/app/jobs" element={<JobsList />} />
+        <Route path="/app/jobs" element={page(JobsList)} />
         <Route element={<RequireAuth roles={STAFF} />}>
-          <Route path="/app/pipeline" element={<PipelinePage />} />
-          <Route path="/app/jobs/:jobId/board" element={<BoardPage />} />
-          <Route path="/app/activity" element={<Activity />} />
-          <Route path="/app/jobs/new" element={<NewJob />} />
-          <Route path="/app/reviews" element={<ReviewRequests />} />
+          <Route path="/app/pipeline" element={page(PipelinePage)} />
+          <Route path="/app/jobs/:jobId/board" element={page(BoardPage)} />
+          <Route path="/app/activity" element={page(Activity)} />
+          <Route path="/app/jobs/new" element={page(NewJob)} />
+          <Route path="/app/reviews" element={page(ReviewRequests)} />
         </Route>
-        <Route path="/app/jobs/:jobId" element={<JobPage />} />
-        <Route path="/app/candidates/:applicationId" element={<CandidatePage />} />
-        <Route path="/app/interviews" element={<MyInterviews />} />
-        <Route path="/app/interviews/:bookingId" element={<InterviewPage />} />
+        <Route path="/app/jobs/:jobId" element={page(JobPage)} />
+        <Route path="/app/candidates/:applicationId" element={page(CandidatePage)} />
+        <Route path="/app/interviews" element={page(MyInterviews)} />
+        <Route path="/app/interviews/:bookingId" element={page(InterviewPage)} />
         <Route element={<RequireAuth roles={["admin"]} />}>
-          <Route path="/app/users" element={<Users />} />
-          <Route path="/app/approvals" element={<Approvals />} />
-          <Route path="/app/fairness" element={<Fairness />} />
-          <Route path="/app/retention" element={<DataRetention />} />
+          <Route path="/app/users" element={page(Users)} />
+          <Route path="/app/approvals" element={page(Approvals)} />
+          <Route path="/app/fairness" element={page(Fairness)} />
+          <Route path="/app/retention" element={page(DataRetention)} />
         </Route>
       </Route>
       <Route path="*" element={<Redirect to="/careers" />} />
