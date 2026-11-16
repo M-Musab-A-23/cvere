@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { useReducedMotion } from "motion/react";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { duration } from "../../../motion";
 import { instructions, makeAnnouncements } from "./announcements";
 import { DragOverlayCard } from "./DragOverlayCard";
@@ -41,6 +41,12 @@ export function BoardDndContext({ cards, columns, moves, onDrop, children }: Pro
   const [dragging, setDragging] = useState<Card | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
   const byId = useMemo(() => new Map(cards.map((c) => [c.application_id, c])), [cards]);
+  // The grabbing cursor everywhere while a card is in the air.
+  useEffect(() => {
+    if (!dragging) return;
+    document.documentElement.classList.add("board-dragging");
+    return () => document.documentElement.classList.remove("board-dragging");
+  }, [dragging]);
   const state = useMemo(() => {
     const source = dragging ? columns.find((c) => c.stages.includes(dragging.stage)) : undefined;
     return { dragging, moves, sourceLabel: source?.label ?? null };
