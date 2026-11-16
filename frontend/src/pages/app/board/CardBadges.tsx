@@ -5,7 +5,7 @@ import type { Card } from "./types";
 
 // Missing evidence is never shown as negative: Insufficient evidence is neutral. Only an unlikely
 // match is red.
-const TIER_TONES: Record<string, BadgeTone> = {
+export const TIER_TONES: Record<string, BadgeTone> = {
   strong_match: "info",
   possible_match: "accent",
   insufficient_evidence: "neutral",
