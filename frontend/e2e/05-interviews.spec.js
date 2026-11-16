@@ -104,7 +104,8 @@ async function fillScorecard(page, levels, recommendation, summary) {
   await card.getByRole("radio", { name: recommendation, exact: true }).check();
   await card.getByLabel("Summary").fill(summary);
   await card.getByRole("button", { name: "Submit scorecard" }).click();
-  await expect(card.getByText("Submitted. Only an admin can unlock it.")).toBeVisible();
+  await expect(card.getByText("Submitted and locked")).toBeVisible();
+  await expect(card.getByText("Only an admin can unlock it.")).toBeVisible();
 }
 
 const SCORES = {
