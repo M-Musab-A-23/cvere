@@ -57,16 +57,22 @@ export async function logout(page) {
 // Fails on serious or critical violations of WCAG 2.1 A and AA. Every violation, whatever its
 // impact, is attached to the report and written to .stack/axe/<page>.json.
 export async function checkA11y(page, testInfo, name) {
-  // A page fades in when it opens, and axe reads the colours it has at that moment. Wait for the
-  // animations that end (not a loading pulse, which repeats) so the contrast is that of the page.
-  await page.evaluate(() =>
-    Promise.all(
-      document
+  // A page fades in when it opens, and a link or button eases its colour, and axe reads the colours
+  // they have at that moment. Wait until no animation or transition that ends (not a loading pulse,
+  // which repeats) is running, checking again after two frames because one can start just after
+  // another has finished (the page enter follows the exit). The contrast is then that of the page.
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    for (let round = 0; round < 10; round++) {
+      await frame();
+      await frame();
+      const running = document
         .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined))
-    )
-  );
+        .filter((a) => a.playState !== "finished" && a.effect?.getComputedTiming().iterations !== Infinity);
+      if (running.length === 0) return;
+      await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+    }
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
