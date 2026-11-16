@@ -155,6 +155,41 @@ describe("DecisionTab", () => {
     expect(api.makeDecision).not.toHaveBeenCalled();
   });
 
+  // Issue #39: this test used to type three long reasons one key at a time and could run out of
+  // time under a full parallel run. It now pastes each reason and waits for what the page shows.
+  it("warns when an offer goes against the panel and sends nothing until it is confirmed and says so", async () => {
+    mockPacket(packet({ panel_majority: "no" }));
+    vi.spyOn(api, "makeDecision").mockResolvedValue({ id: 1 } as never);
+    const user = userEvent.setup();
+    renderTab();
+    const dialog = await choose(user, "Make an offer", "Propose the offer");
+    expect(within(dialog).getByText("This goes against the panel")).toBeInTheDocument();
+    const reason = within(dialog).getByLabelText(/Reason/);
+    await fill(user, reason, "The take-home was excellent and decisive.");
+    await user.click(within(dialog).getByRole("button", { name: "Propose the offer" }));
+    expect(await within(dialog).findByText(/The reason must say that this goes against the panel/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Confirm that you are going against the panel.")).toBeInTheDocument();
+    expect(api.makeDecision).not.toHaveBeenCalled();
+
+    await fill(user, reason, "Against the panel: the take-home was excellent.");
+    await waitFor(() => expect(within(dialog).queryByText(/The reason must say/)).not.toBeInTheDocument());
+    await user.click(within(dialog).getByRole("button", { name: "Propose the offer" }));
+    expect(within(dialog).getByText("Confirm that you are going against the panel.")).toBeInTheDocument();
+    expect(api.makeDecision).not.toHaveBeenCalled();
+
+    const confirm = within(dialog).getByRole("checkbox", { name: /I understand and confirm/ });
+    await user.click(confirm);
+    await waitFor(() => expect(confirm).toBeChecked());
+    await user.click(within(dialog).getByRole("button", { name: "Propose the offer" }));
+    await waitFor(() =>
+      expect(api.makeDecision).toHaveBeenCalledWith("7", {
+        outcome: "offer",
+        reason: "Against the panel: the take-home was excellent.",
+        confirmAgainstPanel: true,
+      })
+    );
+  });
+
   it("warns about a rejection when most interviewers said yes, and not about a hold", async () => {
     mockPacket(packet({ panel_majority: "yes" }));
     const user = userEvent.setup();
