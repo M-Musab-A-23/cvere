@@ -187,6 +187,14 @@ describe("EvidenceItem", () => {
     expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
     expect(link).toHaveTextContent("opens in a new tab");
   });
+
+  it("truncates the source and detail by default and wraps them when asked", () => {
+    const { rerender } = render(<EvidenceItem source="github.com/x/y" detail="A long detail" verdict="supported" />);
+    expect(screen.getByText("A long detail").className).toContain("truncate");
+    rerender(<EvidenceItem wrap source="github.com/x/y" detail="A long detail" verdict="supported" />);
+    expect(screen.getByText("A long detail").className).not.toContain("truncate");
+    expect(screen.getByText("github.com/x/y").className).not.toContain("truncate");
+  });
 });
 
 describe("Callout", () => {
