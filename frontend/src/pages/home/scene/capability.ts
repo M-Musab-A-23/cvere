@@ -43,19 +43,17 @@ export function decideScene(env: SceneEnv, minWidth: number): SceneDecision {
 
 let webglSupport: boolean | undefined;
 
-/** True when a WebGL context can be created. The answer is remembered. */
+/** True when the browser has WebGL. The answer is remembered.
+ *
+ *  It only checks that the API exists. Creating a context to be sure costs hundreds of
+ *  milliseconds on the main thread on some machines, and it would run during the first render of
+ *  the home page. A browser that has the API but cannot make a context is still covered: the scene
+ *  reports the failure (onFail) and the page shows the static art instead. */
 export function hasWebGL(): boolean {
   if (webglSupport !== undefined) return webglSupport;
-  // jsdom (the unit tests) has no WebGL and logs a "not implemented" error for the probe.
+  // jsdom (the unit tests) has no WebGL.
   if (/jsdom/i.test(navigator.userAgent)) return (webglSupport = false);
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | WebGL2RenderingContext | null;
-    webglSupport = !!gl;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch {
-    webglSupport = false;
-  }
+  webglSupport = typeof window !== "undefined" && ("WebGL2RenderingContext" in window || "WebGLRenderingContext" in window);
   return webglSupport;
 }
 
