@@ -62,7 +62,11 @@ export const laneCoordinates: KeyboardCoordinateGetter = (event, { currentCoordi
     .map((container) => ({ rect: droppableRects.get(container.id) }))
     .flatMap(({ rect }) => (rect ? [rect] : []))
     .sort((a, b) => a.left - b.left);
-  const next = forward ? lanes.find((rect) => rect.left > middle) : [...lanes].reverse().find((rect) => rect.left + rect.width < middle);
+  // The lane the card is in (the last one that starts at or before its middle), then the one beside it
+  // in the direction of the key. The first key press from a pickup so goes to the neighbour, never
+  // skips one.
+  const here = lanes.reduce((found, rect, index) => (rect.left <= middle ? index : found), 0);
+  const next = lanes[here + (forward ? 1 : -1)];
   if (!next) return undefined;
   return { x: next.left + 8, y: currentCoordinates.y };
 };
