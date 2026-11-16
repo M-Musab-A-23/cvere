@@ -220,6 +220,149 @@ test("a drop the server does not allow does nothing", async ({ page }) => {
   await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
 });
 
+// Picks a card up with the mouse and holds it, without choosing a lane yet.
+async function pickUp(page, code) {
+  const from = await card(page, code).boundingBox();
+  await page.mouse.move(from.x + 40, from.y + 28);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 70, from.y + 40, { steps: 3 });
+}
+
+// Moves the held card over a lane.
+async function hoverLane(page, laneName) {
+  const to = await lane(page, laneName).boundingBox();
+  await page.mouse.move(to.x + to.width / 2, to.y + 140, { steps: 14 });
+}
+
+async function moveWithMenu(page, code, laneName) {
+  await card(page, code).getByRole("button", { name: `Move ${code} to...` }).click();
+  await page.getByRole("menuitem", { name: laneName, exact: true }).click();
+  await expect(inLane(page, laneName, code)).toBeVisible();
+}
+
+test("while a Shortlisted card is dragged, every lane shows its state and the chip follows the pointer", async ({ page }) => {
+  const { suggestedCode } = needState("suggestedCode");
+  await login(page, "recruiter");
+  await openBoard(page);
+  await moveWithMenu(page, suggestedCode, "Shortlisted");
+  await pickUp(page, suggestedCode);
+  const chip = page.getByTestId("move-chip");
+
+  // Over no lane yet: the allowed lane is marked, the blocked ones say why, the source holds a slot.
+  await expect(lane(page, "Screened")).toHaveAttribute("data-state", "allowed");
+  await expect(lane(page, "Screened")).toContainText("Drop here to move");
+  for (const name of ["Rejected", "Applied", "Interview", "Decision"]) {
+    await expect(lane(page, name)).toHaveAttribute("data-state", "blocked");
+    await expect(lane(page, name)).toContainText("Not allowed from Shortlisted");
+    await expect(lane(page, name)).toHaveCSS("opacity", "0.45");
+  }
+  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "source");
+  await expect(inLane(page, "Shortlisted", suggestedCode)).toContainText("From Shortlisted");
+  await expect(page.locator("html")).toHaveClass(/board-dragging/);
+
+  // Hovering the allowed lane makes it active, and the chip names both lanes.
+  await hoverLane(page, "Screened");
+  await expect(lane(page, "Screened")).toHaveAttribute("data-state", "active");
+  await expect(lane(page, "Screened")).toContainText("Release to move to Screened");
+  await expect(lane(page, "Screened")).toHaveCSS("border-top-style", "solid");
+  await expect(chip).toContainText("Shortlisted");
+  await expect(chip).toContainText("Screened");
+  await expect(chip.locator("svg")).toHaveCount(1);
+
+  // Hovering a blocked lane changes the chip, and the lane stays blocked.
+  for (const name of ["Rejected", "Applied"]) {
+    await hoverLane(page, name);
+    await expect(lane(page, name)).toHaveAttribute("data-state", "blocked");
+    await expect(chip).toHaveText(`Can't move to ${name}`);
+  }
+
+  // Over no lane again.
+  // (Far from every lane: with no pointer inside a lane the card's own overlap decides.)
+  await page.mouse.move(4, 4, { steps: 10 });
+  await expect(chip).toHaveText("Drag to a lane");
+
+  // Drop on the allowed lane: the toast names both lanes and the card is in view in its new lane.
+  await hoverLane(page, "Screened");
+  await page.mouse.up();
+  await expect(page.getByText(`${suggestedCode} moved from Shortlisted to Screened`)).toBeVisible();
+  await expect(inLane(page, "Screened", suggestedCode)).toBeInViewport();
+  await expect(inLane(page, "Screened", suggestedCode)).toHaveAttribute("data-flash", "true");
+  await expect(inLane(page, "Screened", suggestedCode)).not.toHaveAttribute("data-flash", /./, { timeout: 5_000 });
+  await expect(lane(page, "Screened")).toHaveAttribute("data-state", "idle");
+});
+
+test("a keyboard move shows the same lane states and announces both lanes", async ({ page }) => {
+  const { suggestedCode } = needState("suggestedCode");
+  await login(page, "recruiter");
+  await openBoard(page);
+  await card(page, suggestedCode).focus();
+  await page.keyboard.press("Space");
+  const live = page.locator('[id^="DndLiveRegion"]');
+  await expect(live).toHaveText(`Picked up ${suggestedCode} from Screened`);
+  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "allowed");
+  await page.keyboard.press("ArrowRight");
+  await expect(lane(page, "Shortlisted")).toHaveAttribute("data-state", "active");
+  await expect(live).toHaveText("Over Shortlisted, allowed");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(lane(page, "Interview")).toHaveAttribute("data-state", "blocked");
+  await expect(lane(page, "Interview")).toContainText("Not allowed from Screened");
+  await expect(live).toHaveText("Over Interview, not allowed from Screened");
+  await page.keyboard.press("Escape");
+  await expect(live).toHaveText(`Move cancelled, ${suggestedCode} stays in Screened`);
+  await expect(inLane(page, "Screened", suggestedCode)).toBeVisible();
+  // The Move to menu marks the same states.
+  await card(page, suggestedCode).getByRole("button", { name: `Move ${suggestedCode} to...` }).click();
+  const menu = page.getByRole("menu", { name: `Move ${suggestedCode} to` });
+  await expect(menu.getByRole("menuitem", { name: "Shortlisted" })).toHaveAttribute("data-state", "allowed");
+  await expect(menu.getByRole("menuitem", { name: "Applied" })).toHaveAttribute("data-state", "blocked");
+  await expect(menu.getByRole("menuitem", { name: "Applied" })).toHaveAccessibleDescription("Not allowed from Screened");
+  await page.keyboard.press("Escape");
+});
+
+test("at 1440px the scroll buttons appear and reveal the Decision lane", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page, "recruiter");
+  await openBoard(page);
+  const right = page.getByRole("button", { name: "Scroll lanes right" });
+  const left = page.getByRole("button", { name: "Scroll lanes left" });
+  await expect(right).toBeVisible();
+  await expect(left).toHaveCount(0);
+  await expect(lane(page, "Decision")).not.toBeInViewport({ ratio: 0.9 });
+  await expect(async () => {
+    if (await right.count()) await right.click();
+    await expect(lane(page, "Decision")).toBeInViewport({ ratio: 0.9 });
+  }).toPass({ timeout: 15_000 });
+  await expect(left).toBeVisible();
+  await expect(right).toHaveCount(0);
+  await left.click();
+  await expect(right).toBeVisible({ timeout: 10_000 });
+});
+
+for (const [width, height] of [
+  [1920, 1080],
+  [1440, 900],
+]) {
+  test(`the sidebar needs no scrollbar at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await login(page, "admin");
+    await page.goto("/app");
+    const sizes = await page.locator("aside").first().evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+  });
+}
+
+test("the board has no accessibility violations while a card is being dragged", async ({ page }, testInfo) => {
+  const { suggestedCode } = needState("suggestedCode");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page, "recruiter");
+  await openBoard(page);
+  await pickUp(page, suggestedCode);
+  await expect(page.locator("html")).toHaveClass(/board-dragging/);
+  await checkA11y(page, testInfo, "board-dragging");
+  await page.mouse.up();
+});
+
 test("/app/pipeline opens the board of the latest open job and the sidebar marks it", async ({ page }) => {
   const { jobId } = needState("jobId");
   await login(page, "recruiter");
