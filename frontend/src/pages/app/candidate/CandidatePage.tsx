@@ -10,6 +10,7 @@ import InterviewsTab from "../../recruiter/candidate/InterviewsTab.jsx";
 import NotesTab from "../../recruiter/candidate/NotesTab.jsx";
 import TimelineTab from "../../recruiter/candidate/TimelineTab.jsx";
 import { reasonPrompt } from "../board/moves";
+import { AssessmentTab } from "./AssessmentTab";
 import { CandidateActions } from "./CandidateActions";
 import { CandidateBreadcrumb } from "./CandidateBreadcrumb";
 import { CandidateNav } from "./CandidateNav";
@@ -19,7 +20,6 @@ import { CandidateTabs } from "./CandidateTabs";
 import { CandidateTitle } from "./CandidateTitle";
 import { IdentityControl } from "./IdentityControl";
 import { OverviewTab } from "./OverviewTab";
-import { LegacyAssessment } from "./LegacyTabs";
 import { LegacyPanel } from "./LegacyPanel";
 import { QueueCallout } from "./QueueCallout";
 import { ShortcutHelp } from "./ShortcutHelp";
@@ -109,9 +109,13 @@ export default function CandidatePage() {
         );
       case "assessment":
         return (
-          <LegacyPanel>
-            <LegacyAssessment result={result} />
-          </LegacyPanel>
+          <AssessmentTab
+            applicationId={applicationId}
+            result={result}
+            rankItem={data.rankItem}
+            ranking={data.ranking?.candidates ?? []}
+            parsed={parsed}
+          />
         );
       case "verification":
         return (
