@@ -12,6 +12,7 @@ import { BoardSkeleton } from "./BoardSkeleton";
 import { ConsiderWithGaps } from "./ConsiderWithGaps";
 import { DraggableCard } from "./DraggableCard";
 import { DroppableLane } from "./DroppableLane";
+import { LaneScroller } from "./LaneScroller";
 import { laneChoices, reasonPrompt } from "./moves";
 import { NO_FILTERS, applyFilters, columnOf, filtersActive, sortCards, type Filters } from "./helpers";
 import type { BoardData, Card } from "./types";
@@ -83,12 +84,7 @@ function BoardView({ data }: { data: BoardData }) {
         </EmptyState>
       ) : (
         <BoardDndContext cards={current} columns={data.columns} moves={data.moves} onDrop={move}>
-          <div
-            role="region"
-            aria-label="Pipeline lanes"
-            tabIndex={0}
-            className="focus-ring relative flex min-h-[max(360px,calc(100dvh-312px))] min-w-0 flex-1 gap-ds-sm overflow-x-auto pb-2"
-          >
+          <LaneScroller>
             {data.columns.map((column) => {
               const cards = sortCards(visible.filter((c) => columnOf(data.columns, c) === column.key));
               return (
@@ -107,7 +103,7 @@ function BoardView({ data }: { data: BoardData }) {
                 </DroppableLane>
               );
             })}
-          </div>
+          </LaneScroller>
         </BoardDndContext>
       )}
       <ConsiderWithGaps cards={current} />
