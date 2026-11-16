@@ -136,6 +136,19 @@ test("a candidate can be moved with the keyboard alone", async ({ page }) => {
   await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
 });
 
+test("an arrow key pressed at once after the pickup still moves the target", async ({ page }) => {
+  const { suggestedCode } = needState("suggestedCode");
+  await login(page, "recruiter");
+  await openBoard(page);
+  await inLane(page, "Shortlisted", suggestedCode).focus();
+  // No wait between the two keys: the arrow arrives before the lanes are measured and is queued.
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowLeft");
+  await expect(lane(page, "Screened")).toHaveAttribute("data-state", "active");
+  await page.keyboard.press("Escape");
+  await expect(inLane(page, "Shortlisted", suggestedCode)).toBeVisible();
+});
+
 test("the Move to menu moves a candidate with the same rules", async ({ page }) => {
   const { suggestedCode } = needState("suggestedCode");
   await login(page, "recruiter");
