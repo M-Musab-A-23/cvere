@@ -4,6 +4,7 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { formatDate, formatDateTime } from "../../../utils/format.js";
 import { Card } from "../candidate/Card";
 import { previewSummary, type Overview, type Preview } from "./retentionTypes";
+import { ScrollArea } from "../../../components/ui/ScrollArea";
 
 const TH = "px-ds-sm py-[10px] text-left text-label-s font-medium text-ink-muted";
 const TD = "px-ds-sm py-ds-sm align-middle text-body-s text-ink-secondary";
@@ -31,7 +32,7 @@ export function PreviewCard({ preview }: { preview: Preview | null }) {
       ) : (
         <>
           <p className="m-0 text-body-s text-ink">{previewSummary(preview.totals)}</p>
-          <div className="overflow-x-auto rounded-lg border border-line-subtle">
+          <ScrollArea label="Applications due for removal, scrolls sideways" className="rounded-lg border border-line-subtle">
             <table className="w-full min-w-[820px] border-collapse text-left">
               <caption className="sr-only">Applications a sweep now would remove</caption>
               <thead>
@@ -63,7 +64,7 @@ export function PreviewCard({ preview }: { preview: Preview | null }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </>
       )}
     </Card>
@@ -76,7 +77,7 @@ export function HistoryCard({ history }: { history: Overview["history"] }) {
       {history.length === 0 ? (
         <p className="m-0 text-body-s text-ink">No sweep has run yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line-subtle">
+        <ScrollArea label="Sweep history, scrolls sideways" className="rounded-lg border border-line-subtle">
           <table className="w-full min-w-[560px] border-collapse text-left">
             <caption className="sr-only">Sweep history</caption>
             <thead>
@@ -104,7 +105,7 @@ export function HistoryCard({ history }: { history: Overview["history"] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </Card>
   );

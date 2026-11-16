@@ -5,6 +5,7 @@ import { Card } from "../candidate/Card";
 import { BandMarker } from "./BandMarker";
 import { BandTable } from "./BandTable";
 import { num, pValue, pct, type AttributeEntry, type GroupRow } from "./fairnessFormat";
+import { ScrollArea } from "../../../components/ui/ScrollArea";
 
 const TH = "px-ds-sm py-[10px] text-left text-label-s font-medium text-ink-muted";
 const TD = "px-ds-sm py-ds-sm align-middle text-body-s text-ink-secondary";
@@ -70,7 +71,7 @@ export function AttributeTable({ entry, labels }: { entry: AttributeEntry; label
           Not enough data to compare: fewer than two groups have 10 or more people.
         </Callout>
       )}
-      <div className="overflow-x-auto rounded-lg border border-line-subtle">
+      <ScrollArea label={`${entry.label} rates, scrolls sideways`} className="rounded-lg border border-line-subtle">
         <table className="w-full min-w-[820px] border-collapse text-left">
           <caption className="sr-only">{entry.label}: selection rate by group</caption>
           <thead>
@@ -91,7 +92,7 @@ export function AttributeTable({ entry, labels }: { entry: AttributeEntry; label
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollArea>
       <p className="m-0 text-label-s text-ink-muted">
         Prefer not to say: {prefer.suppressed ? "fewer than 10" : prefer.count} (counted, never compared).
       </p>
