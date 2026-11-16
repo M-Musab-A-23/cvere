@@ -172,3 +172,11 @@ describe("the cursor while dragging", () => {
     expect(document.documentElement).not.toHaveClass("board-dragging");
   });
 });
+
+describe("auto scroll", () => {
+  it("scrolls the lanes when a card is dragged near their edge", async () => {
+    renderBoard();
+    await screen.findByRole("group", { name: "CV-000001" });
+    expect(dnd.props!.autoScroll).toEqual({ threshold: { x: 0.15, y: 0.1 }, acceleration: 14 });
+  });
+});
