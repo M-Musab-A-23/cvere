@@ -169,9 +169,10 @@ describe("header", () => {
     expect(await screen.findByRole("heading", { name: "CV-000007" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Lecturer in Computing" })).toHaveAttribute("href", "/app/jobs/1/board");
     expect(await screen.findByText("Ranking · 2 of 3")).toBeInTheDocument();
-    expect(screen.getByText("Screened")).toBeInTheDocument();
-    expect(screen.getByText("Possible match")).toBeInTheDocument();
-    expect(screen.getByText("Suggested")).toBeInTheDocument();
+    const title = within(screen.getByRole("heading", { level: 1 }).parentElement);
+    expect(title.getByText("Screened")).toBeInTheDocument();
+    expect(title.getByText("Possible match")).toBeInTheDocument();
+    expect(title.getByText("Suggested")).toBeInTheDocument();
     expect(screen.getByText("Identity hidden")).toBeInTheDocument();
   });
 
@@ -226,17 +227,19 @@ describe("tabs", () => {
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("Overview: fit, coverage, flags, the ranking explanation and the verification summary", async () => {
+  it("Overview: the summary, the flags, the top contributors, the gaps and the check counts", async () => {
     renderPage();
     expect(await screen.findByTestId("fit-adjusted")).toHaveTextContent("62 / 100");
     expect(screen.getByTestId("mode")).toHaveTextContent("Hybrid");
     expect(screen.getByText("80%")).toBeInTheDocument();
     expect(screen.getByText(/1 flag for review/)).toBeInTheDocument();
-    const why = screen.getByRole("region", { name: "Why this ranking" });
-    expect(within(why).getByText(/Rank 7 of 3/)).toBeInTheDocument();
-    expect(within(why).getByText(/API development: level 4/)).toBeInTheDocument();
-    expect(within(why).getByText(/Docker: level none here, 3 above/)).toBeInTheDocument();
-    expect(await screen.findByTestId("verification-overview")).toHaveTextContent("4 checks, 3 supported, 1 contradicted");
+    const contributors = screen.getByRole("region", { name: "Top contributors and gaps" });
+    expect(within(contributors).getByText("API development")).toBeInTheDocument();
+    expect(within(contributors).getByText("Level 4 of 5 · weight 50%")).toBeInTheDocument();
+    expect(within(contributors).getByText("Must-have gap")).toBeInTheDocument();
+    expect(await screen.findByTestId("verification-overview")).toHaveTextContent("4 checks: 3 supported");
+    expect(screen.getByTestId("verification-overview")).toHaveTextContent("1 contradicted");
+    expect(screen.getByRole("link", { name: "Open verification" })).toHaveAttribute("href", "/app/candidates/7?tab=verification");
   });
 
   it("copes with an older assessment that has no adjusted fit or mode", async () => {
