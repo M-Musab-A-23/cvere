@@ -326,7 +326,7 @@ test("at 1440px the scroll buttons appear and reveal the Decision lane", async (
   await expect(lane(page, "Decision")).not.toBeInViewport({ ratio: 0.9 });
   await expect(async () => {
     if (await right.count()) await right.click();
-    await expect(lane(page, "Decision")).toBeInViewport({ ratio: 0.9 });
+    await expect(lane(page, "Decision")).toBeInViewport({ ratio: 0.9, timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   await expect(left).toBeVisible();
   await expect(right).toHaveCount(0);
