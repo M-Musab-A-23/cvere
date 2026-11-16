@@ -9,6 +9,9 @@ import type { BoardData, Card, Move } from "./types";
 /** A move waiting for the reason a person has to write first. */
 export type PendingMove = { card: Card; move: Move };
 
+/** The card a move last touched. seq changes with every move, so the same card moved twice is seen. */
+export type Landed = { id: number; seq: number };
+
 /** The moves of one board. A card moves at once on the page; the decision is sent to the server in
  *  the background, and if the server refuses, the card goes back and a toast says why. Nothing
  *  moves unless a person drops a card or chooses a lane: there are no automatic moves. */
@@ -19,6 +22,8 @@ export function useBoardMoves(data: BoardData) {
   const sending = useRef(new Set<number>());
   // The toast's Undo runs later, so it reads the latest request through a ref.
   const requestRef = useRef<(card: Card, laneKey: string) => void>(() => {});
+  const [landed, setLanded] = useState<Landed | null>(null);
+  const seq = useRef(0);
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -43,6 +48,7 @@ export function useBoardMoves(data: BoardData) {
       const id = card.application_id;
       sending.current.add(id);
       setEdits((e) => ({ ...e, [id]: move.to }));
+      setLanded({ id, seq: ++seq.current });
       try {
         await api.decide(id, move.decision, reason);
         // Shortlist is taken back with undo and reject with undo_reject, the same endpoints the
@@ -107,5 +113,5 @@ export function useBoardMoves(data: BoardData) {
     if (!busy) setPending(null);
   }, [busy]);
 
-  return { cards, request, pending, busy, reasonError, confirmReason, cancelReason };
+  return { cards, landed, request, pending, busy, reasonError, confirmReason, cancelReason };
 }
