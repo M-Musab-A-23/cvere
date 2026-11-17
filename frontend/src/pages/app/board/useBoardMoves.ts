@@ -29,7 +29,14 @@ export function useBoardMoves(data: BoardData) {
   const [busy, setBusy] = useState(false);
   const [reasonError, setReasonError] = useState<string | null>(null);
 
-  useEffect(() => setEdits({}), [data]);
+  // New data from the server replaces the moves shown so far. The reset happens in the render that
+  // brings the data, not in an effect after it: an effect could run after a card that was dropped
+  // at once had already moved, and would put that card back.
+  const [editsFor, setEditsFor] = useState(data);
+  if (editsFor !== data) {
+    setEditsFor(data);
+    setEdits({});
+  }
 
   const cards = useMemo<Card[]>(
     () => data.cards.map((c) => (edits[c.application_id] ? { ...c, stage: edits[c.application_id] } : c)),
