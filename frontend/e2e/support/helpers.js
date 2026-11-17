@@ -54,25 +54,61 @@ export async function logout(page) {
 }
 
 // ---------- accessibility ----------
+// Waits until the page is visually settled: the fonts are loaded, no animation or transition that
+// ends is running, pending or paused (a loading pulse, which repeats, does not count), and nothing
+// was added to or removed from the page in two checks in a row. A screen that leaves is followed
+// by the next one, and a lazily loaded page mounts after its chunk arrives, so a single moment
+// without animations is not enough. Fails, naming what still moves, if the page has not settled
+// within the limit.
+export async function waitUntilSettled(page, limitMs = 15_000) {
+  const moving = await page.evaluate(async (limit) => {
+    await document.fonts.ready;
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    const busy = () =>
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .filter((a) => a.pending || a.playState === "running" || a.playState === "paused");
+    let changed = false;
+    const observer = new MutationObserver(() => (changed = true));
+    observer.observe(document.body, { childList: true, subtree: true });
+    const deadline = performance.now() + limit;
+    let quiet = 0;
+    let running = busy();
+    while (performance.now() < deadline) {
+      await frame();
+      await frame();
+      running = busy();
+      quiet = running.length === 0 && !changed ? quiet + 1 : 0;
+      changed = false;
+      if (quiet >= 2) break;
+      if (running.length) {
+        const left = Math.max(0, deadline - performance.now());
+        await Promise.race([
+          Promise.all(running.map((a) => a.finished.catch(() => undefined))),
+          new Promise((resolve) => setTimeout(resolve, left)),
+        ]);
+      }
+    }
+    observer.disconnect();
+    if (quiet >= 2) return [];
+    return running.map((a) => {
+      const el = a.effect?.target;
+      const what = el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${[...el.classList].slice(0, 3).join(".")}` : "?";
+      return `${what} ${a.animationName || a.transitionProperty || "animation"} ${a.playState}${a.pending ? " (pending)" : ""}`;
+    });
+  }, limitMs);
+  expect(moving, "the page was still moving when axe was due to run").toEqual([]);
+  // Two more frames, so the last style changes are painted before axe reads the colours.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))));
+}
+
 // Fails on serious or critical violations of WCAG 2.1 A and AA. Every violation, whatever its
 // impact, is attached to the report and written to .stack/axe/<page>.json.
 export async function checkA11y(page, testInfo, name) {
-  // A page fades in when it opens, and a link or button eases its colour, and axe reads the colours
-  // they have at that moment. Wait until no animation or transition that ends (not a loading pulse,
-  // which repeats) is running, checking again after two frames because one can start just after
-  // another has finished (the page enter follows the exit). The contrast is then that of the page.
-  await page.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-    for (let round = 0; round < 10; round++) {
-      await frame();
-      await frame();
-      const running = document
-        .getAnimations()
-        .filter((a) => a.playState !== "finished" && a.effect?.getComputedTiming().iterations !== Infinity);
-      if (running.length === 0) return;
-      await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
-    }
-  });
+  // axe reads the colours elements have at that moment; a page fading in, or a link easing its
+  // colour, would give the contrast of a frame rather than of the page.
+  await waitUntilSettled(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
