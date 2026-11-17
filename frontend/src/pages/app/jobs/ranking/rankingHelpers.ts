@@ -11,13 +11,8 @@ export const TIERS: Record<string, string> = {
   unlikely_match: "Unlikely match",
 };
 
-export const STAGES: Record<string, string> = {
-  screened: "Screened",
-  shortlisted: "Shortlisted",
-  interview_scheduled: "Interview scheduled",
-  interviewed: "Interviewed",
-  rejected: "Rejected",
-};
+/** The stages the Stage filter offers; their labels come from the shared stage map. */
+export const FILTER_STAGES = ["screened", "shortlisted", "interview_scheduled", "interviewed", "rejected"] as const;
 
 export const MIN_REASON = 10;
 export const COMPARE_MIN = 2;

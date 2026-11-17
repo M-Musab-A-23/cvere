@@ -7,7 +7,8 @@ import { TIER_TONES } from "../../board/CardBadges";
 import { BandBar } from "../../candidate/BandBar";
 import { Explanation } from "../../candidate/Explanation";
 import type { RankItem } from "../../candidate/types";
-import { STAGES, TIERS, groupByTier, hasFlag, rankDisplay } from "./rankingHelpers";
+import { stageLabel, stageTone } from "../../../../utils/stages";
+import { TIERS, groupByTier, hasFlag, rankDisplay } from "./rankingHelpers";
 import { ScrollArea } from "../../../../components/ui/ScrollArea";
 
 const STABILITY_TONES: Record<string, BadgeTone> = { stable: "success", moderate: "neutral", sensitive: "warning" };
@@ -132,7 +133,7 @@ export function RankingTable({ items, visible, selected, expanded, onToggleSelec
                           {hasFlag(item, "ownership_check") && <Badge tone="warning">Check with candidate</Badge>}
                         </span>
                       </td>
-                      <td className={TD}>{item.stage ? (STAGES[item.stage] ?? item.stage) : ""}</td>
+                      <td className={TD}>{item.stage && <Badge tone={stageTone(item.stage)}>{stageLabel(item.stage)}</Badge>}</td>
                       <td className={TD}>
                         <Button
                           variant="ghost"
