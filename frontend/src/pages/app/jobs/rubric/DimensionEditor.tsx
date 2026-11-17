@@ -4,7 +4,8 @@ import { Checkbox } from "../../../../components/ui/Checkbox";
 import { Input } from "../../../../components/ui/Input";
 import { Textarea } from "../../../../components/ui/Textarea";
 import { Toggle } from "../../../../components/ui/Toggle";
-import { EVIDENCE_SOURCES, LEVELS, toggle, type Row, type RowChange } from "./rubricRows";
+import { EVIDENCE_SOURCES, evidenceSourceLabel } from "../../../../utils/evidenceSources";
+import { LEVELS, toggle, type Row, type RowChange } from "./rubricRows";
 
 type Props = {
   index: number;
@@ -55,8 +56,8 @@ export function DimensionEditor({ index, row, readOnly, changes, onChange, onRem
           {EVIDENCE_SOURCES.map((source) => (
             <Checkbox
               key={source}
-              label={source}
-              aria-label={`Dimension ${n} evidence from ${source}`}
+              label={evidenceSourceLabel(source)}
+              aria-label={`Dimension ${n} evidence from ${evidenceSourceLabel(source)}`}
               checked={row.evidence_sources.includes(source)}
               disabled={readOnly}
               onChange={() => onChange({ evidence_sources: toggle(row.evidence_sources, source) })}
