@@ -2,7 +2,7 @@
 // "Move to..." menu, rejecting with a reason, cancelling, undo, a drop the server does not allow,
 // /app/pipeline, accessibility and horizontal overflow.
 import { expect, test } from "@playwright/test";
-import { CANDIDATES, checkA11y, login, makePdf, needState, saveState } from "./support/helpers.js";
+import { CANDIDATES, checkA11y, login, makePdf, needState, saveState, waitUntilSettled } from "./support/helpers.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -30,7 +30,12 @@ async function dragTo(page, code, laneName) {
   await page.mouse.move(from.x + 70, from.y + 40, { steps: 3 });
   await page.mouse.move(to.x + to.width / 2, to.y + 140, { steps: 14 });
   await expect(lane(page, laneName)).toHaveAttribute("data-state", /active|blocked/);
-  return () => page.mouse.up();
+  // Releasing plays the drop animation (the card flies to its place or back); the board is ready
+  // for the next drag only once that has ended, which on a slow runner takes a while.
+  return async () => {
+    await page.mouse.up();
+    await waitUntilSettled(page);
+  };
 }
 
 async function openBoard(page) {
