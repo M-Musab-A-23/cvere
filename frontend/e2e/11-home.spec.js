@@ -295,23 +295,51 @@ test.describe("page transitions", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("the old page blurs out for about 240ms, then the new one is shown", async ({ page }) => {
+    // Record every Web Animation the page starts: Motion runs the exit through element.animate and
+    // the enter stagger uses it directly. Sampling frames is not enough, because on a runner without
+    // a GPU the first blurred frame of a long page can take longer than the whole exit.
+    await page.addInitScript(() => {
+      window.__animations = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        const frames = Array.isArray(keyframes) ? keyframes : [keyframes];
+        const values = {};
+        for (const frame of frames)
+          for (const [key, value] of Object.entries(frame)) {
+            if (["offset", "easing", "composite"].includes(key)) continue;
+            values[key] = [...(values[key] || []), ...[value].flat().map(String)];
+          }
+        const timing = typeof options === "number" ? { duration: options } : options || {};
+        const record = {
+          page: this.parentElement?.id === "main",
+          values,
+          duration: Number(timing.duration),
+          delay: Number(timing.delay || 0),
+          cancelled: false,
+        };
+        window.__animations.push(record);
+        const animation = animate.call(this, keyframes, options);
+        // The development build mounts effects twice, so the first enter is cancelled and run again.
+        animation.addEventListener("cancel", () => (record.cancelled = true));
+        return animation;
+      };
+    });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    // Sample the filter on the page area, from before the click until well after the navigation.
-    await page.evaluate(() => {
-      window.__seen = new Set();
-      const until = performance.now() + 6000;
-      const tick = () => {
-        const el = document.querySelector("main > div");
-        if (el) window.__seen.add(getComputedStyle(el).filter.startsWith("blur") ? "blur" : "none");
-        if (performance.now() < until) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
+    await page.evaluate(() => (window.__animations.length = 0));
     await page.getByRole("link", { name: "Careers" }).first().click();
     await expect(page).toHaveURL(/\/careers$/);
     await expect(page.getByRole("heading", { name: /Open roles/i }).first()).toBeVisible();
-    expect(await page.evaluate(() => [...window.__seen])).toContain("blur");
+    const started = await page.evaluate(() => window.__animations);
+    // The exit: the old page fades from 1 to 0 and blurs from 0 to 12px, both over 240ms.
+    const exit = started.filter((a) => a.page);
+    expect(exit).toContainEqual(expect.objectContaining({ duration: 240, values: { opacity: [expect.stringMatching(/^1/), "0"] } }));
+    expect(exit).toContainEqual(expect.objectContaining({ duration: 240, values: { filter: [expect.anything(), "blur(12px)"] } }));
+    // Then the enter: the new page's blocks rise in from an 8px blur, 60ms apart.
+    const enter = started.filter((a) => !a.page && !a.cancelled && a.values.filter?.[0] === "blur(8px)");
+    expect(enter.length).toBeGreaterThan(1);
+    expect(enter.map((a) => a.delay)).toEqual(enter.map((_, i) => i * 60));
+    expect(enter.every((a) => a.duration === 420 && a.values.transform?.[0] === "translateY(16px)")).toBe(true);
     // Nothing is left behind: a stuck filter would break sticky and fixed elements.
     expect(await page.evaluate(() => getComputedStyle(document.querySelector("main > div")).filter)).toBe("none");
     expect(await page.evaluate(() => getComputedStyle(document.querySelector("main > div > div > *")).filter)).toBe("none");
