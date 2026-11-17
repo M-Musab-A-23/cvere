@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../../../components/ui/Button";
 import { Callout } from "../../../../components/ui/Callout";
 import { DimensionEditor } from "./DimensionEditor";
+import { formatPercentTotal } from "../../../../utils/weights";
 import { newRow, rowChanges, toPayload, toRows, weightTotal, type Row, type Rubric } from "./rubricRows";
 
 type Props = {
@@ -12,8 +13,9 @@ type Props = {
 };
 
 /** The dimensions of a rubric, each editable, with the live weight total. Read-only for an approved
- *  version. Edits are marked against the saved version until they are saved. The server normalises
- *  the weights to a total of 1 when it saves, so any positive total can be saved. */
+ *  version. Edits are marked against the saved version until they are saved. Weights are edited in
+ *  percent; the server scales them to a total of 100% when it saves, so any positive total can be
+ *  saved. */
 export function RubricEditor({ rubric, readOnly = false, onSave, saving = false }: Props) {
   const saved = useMemo(() => toRows(rubric.dimensions), [rubric.dimensions]);
   const [rows, setRows] = useState<Row[]>(saved);
@@ -62,12 +64,12 @@ export function RubricEditor({ rubric, readOnly = false, onSave, saving = false 
         />
       ))}
       <p className="m-0 text-body-s text-ink" data-testid="weight-total" aria-live="polite">
-        Weight total: <strong className="tabular-nums">{total.toFixed(2)}</strong>
-        {!readOnly && <span className="text-ink-muted"> (normalised to 1.00 when you save)</span>}
+        Weight total: <strong className="tabular-nums">{formatPercentTotal(total)}</strong>
+        {!readOnly && <span className="text-ink-muted"> (scaled to 100% when you save)</span>}
       </p>
       {!readOnly && total <= 0 && rows.length > 0 && (
         <Callout tone="warning" title="Give at least one dimension a weight">
-          The weights are shared out in proportion, so a total of 0 cannot be saved.
+          The weights are shared out in proportion, so a total of 0% cannot be saved.
         </Callout>
       )}
       {!readOnly && (

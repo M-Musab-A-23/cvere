@@ -1,4 +1,5 @@
 // The rubric editor's rows and how they turn into the payload of PUT /api/rubrics/:id.
+import { fromPercentInput, toPercentInput } from "../../../../utils/weights";
 
 export const LEVELS = [1, 2, 3, 4, 5] as const;
 export const GENERIC_ANCHORS = [
@@ -44,6 +45,7 @@ export type Row = {
   key: string;
   name: string;
   description: string;
+  /** The weight as typed, in percent; the server stores it as a fraction. */
   weight: string;
   must_have: boolean;
   evidence_sources: string[];
@@ -57,7 +59,7 @@ export function toRows(dimensions: readonly RubricDimension[]): Row[] {
     key: d.key,
     name: d.name,
     description: d.description,
-    weight: String(d.weight),
+    weight: toPercentInput(d.weight),
     must_have: !!d.must_have,
     evidence_sources: d.evidence_sources ?? [],
     anchors: LEVELS.map((level) => d.anchors?.find((a) => a.level === level)?.description ?? ""),
@@ -65,9 +67,10 @@ export function toRows(dimensions: readonly RubricDimension[]): Row[] {
 }
 
 export function newRow(): Row {
-  return { key: "", name: "", description: "", weight: "1", must_have: false, evidence_sources: ["cv"], anchors: [...GENERIC_ANCHORS] };
+  return { key: "", name: "", description: "", weight: "10", must_have: false, evidence_sources: ["cv"], anchors: [...GENERIC_ANCHORS] };
 }
 
+/** The sum of the weights, in percent. */
 export function weightTotal(rows: readonly Pick<Row, "weight">[]): number {
   return rows.reduce((sum, r) => sum + (Number.parseFloat(r.weight) || 0), 0);
 }
@@ -78,7 +81,7 @@ export function toPayload(rows: readonly Row[], notes: readonly string[] = []) {
       key: r.key || slug(r.name) || `dimension_${i + 1}`,
       name: r.name.trim(),
       description: r.description.trim(),
-      weight: Number.parseFloat(r.weight) || 0,
+      weight: fromPercentInput(r.weight),
       must_have: r.must_have,
       evidence_sources: r.evidence_sources,
       anchors: LEVELS.map((level, j) => ({ level, description: r.anchors[j].trim() })),

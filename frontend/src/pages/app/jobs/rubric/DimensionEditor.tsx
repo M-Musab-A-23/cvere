@@ -32,14 +32,20 @@ export function DimensionEditor({ index, row, readOnly, changes, onChange, onRem
       <div className="grid gap-ds-sm md:grid-cols-[minmax(0,1fr)_140px]">
         <Input label={`Dimension ${n} name`} value={row.name} readOnly={readOnly} onChange={(e) => onChange({ name: e.target.value })} />
         <Input
-          label={`Dimension ${n} weight`}
+          label={`Dimension ${n} weight (%)`}
           type="number"
           min="0"
           step="any"
+          inputMode="decimal"
           value={row.weight}
           readOnly={readOnly}
           onChange={(e) => onChange({ weight: e.target.value })}
           className="tabular-nums"
+          trailing={
+            <span aria-hidden="true" className="pl-1 text-body-s text-ink-muted">
+              %
+            </span>
+          }
         />
       </div>
       <Textarea
