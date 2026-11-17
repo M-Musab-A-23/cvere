@@ -11,6 +11,7 @@ import { formatDate, formatElapsed, parseServerDate } from "../../../../utils/fo
 import { queueLabel } from "../../../../utils/queue";
 import { Card } from "../../candidate/Card";
 import { RubricEditor } from "./RubricEditor";
+import { rubricSource, rubricStatusLabel } from "./rubricLabels";
 import type { Rubric, RubricSummary } from "./rubricRows";
 
 const POLL_MS = 5000;
@@ -106,6 +107,7 @@ export function RubricPanel({ jobId, jobStatus, onVersions }: Props) {
   const generate = () =>
     act("generate", () => api.generateRubric(jobId) as Promise<{ version: number }>, (started) => load(started.version), "Rubric generation started");
   const locked = jobStatus !== "draft"; // rubric changes only matter before publishing
+  const source = rubricSource(rubric?.source);
 
   return (
     <Card
@@ -117,7 +119,7 @@ export function RubricPanel({ jobId, jobStatus, onVersions }: Props) {
               label="Version"
               value={String(version ?? "")}
               onChange={(e) => load(Number(e.target.value))}
-              options={versions.map((v) => ({ value: String(v.version), label: `v${v.version} (${v.status})` }))}
+              options={versions.map((v) => ({ value: String(v.version), label: `v${v.version} (${rubricStatusLabel(v.status)})` }))}
             />
           )}
           <Button variant="secondary" onClick={generate} loading={busy === "generate"} disabled={generating || locked}>
@@ -152,9 +154,13 @@ export function RubricPanel({ jobId, jobStatus, onVersions }: Props) {
       {rubric && (rubric.status === "draft" || rubric.status === "approved") && (
         <>
           <p className="m-0 flex flex-wrap items-center gap-2 text-body-s text-ink-secondary">
-            <Badge tone={STATUS_TONES[rubric.status]}>{rubric.status}</Badge>
+            <Badge tone={STATUS_TONES[rubric.status]}>{rubricStatusLabel(rubric.status)}</Badge>
             <span>version {rubric.version}</span>
-            {rubric.source && <span className="text-ink-muted">· source: {rubric.source}</span>}
+            {source && (
+              <span className="text-ink-muted" title={source.hint}>
+                · {source.label}
+              </span>
+            )}
             {rubric.is_current && <Badge tone="success">Current</Badge>}
             {rubric.approved_by && (
               <span className="text-ink-muted">
