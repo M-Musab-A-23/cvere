@@ -89,7 +89,10 @@ test("J and K move to the next and the previous candidate in the ranking", async
   await login(page, "recruiter");
   await openCandidate(page, "?tab=assessment");
   const place = async () => {
-    const text = await page.getByRole("navigation", { name: "Breadcrumb" }).innerText();
+    // The place in the ranking loads after the page; wait for it instead of reading it once.
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(crumbs).toContainText(/Ranking · \d+ of \d+/);
+    const text = await crumbs.innerText();
     const [, at, total] = text.match(/Ranking · (\d+) of (\d+)/);
     return [Number(at), Number(total)];
   };
