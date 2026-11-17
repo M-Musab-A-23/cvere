@@ -51,11 +51,12 @@ test("recruiter creates a job, approves an edited rubric and publishes", async (
   await expect(page.getByText(/source: llm/)).toHaveCount(0);
   await expect(page.getByLabel("Dimension 1 name")).toHaveValue("Python");
 
-  await weight.fill("0.5");
+  await weight.fill("50");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   const saved = Number(await weight.inputValue());
-  expect(saved).toBeGreaterThan(0.3); // 0.5 against the others, normalised to a total of 1
+  expect(saved).toBeGreaterThan(30); // 50% against the others, scaled to a total of 100%
+  await expect(page.getByTestId("weight-total")).toContainText("Weight total: 100%");
 
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByRole("dialog", { name: "Approve this rubric" }).getByRole("button", { name: "Confirm approval" }).click();

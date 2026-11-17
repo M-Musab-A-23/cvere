@@ -33,13 +33,13 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("rubric rows", () => {
   it("adds up the weights", () => {
-    expect(weightTotal([{ weight: "0.5" }, { weight: "0.25" }, { weight: "x" }])).toBe(0.75);
+    expect(weightTotal([{ weight: "50" }, { weight: "25" }, { weight: "x" }])).toBe(75);
   });
 
   it("names what changed in a row, and calls a row with no saved version new", () => {
     const [saved] = toRows(rubric.dimensions);
     expect(rowChanges(saved, saved)).toEqual([]);
-    expect(rowChanges({ ...saved, weight: "0.6", must_have: true }, saved)).toEqual(["weight", "must-have"]);
+    expect(rowChanges({ ...saved, weight: "60", must_have: true }, saved)).toEqual(["weight", "must-have"]);
     expect(rowChanges({ ...saved, anchors: ["x", ...saved.anchors.slice(1)] }, saved)).toEqual(["levels"]);
     expect(rowChanges(saved, undefined)).toBe("new");
   });
@@ -48,7 +48,7 @@ describe("rubric rows", () => {
 describe("RubricEditor", () => {
   it("shows the weight total and every warning", () => {
     render(<RubricEditor rubric={rubric} onSave={vi.fn()} />);
-    expect(screen.getByTestId("weight-total")).toHaveTextContent("Weight total: 1.00");
+    expect(screen.getByTestId("weight-total")).toHaveTextContent("Weight total: 100% (scaled to 100% when you save)");
     expect(screen.getByText("fairness: mentions age")).toBeInTheDocument();
     expect(screen.getByText("posting: vague requirements")).toBeInTheDocument();
   });
@@ -56,23 +56,23 @@ describe("RubricEditor", () => {
   it("recomputes the total as weights change and adds or removes dimensions", async () => {
     const user = userEvent.setup();
     render(<RubricEditor rubric={rubric} onSave={vi.fn()} />);
-    const weight = screen.getByLabelText("Dimension 1 weight");
+    const weight = screen.getByLabelText("Dimension 1 weight (%)");
     await user.clear(weight);
-    await user.type(weight, "1");
-    expect(screen.getByTestId("weight-total")).toHaveTextContent("1.50");
+    await user.type(weight, "100");
+    expect(screen.getByTestId("weight-total")).toHaveTextContent("Weight total: 150%");
     await user.click(screen.getByRole("button", { name: "Add dimension" }));
-    expect(screen.getByTestId("weight-total")).toHaveTextContent("2.50");
+    expect(screen.getByTestId("weight-total")).toHaveTextContent("Weight total: 160%");
     await user.click(screen.getByRole("button", { name: "Remove dimension 4" }));
     await user.click(screen.getByRole("button", { name: "Remove dimension 1" }));
-    expect(screen.getByTestId("weight-total")).toHaveTextContent("0.50");
+    expect(screen.getByTestId("weight-total")).toHaveTextContent("Weight total: 50%");
   });
 
   it("keeps the edits visible against the saved version until they are saved", async () => {
     const user = userEvent.setup();
     render(<RubricEditor rubric={rubric} onSave={vi.fn()} />);
     expect(screen.queryByText(/Edited:/)).not.toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Dimension 2 weight"));
-    await user.type(screen.getByLabelText("Dimension 2 weight"), "0.4");
+    await user.clear(screen.getByLabelText("Dimension 2 weight (%)"));
+    await user.type(screen.getByLabelText("Dimension 2 weight (%)"), "40");
     expect(screen.getByText("Edited: weight")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add dimension" }));
     expect(screen.getByText("New")).toBeInTheDocument();
@@ -94,11 +94,27 @@ describe("RubricEditor", () => {
     expect(payload.dimensions[0].anchors[2]).toEqual({ level: 3, description: "Shipped one service" });
   });
 
+  it("shows each weight in percent and saves it as the fraction the server expects", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<RubricEditor rubric={{ ...rubric, dimensions: [dimension("a", 0.2667), dimension("b", 0.7333)] }} onSave={onSave} />);
+    expect(screen.getByLabelText("Dimension 1 weight (%)")).toHaveValue(26.67);
+    expect(screen.getByLabelText("Dimension 2 weight (%)")).toHaveValue(73.33);
+    expect(screen.getByTestId("weight-total")).toHaveTextContent("Weight total: 100%");
+    expect(screen.queryByDisplayValue("0.2667")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Dimension 1 weight (%)"));
+    await user.type(screen.getByLabelText("Dimension 1 weight (%)"), "30");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const [first, second] = onSave.mock.calls[0][0].dimensions;
+    expect(first.weight).toBeCloseTo(0.3, 6);
+    expect(second.weight).toBeCloseTo(0.7333, 6);
+  });
+
   it("cannot save a total weight of zero, and says why", async () => {
     const user = userEvent.setup();
     render(<RubricEditor rubric={{ ...rubric, dimensions: [dimension("a", 1)] }} onSave={vi.fn()} />);
-    await user.clear(screen.getByLabelText("Dimension 1 weight"));
-    await user.type(screen.getByLabelText("Dimension 1 weight"), "0");
+    await user.clear(screen.getByLabelText("Dimension 1 weight (%)"));
+    await user.type(screen.getByLabelText("Dimension 1 weight (%)"), "0");
     expect(screen.getByText("Give at least one dimension a weight")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
