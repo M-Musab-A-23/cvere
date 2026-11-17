@@ -1,6 +1,7 @@
 // The home page: headline, the 3D hero and pinned story with their performance fallbacks, and the
 // page transitions between routes.
 import { expect, test } from "@playwright/test";
+import { waitUntilSettled } from "./support/helpers.js";
 
 const SOFTWARE_GL = { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] };
 
@@ -360,9 +361,17 @@ test.describe("page transitions", () => {
 
   test("an in-page link from another page still scrolls to its section", async ({ page }) => {
     await page.goto("/careers");
+    await expect(page.getByRole("heading", { name: /Open roles/i }).first()).toBeVisible();
     await page.getByRole("link", { name: "How it works" }).first().click();
     await expect(page).toHaveURL(/#how-it-works$/);
-    await expect(page.locator("#how-it-works")).toBeInViewport({ timeout: 8_000 });
+    // The home page mounts only once the careers page has faded out, which on a runner without a
+    // GPU can take seconds; wait for the section to exist, then for the scroll to reach it.
+    const section = page.locator("#how-it-works");
+    await expect(section).toBeAttached();
+    await expect(section).toBeInViewport();
+    // The page stays there: the scroll is not undone once the page has finished entering.
+    await waitUntilSettled(page);
+    await expect(section).toBeInViewport();
   });
 
   test("/login and /register keep their own blade animation and get no page transition", async ({ page }) => {
