@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../../../../api.js";
-import { useAuth } from "../../../../auth/AuthContext.jsx";
+import { STAFF, useAuth } from "../../../../auth/AuthContext.jsx";
 import { PageError } from "../../../../components/app/PageError";
 import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
@@ -31,6 +32,7 @@ async function myStages(userId: number): Promise<MyStage[]> {
 export function Availability() {
   const { user } = useAuth();
   const userId = user?.id ?? 0;
+  const staff = STAFF.includes(user?.role ?? "");
   const stages = useLoad<MyStage[]>(() => myStages(userId), [userId]);
   const slots = useLoad<{ slots: Slot[] }>(() => api.slots() as Promise<{ slots: Slot[] }>, []);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,17 @@ export function Availability() {
           }}
         />
       ) : (
-        <p className="m-0 text-body-s text-ink-muted">You do not sit on any interview stage yet.</p>
+        <div className="flex flex-col gap-ds-xs">
+          <p className="m-0 text-body-s text-ink-muted">You do not sit on any interview stage yet.</p>
+          <p className="m-0 text-body-s text-ink-muted">
+            {staff ? "Interviewers are chosen on each job's Interviews tab." : "Ask a recruiter to add you to a stage."}
+          </p>
+          {staff && (
+            <Link to="/app/jobs" className="focus-ring w-fit rounded-sm text-label-m text-accent underline">
+              Open the jobs
+            </Link>
+          )}
+        </div>
       )}
       <h3 className="text-label-m text-ink">Upcoming slots</h3>
       {slots.loading && !slots.data ? (
