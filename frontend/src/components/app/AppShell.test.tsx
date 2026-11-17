@@ -64,6 +64,8 @@ describe("AppShell", () => {
     expect(main).toHaveAttribute("tabindex", "0");
     expect(main.className).toContain("focus-ring");
     expect(main.className).not.toContain("outline-none");
+    // The scrollbar's space is always kept, so the page does not shift when it appears.
+    expect(main.className).toContain("[scrollbar-gutter:stable]");
     // Tab from the skip link and the sidebar reaches the panel even when the page in it has
     // nothing focusable, as an empty list does.
     const user = userEvent.setup();
