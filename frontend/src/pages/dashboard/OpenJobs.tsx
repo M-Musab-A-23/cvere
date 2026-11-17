@@ -5,14 +5,10 @@ import { ButtonLink } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import type { DashboardJob } from "../../types/api";
 import { formatDate } from "../../utils/format.js";
+import { stageLabel } from "../../utils/stages";
 import { closingText } from "./helpers";
 
-const STAGES = [
-  ["applied", "Applied"],
-  ["screened", "Screened"],
-  ["shortlisted", "Shortlisted"],
-  ["rejected", "Rejected"],
-] as const;
+const STAGES = ["applied", "screened", "shortlisted", "rejected"] as const;
 
 function JobTile({ job }: { job: DashboardJob }) {
   const soon = job.days_until_closing != null && job.days_until_closing <= 3;
@@ -28,9 +24,9 @@ function JobTile({ job }: { job: DashboardJob }) {
         {job.closes_at && ` (${formatDate(job.closes_at)})`}
       </p>
       <dl className="grid grid-cols-4 gap-2 text-center">
-        {STAGES.map(([key, label]) => (
+        {STAGES.map((key) => (
           <div key={key}>
-            <dt className="text-label-s text-ink-muted">{label}</dt>
+            <dt className="text-label-s text-ink-muted">{stageLabel(key)}</dt>
             <dd data-testid={`count-${job.id}-${key}`} className="text-h4 text-ink">
               {job.counts[key]}
             </dd>
