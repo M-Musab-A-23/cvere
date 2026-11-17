@@ -78,7 +78,17 @@ function EnterStagger({ children }: { children: ReactNode }) {
             { duration: ms(duration.enter), delay: i * ms(duration.stagger), easing: `cubic-bezier(${ease.out.join(",")})`, fill: "backwards" }
           )
     );
-    return () => animations.forEach((a) => a.cancel());
+    // Every block ends as it is without the animation: fully opaque, with no filter or transform.
+    // "backwards" fill holds only the start before each block's turn, and once an animation
+    // finishes it is removed. If one has not finished well after its planned end (its clock was
+    // paused, or frames were not drawn), it is finished then, so a block can never stay faded.
+    animations.forEach((a) => a.finished.then(() => a.cancel(), () => undefined));
+    const planned = Math.max(0, ...animations.map((a) => Number(a.effect?.getComputedTiming().endTime) || 0));
+    const guard = window.setTimeout(() => animations.forEach((a) => (a.playState === "running" || a.playState === "paused") && a.finish()), planned + 1000);
+    return () => {
+      window.clearTimeout(guard);
+      animations.forEach((a) => a.cancel());
+    };
   }, [reduce]);
   return (
     <div ref={root} style={{ display: "contents" }}>
