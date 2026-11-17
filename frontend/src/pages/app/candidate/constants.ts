@@ -1,31 +1,3 @@
-import type { BadgeTone } from "../../../components/ui/Badge";
-
-export const STAGE_LABELS: Record<string, string> = {
-  applied: "Applied",
-  screened: "Screened",
-  shortlisted: "Shortlisted",
-  rejected: "Rejected",
-  interview_scheduled: "Interview scheduled",
-  interviewed: "Interviewed",
-  decided: "Decided",
-  decision_pending: "Offer pending approval",
-  offered: "Offered",
-  hired: "Hired",
-  offer_declined: "Offer declined",
-  on_hold: "On hold",
-  withdrawn: "Withdrawn",
-};
-
-/** A stage is a status, not a verdict on the evidence, so only a rejection is red. */
-export const STAGE_TONES: Record<string, BadgeTone> = {
-  shortlisted: "accent",
-  rejected: "danger",
-  interview_scheduled: "info",
-  interviewed: "info",
-  offered: "success",
-  hired: "success",
-};
-
 export const ACTION_LABELS: Record<string, string> = {
   shortlist: "Shortlist",
   reject: "Reject",

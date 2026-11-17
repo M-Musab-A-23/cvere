@@ -5,7 +5,8 @@ import { TIER_TONES } from "../board/CardBadges";
 import { TIERS } from "../board/helpers";
 import { BandBar } from "./BandBar";
 import { Card } from "./Card";
-import { MODE_LABELS, STAGE_LABELS, STAGE_TONES } from "./constants";
+import { stageLabel, stageTone } from "../../../utils/stages";
+import { MODE_LABELS } from "./constants";
 import type { Assessment, RankItem } from "./types";
 
 type Props = {
@@ -53,7 +54,7 @@ export function SummaryCard({ result, rankItem, tier, stage, appliedAt }: Props)
         </Stat>
         <Stat label="Tier">{tier ? <Badge tone={TIER_TONES[tier] ?? "neutral"}>{TIERS[tier] ?? tier}</Badge> : "–"}</Stat>
         <Stat label="Stage">
-          {stage ? <Badge tone={STAGE_TONES[stage] ?? "neutral"}>{STAGE_LABELS[stage] ?? stage}</Badge> : "–"}
+          {stage ? <Badge tone={stageTone(stage)}>{stageLabel(stage)}</Badge> : "–"}
         </Stat>
         <Stat label="Applied">{formatDate(appliedAt) || "–"}</Stat>
       </dl>

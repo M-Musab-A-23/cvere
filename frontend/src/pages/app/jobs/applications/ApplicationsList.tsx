@@ -12,7 +12,8 @@ import { useToast } from "../../../../components/ui/Toast";
 import { formatDate } from "../../../../utils/format.js";
 import { queueLabel } from "../../../../utils/queue";
 import useLoad from "../../../../utils/useLoad.js";
-import { STAGE_LABELS, STAGE_TONES, labelFor } from "../../candidate/constants";
+import { stageLabel, stageTone } from "../../../../utils/stages";
+import { labelFor } from "../../candidate/constants";
 import { DEFAULT_SORT, nextSort, sortApplications, type ApplicationRow, type Sort, type SortKey } from "./sortApplications";
 import { ScrollArea } from "../../../../components/ui/ScrollArea";
 
@@ -117,7 +118,7 @@ export function ApplicationsList({ jobId }: { jobId: number }) {
                     </Link>
                   </td>
                   <td className={TD}>
-                    <Badge tone={STAGE_TONES[row.stage] ?? "neutral"}>{STAGE_LABELS[row.stage] ?? row.stage}</Badge>
+                    <Badge tone={stageTone(row.stage)}>{stageLabel(row.stage)}</Badge>
                   </td>
                   <td className={`${TD} text-right tabular-nums`}>{row.fit_adjusted == null ? "–" : <strong className="text-ink">{Math.round(row.fit_adjusted)}</strong>}</td>
                   <td className={`${TD} text-right tabular-nums`}>{row.coverage == null ? "–" : `${Math.round(row.coverage * 100)}%`}</td>

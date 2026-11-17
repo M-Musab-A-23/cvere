@@ -3,7 +3,8 @@ import { api } from "../../../api.js";
 import { useToast } from "../../../components/ui/Toast";
 import type { Card, Decision, Move } from "../board/types";
 import { askForReason, undoFor } from "../board/moves";
-import { ACTION_LABELS, STAGE_LABELS } from "./constants";
+import { stageLabel } from "../../../utils/stages";
+import { ACTION_LABELS } from "./constants";
 
 type Input = {
   applicationId: string;
@@ -53,7 +54,7 @@ export function useCandidateDecision({ applicationId, label, stage, card, moves,
       setError(null);
       const move = moves.find((m) => m.decision === decision && m.from === from);
       if (!move) {
-        setNotice(`${ACTION_LABELS[decision]} is not possible while the candidate is ${STAGE_LABELS[from ?? ""]?.toLowerCase() ?? from}.`);
+        setNotice(`${ACTION_LABELS[decision]} is not possible while the candidate is ${from ? stageLabel(from).toLowerCase() : "in another stage"}.`);
         return;
       }
       if (askForReason(move, { suggested: Boolean(card?.suggested) })) {
