@@ -2,6 +2,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Card } from "./Card";
 import { gaps, topContributors } from "./overview";
 import type { Assessment, RankItem } from "./types";
+import { formatWeight } from "../../../utils/weights";
 
 type Props = { result: Assessment; rankItem: RankItem | undefined };
 
@@ -23,7 +24,7 @@ export function ContributorsCard({ result, rankItem }: Props) {
                 <li key={c.key} className="flex items-center justify-between gap-ds-xs text-body-s text-ink-secondary">
                   <span className="min-w-0">{c.name}</span>
                   <span className="shrink-0 text-label-s text-ink-muted">
-                    Level {c.level} of 5 · weight {Math.round(c.weight * 100)}%
+                    Level {c.level} of 5 · weight {formatWeight(c.weight)}
                   </span>
                 </li>
               ))}
