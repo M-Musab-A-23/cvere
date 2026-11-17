@@ -39,6 +39,12 @@ describe("CandidateTitle", () => {
     expect(screen.getByText("Suggested")).toBeInTheDocument();
   });
 
+  it("shows the Rejected stage in the neutral tone, not red", () => {
+    render(<CandidateTitle heading="CV-000007" stage="rejected" tier={null} suggested={false} />);
+    expect(screen.getByText("Rejected").className).toMatch(/tint-neutral/);
+    expect(screen.getByText("Rejected").className).not.toMatch(/danger/);
+  });
+
   it("leaves out what the candidate does not have", () => {
     render(<CandidateTitle heading="CV-000007" stage={undefined} tier={null} suggested={false} />);
     expect(screen.queryByText("Suggested")).not.toBeInTheDocument();

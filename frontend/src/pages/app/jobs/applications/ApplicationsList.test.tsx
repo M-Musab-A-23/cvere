@@ -96,6 +96,14 @@ describe("ApplicationsList", () => {
     expect(within(line).getByText("70%")).toBeInTheDocument();
   });
 
+  it("shows a rejected application in the neutral tone, not red", async () => {
+    vi.spyOn(api, "jobApplications").mockResolvedValue([row(2, { stage: "rejected" })] as never);
+    show();
+    const line = (await screen.findByRole("link", { name: "CV-000002" })).closest("tr") as HTMLElement;
+    expect(within(line).getByText("Rejected").className).toMatch(/tint-neutral/);
+    expect(within(line).getByText("Rejected").className).not.toMatch(/danger/);
+  });
+
   it("shows where a pending CV waits in the queue", async () => {
     vi.spyOn(api, "jobApplications").mockResolvedValue([
       row(1, { parse_status: "pending", assessment_status: null, fit_adjusted: null, job_status: "queued", job_kind: "parse", queue_position: 3 }),
