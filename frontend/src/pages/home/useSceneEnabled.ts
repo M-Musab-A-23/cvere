@@ -1,3 +1,4 @@
+import { useIsPresent } from "motion/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { decideScene, readSceneEnv } from "./scene/capability";
 
@@ -32,11 +33,17 @@ const FIRST_MOVES = ["pointermove", "pointerdown", "wheel", "scroll", "keydown",
 
 /** Becomes true once the page has loaded, the browser is idle and the visitor has moved (or the
  *  fallback time has passed), so the 3D code is fetched after first paint and never competes with
- *  the content that is already visible. Stays false while `wanted` is false. */
+ *  the content that is already visible. Stays false while `wanted` is false.
+ *
+ *  A page that is leaving never starts the scene: the click on a link that leaves the page is often
+ *  the visitor's first movement, and loading the 3D code then would compete with the exit
+ *  transition for a page that is about to go. A scene that is already running stays. */
 export function useAfterIdle(wanted: boolean): boolean {
   const [idle, setIdle] = useState(false);
+  const present = useIsPresent();
+  const start = wanted && present;
   useEffect(() => {
-    if (!wanted) return;
+    if (!start) return;
     let handle = 0;
     let timer = 0;
     let cancelled = false;
@@ -63,6 +70,6 @@ export function useAfterIdle(wanted: boolean): boolean {
       if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(handle);
       else window.clearTimeout(handle);
     };
-  }, [wanted]);
+  }, [start]);
   return wanted && idle;
 }
