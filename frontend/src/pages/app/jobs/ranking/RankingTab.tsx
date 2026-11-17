@@ -17,7 +17,8 @@ import type { RankItem } from "../../candidate/types";
 import { ComparePanel } from "./ComparePanel";
 import { DecisionModal } from "./DecisionModal";
 import { RankingTable } from "./RankingTable";
-import { NO_FILTERS, STAGES, TIERS, allowedFor, applyFilters, canCompare, type Filters } from "./rankingHelpers";
+import { stageLabel } from "../../../../utils/stages";
+import { FILTER_STAGES, NO_FILTERS, TIERS, allowedFor, applyFilters, canCompare, type Filters } from "./rankingHelpers";
 
 type RankingData = {
   created_at: string | null;
@@ -163,7 +164,7 @@ export function RankingTab({ jobId }: { jobId: number }) {
               label="Stage"
               value={filters.stage}
               onChange={(e) => setFilters({ ...filters, stage: e.target.value })}
-              options={[{ value: "", label: "All stages" }, ...Object.entries(STAGES).map(([value, label]) => ({ value, label }))]}
+              options={[{ value: "", label: "All stages" }, ...FILTER_STAGES.map((value) => ({ value, label: stageLabel(value) }))]}
             />
             <Checkbox label="Has must-have gap" checked={filters.mustHaveGap} onChange={(e) => setFilters({ ...filters, mustHaveGap: e.target.checked })} />
             <Checkbox label="Has contradicted claim" checked={filters.contradicted} onChange={(e) => setFilters({ ...filters, contradicted: e.target.checked })} />
