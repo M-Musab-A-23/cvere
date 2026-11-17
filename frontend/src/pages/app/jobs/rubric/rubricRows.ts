@@ -1,6 +1,5 @@
 // The rubric editor's rows and how they turn into the payload of PUT /api/rubrics/:id.
 
-export const EVIDENCE_SOURCES = ["cv", "links", "code_repos", "publications", "certifications", "interview"] as const;
 export const LEVELS = [1, 2, 3, 4, 5] as const;
 export const GENERIC_ANCHORS = [
   "No relevant evidence is found.",
