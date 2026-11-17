@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../../../api.js";
 import { ToastProvider } from "../../../../components/ui/Toast";
@@ -137,5 +138,23 @@ describe("Availability", () => {
       </ToastProvider>
     );
     expect(await screen.findByText("You do not sit on any interview stage yet.")).toBeInTheDocument();
+    expect(screen.getByText("Ask a recruiter to add you to a stage.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open the jobs" })).not.toBeInTheDocument();
+  });
+
+  it("points staff who sit on no stage to the jobs, where interviewers are chosen", async () => {
+    signInAs("admin", { id: 1 });
+    vi.spyOn(api, "interviewPlan").mockResolvedValue({ stages: [] } as never);
+    vi.spyOn(api, "slots").mockResolvedValue({ slots: [] } as never);
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <Availability />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("You do not sit on any interview stage yet.")).toBeInTheDocument();
+    expect(screen.getByText("Interviewers are chosen on each job's Interviews tab.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the jobs" })).toHaveAttribute("href", "/app/jobs");
   });
 });
