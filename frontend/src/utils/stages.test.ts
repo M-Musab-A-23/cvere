@@ -12,6 +12,11 @@ describe("stages", () => {
     expect(stageLabel("on_watch")).toBe("On watch");
   });
 
+  it("shows a rejection in the neutral tone, never red", () => {
+    expect(stageTone("rejected")).toBe("neutral");
+    for (const stage of Object.keys(STAGE_LABELS)) expect(stageTone(stage)).not.toBe("danger");
+  });
+
   it("is neutral for a stage it has no tone for", () => {
     expect(stageTone("applied")).toBe("neutral");
     expect(stageTone("hired")).toBe("success");

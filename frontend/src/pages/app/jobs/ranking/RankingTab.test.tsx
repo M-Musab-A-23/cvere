@@ -156,6 +156,16 @@ describe("RankingTab", () => {
     expect(stages).toEqual(["All stages", "Screened", "Shortlisted", "Interview scheduled", "Interviewed", "Rejected"]);
   });
 
+  it("shows a rejected candidate in the neutral tone and keeps red for a contradicted claim", async () => {
+    vi.spyOn(api, "ranking").mockResolvedValue(
+      ranking([candidate(1, { stage: "rejected", flags: [{ type: "contradicted_claim", claim_id: "exp-0", detail: "The CV contradicts itself." }] })]) as never
+    );
+    show();
+    await screen.findByRole("table", { name: "Ranking" });
+    expect(within(row("CV-000001")).getByText("Rejected").className).toMatch(/tint-neutral/);
+    expect(within(row("CV-000001")).getByText("Contradicted").className).toMatch(/tint-danger/);
+  });
+
   it("renders candidates in a tie group as tied with their rank range", async () => {
     show();
     await screen.findByRole("table", { name: "Ranking" });
