@@ -45,6 +45,11 @@ export async function login(page, who) {
   await page.locator('input[autocomplete="current-password"]').fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/app/);
+  // The address changes at once, but the sign-in screen stays while it fades out and only then is
+  // the workspace mounted. Wait for the workspace itself, so that what follows (a heading check, an
+  // axe run) reads the workspace and not the screen that is leaving.
+  await expect(page.locator(".auth-card")).toHaveCount(0);
+  await expect(page.getByRole("main", { name: "Main content" })).toBeVisible();
   return user;
 }
 
