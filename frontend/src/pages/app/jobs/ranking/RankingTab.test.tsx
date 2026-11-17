@@ -137,10 +137,23 @@ describe("RankingTab", () => {
     show();
     await screen.findByRole("table", { name: "Ranking" });
     expect(within(row("CV-000001")).getByText("Suggested")).toBeInTheDocument();
-    expect(within(row("CV-000004")).getByText("sensitive")).toBeInTheDocument();
+    expect(within(row("CV-000004")).getByText("Sensitive")).toBeInTheDocument();
+    expect(within(row("CV-000001")).getByText("Stable")).toBeInTheDocument();
     expect(within(row("CV-000004")).getByText("Check with candidate")).toBeInTheDocument();
     expect(within(row("CV-000005")).getByText("Contradicted")).toBeInTheDocument();
     expect(within(row("CV-000004")).getAllByText("Insufficient evidence")[0].className).toMatch(/tint-neutral/);
+  });
+
+  it("labels every stage from the shared map, hired included, and offers labelled stage filters", async () => {
+    vi.spyOn(api, "ranking").mockResolvedValue(ranking([candidate(1, { stage: "hired" }), candidate(2, { stage: "interview_scheduled" })]) as never);
+    show();
+    await screen.findByRole("table", { name: "Ranking" });
+    expect(within(row("CV-000001")).getByText("Hired")).toBeInTheDocument();
+    expect(within(row("CV-000002")).getByText("Interview scheduled")).toBeInTheDocument();
+    expect(screen.queryByText("hired")).not.toBeInTheDocument();
+    expect(screen.queryByText("interview_scheduled")).not.toBeInTheDocument();
+    const stages = within(screen.getByRole("combobox", { name: "Stage" })).getAllByRole("option").map((o) => o.textContent);
+    expect(stages).toEqual(["All stages", "Screened", "Shortlisted", "Interview scheduled", "Interviewed", "Rejected"]);
   });
 
   it("renders candidates in a tie group as tied with their rank range", async () => {
