@@ -4,11 +4,12 @@ import { cn } from "../../../utils/cn";
 import { DimensionDetail } from "./DimensionDetail";
 import { LevelPips } from "./LevelPips";
 import type { Dimension } from "./types";
+import { formatWeight } from "../../../utils/weights";
 
 /** "Weight 22% · cites EXP-0, PROJ-1": the weight and the claims the level rests on. */
 export function dimensionMeta(dimension: Dimension): string {
   const cited = dimension.evidence.map((e) => e.claim_id).filter((id): id is string => Boolean(id));
-  const parts = [`Weight ${Math.round(dimension.weight * 100)}%`];
+  const parts = [`Weight ${formatWeight(dimension.weight)}`];
   parts.push(cited.length > 0 ? `cites ${cited.map((id) => id.toUpperCase()).join(", ")}` : "no cited claims");
   if (dimension.must_have) parts.push("must have");
   return parts.join(" · ");

@@ -9,6 +9,7 @@ import useLoad from "../../../../utils/useLoad.js";
 import { Card } from "../../candidate/Card";
 import { TIERS } from "./rankingHelpers";
 import { ScrollArea } from "../../../../components/ui/ScrollArea";
+import { formatWeight } from "../../../../utils/weights";
 
 type CompareValue = { application_id: number; level: number | null; confidence: number | null; evidence_count: number };
 
@@ -94,7 +95,7 @@ export function ComparePanel({ jobId, ids, reveal, onClose }: Props) {
                   <th scope="row" className={`${TD} font-medium text-ink`}>
                     {d.name}
                     <span className="mt-1 flex flex-wrap items-center gap-1 text-label-s font-normal text-ink-muted">
-                      weight {Math.round(d.weight * 100)}%{d.must_have && " · must-have"}
+                      weight {formatWeight(d.weight)}{d.must_have && " · must-have"}
                       {d.differs && <Badge tone="info" noDot>differs</Badge>}
                     </span>
                   </th>

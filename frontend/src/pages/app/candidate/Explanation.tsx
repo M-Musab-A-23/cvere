@@ -1,5 +1,6 @@
 import { Badge } from "../../../components/ui/Badge";
 import type { RankItem } from "./types";
+import { formatWeight } from "../../../utils/weights";
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -22,7 +23,7 @@ export function Explanation({ item, rankAbove }: { item: RankItem; rankAbove: nu
         <ul className={LIST}>
           {e.top_contributors.map((c) => (
             <li key={c.key}>
-              {c.name}: level {c.level} (weight {Math.round(c.weight * 100)}%)
+              {c.name}: level {c.level} (weight {formatWeight(c.weight)})
             </li>
           ))}
         </ul>
