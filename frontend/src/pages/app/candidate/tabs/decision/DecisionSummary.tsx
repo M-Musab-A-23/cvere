@@ -1,7 +1,7 @@
 import { Badge } from "../../../../../components/ui/Badge";
 import { formatDateTime } from "../../../../../utils/format.js";
 import { Card } from "../../Card";
-import { STAGE_LABELS, STAGE_TONES } from "../../constants";
+import { stageLabel, stageTone } from "../../../../../utils/stages";
 import { OUTCOME_LABELS, STATUS_LABELS, STATUS_TONES, nextStep } from "./helpers";
 import type { OfferStatus, Packet } from "./types";
 
@@ -15,7 +15,7 @@ export function DecisionSummary({ packet, offerStatus }: Props) {
   return (
     <Card
       title="Decision summary"
-      aside={<Badge tone={STAGE_TONES[packet.stage] ?? "neutral"}>{STAGE_LABELS[packet.stage] ?? packet.stage}</Badge>}
+      aside={<Badge tone={stageTone(packet.stage)}>{stageLabel(packet.stage)}</Badge>}
     >
       <dl className="m-0 grid gap-ds-sm text-body-s sm:grid-cols-[max-content_1fr] sm:gap-x-ds-md">
         <dt className="text-label-s text-ink-muted">Decision</dt>
