@@ -59,6 +59,24 @@ test("the sidebar can be used with the keyboard alone", async ({ page }) => {
   await expect(links.nth(0)).toBeFocused();
 });
 
+test("the skip link moves focus to the main panel, which scrolls with the keyboard", async ({ page }) => {
+  // The panel scrolls inside itself, so it takes the focus itself: a page with little or nothing
+  // focusable in it (My interviews for an admin with no interviews) can still be scrolled.
+  await page.setViewportSize({ width: 390, height: 560 });
+  await login(page, "admin");
+  await page.goto("/app/interviews");
+  await expect(page.getByRole("heading", { name: "My availability" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const main = page.getByRole("main", { name: "Main content" });
+  await expect(main).toBeFocused();
+  expect(await main.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  expect(await main.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.keyboard.press("End");
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
 test("the sidebar is a drawer on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "admin");
