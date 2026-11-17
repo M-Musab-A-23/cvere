@@ -103,6 +103,19 @@ describe("RubricEditor", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
+  it("names the evidence sources in words, and still saves their codes", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<RubricEditor rubric={{ ...rubric, dimensions: [dimension("a", 1)] }} onSave={onSave} />);
+    for (const label of ["CV", "Links", "Code repositories", "Publications", "Certifications", "Interview"]) {
+      expect(screen.getByRole("checkbox", { name: `Dimension 1 evidence from ${label}` })).toBeInTheDocument();
+    }
+    expect(screen.queryByText("code_repos")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Dimension 1 evidence from Code repositories" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(onSave.mock.calls[0][0].dimensions[0].evidence_sources).toEqual(["cv", "code_repos"]);
+  });
+
   it("is read-only for an approved rubric", () => {
     render(<RubricEditor rubric={{ ...rubric, status: "approved" }} readOnly onSave={vi.fn()} />);
     expect(screen.getByLabelText("Dimension 1 name")).toHaveAttribute("readonly");
