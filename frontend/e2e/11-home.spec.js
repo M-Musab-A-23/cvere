@@ -317,6 +317,19 @@ test.describe("page transitions", () => {
     expect(await page.evaluate(() => getComputedStyle(document.querySelector("main > div > div > *")).filter)).toBe("none");
   });
 
+  test("a click that leaves the home page does not start the 3D scene", async ({ page }) => {
+    const chunk = watchSceneChunk(page);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The click is the visitor's first movement; it must not load the scene for a page that is going.
+    const before = chunk.length;
+    await page.getByRole("link", { name: "Careers" }).first().click();
+    await expect(page.getByRole("heading", { name: /Open roles/i }).first()).toBeVisible();
+    // The idle callback that would start the scene has a 2 second limit; wait past it.
+    await page.waitForTimeout(2500);
+    expect(chunk.slice(before)).toEqual([]);
+  });
+
   test("an in-page link from another page still scrolls to its section", async ({ page }) => {
     await page.goto("/careers");
     await page.getByRole("link", { name: "How it works" }).first().click();
