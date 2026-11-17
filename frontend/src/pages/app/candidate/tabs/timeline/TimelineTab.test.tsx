@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../../../../api.js";
 import { iconNames } from "../../../../../components/ui/Icon";
+import { actorLine } from "./Timeline";
 import { TimelineTab } from "./TimelineTab";
 import { isIdentityReveal, timelineIcon } from "./timelineIcons";
 
@@ -49,6 +50,15 @@ describe("timelineIcon", () => {
   });
 });
 
+describe("actorLine", () => {
+  it("names the actor only when the description does not, and never the system or the candidate", () => {
+    expect(actorLine({ actor: "Rae Recruiter", text: "Shortlisted by Rae Recruiter" })).toBeNull();
+    expect(actorLine({ actor: "Rae Recruiter", text: "Note added" })).toBe("Rae Recruiter");
+    expect(actorLine({ actor: "system", text: "Ranked" })).toBeNull();
+    expect(actorLine({ actor: "candidate", text: "Interview booked" })).toBeNull();
+  });
+});
+
 describe("TimelineTab", () => {
   it("shows each event with its text, the actor and a relative time with the exact time on hover", async () => {
     vi.spyOn(api, "timeline").mockResolvedValue([
@@ -61,8 +71,25 @@ describe("TimelineTab", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Application received from the candidate");
     expect(items[0]).not.toHaveTextContent("candidate ·");
-    expect(items[1]).toHaveTextContent("Rae Recruiter ·");
     expect(items[1].querySelector("time")?.getAttribute("title")).not.toBe("");
+  });
+
+  it("names the actor once: only the time when the description names them, the actor and the time otherwise", async () => {
+    vi.spyOn(api, "timeline").mockResolvedValue([
+      entry(1, "candidate_shortlisted", "Shortlisted by Rae Recruiter"),
+      entry(2, "note_added", "Note added"),
+      entry(3, "candidate_rejected", "Rejected by rae recruiter: not a fit"),
+    ] as never);
+    render(<TimelineTab applicationId="7" />);
+    const items = within(await screen.findByRole("list", { name: "Timeline" })).getAllByRole("listitem");
+    // Named in the description: the line under it is only the time.
+    expect(items[0].textContent?.match(/Rae Recruiter/g)).toHaveLength(1);
+    expect(items[0]).not.toHaveTextContent("Rae Recruiter ·");
+    expect(items[0].querySelector("time")?.parentElement?.textContent).toBe(items[0].querySelector("time")?.textContent);
+    // Not named: the actor and the time.
+    expect(items[1]).toHaveTextContent("Rae Recruiter ·");
+    // The name is matched whatever its case.
+    expect(items[2]).not.toHaveTextContent("Rae Recruiter ·");
   });
 
   it("always shows an identity reveal, marked", async () => {
