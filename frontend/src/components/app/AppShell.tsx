@@ -54,12 +54,14 @@ export function AppShell({ user, counts, model, onSignOut, children }: Props) {
           menuControls={drawerId}
         />
         {/* The panel scrolls by itself, so it is in the tab order with a name: a keyboard user can
-            scroll a page that has nothing focusable in it. The skip link moves focus here too. */}
+            scroll a page that has nothing focusable in it. The skip link moves focus here too. The
+            space for its scrollbar is always kept, so a page that fits does not shift sideways
+            against one that scrolls. */}
         <main
           id="main"
           tabIndex={0}
           aria-label="Main content"
-          className="ds glass-panel focus-ring min-h-0 flex-1 overflow-y-auto p-6 focus-visible:outline-offset-[-2px]"
+          className="ds glass-panel focus-ring min-h-0 flex-1 overflow-y-auto p-6 [scrollbar-gutter:stable] focus-visible:outline-offset-[-2px]"
         >
           {children}
         </main>
