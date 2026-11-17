@@ -18,10 +18,11 @@ export const STAGE_LABELS: Record<string, string> = {
   withdrawn: "Withdrawn",
 };
 
-/** A stage is a status, not a verdict on the evidence, so only a rejection is red. */
+/** A stage is a status, not a verdict and not an action, so none of them is red: a rejection is
+ *  neutral like the other closed stages. Red is kept for destructive buttons and real failures. */
 export const STAGE_TONES: Record<string, BadgeTone> = {
   shortlisted: "accent",
-  rejected: "danger",
+  rejected: "neutral",
   interview_scheduled: "info",
   interviewed: "info",
   offered: "success",
