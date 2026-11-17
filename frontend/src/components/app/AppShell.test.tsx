@@ -56,6 +56,21 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
   });
 
+  it("lets a keyboard user focus and scroll the main panel, by name", async () => {
+    viewport(1440);
+    renderShell();
+    const main = screen.getByRole("main", { name: "Main content" });
+    expect(main).toHaveAttribute("id", "main");
+    expect(main).toHaveAttribute("tabindex", "0");
+    expect(main.className).toContain("focus-ring");
+    expect(main.className).not.toContain("outline-none");
+    // Tab from the skip link and the sidebar reaches the panel even when the page in it has
+    // nothing focusable, as an empty list does.
+    const user = userEvent.setup();
+    for (let i = 0; i < 40 && document.activeElement !== main; i++) await user.tab();
+    expect(main).toHaveFocus();
+  });
+
   it("puts every page on the design system panel", () => {
     viewport(1440);
     renderShell();
