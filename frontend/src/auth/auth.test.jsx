@@ -1,9 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.jsx";
 import { api, csrfToken, setAuthHandlers } from "../api.js";
+import { loaders } from "../staffPages.js";
 import { AuthProvider, homeFor } from "./AuthContext.jsx";
 
 const RECRUITER = {
@@ -41,6 +42,11 @@ function fakeServer(routes) {
   );
   return calls;
 }
+
+// The staff pages are lazy chunks. Load them once before the tests, so a test that lands on one
+// waits for the page itself rather than for the first transform of its module, which can take
+// longer than a query's limit when the whole suite runs at once.
+beforeAll(() => Promise.all(Object.values(loaders).map((load) => load())), 120_000);
 
 function renderAt(path) {
   return render(
