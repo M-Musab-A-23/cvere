@@ -12,6 +12,7 @@ import { TIERS, groupByTier, hasFlag, rankDisplay } from "./rankingHelpers";
 import { ScrollArea } from "../../../../components/ui/ScrollArea";
 
 const STABILITY_TONES: Record<string, BadgeTone> = { stable: "success", moderate: "neutral", sensitive: "warning" };
+const STABILITY_LABELS: Record<string, string> = { stable: "Stable", moderate: "Moderate", sensitive: "Sensitive" };
 const TH = "px-ds-sm py-[10px] text-left text-label-s font-medium text-ink-muted";
 const TD = "px-ds-sm py-ds-sm align-middle text-body-s text-ink-secondary";
 const COLUMNS = 10;
@@ -122,7 +123,7 @@ export function RankingTable({ items, visible, selected, expanded, onToggleSelec
                       <td className={TD}>
                         {item.stability && (
                           <span title={`Rank ${item.stability.min_rank} to ${item.stability.max_rank} when weights change`}>
-                            <Badge tone={STABILITY_TONES[item.stability.label] ?? "neutral"}>{item.stability.label}</Badge>
+                            <Badge tone={STABILITY_TONES[item.stability.label] ?? "neutral"}>{STABILITY_LABELS[item.stability.label] ?? "Unknown"}</Badge>
                           </span>
                         )}
                       </td>
