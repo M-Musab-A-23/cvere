@@ -2,7 +2,7 @@
 // through the ranking, showing and hiding the identity, rejecting from the header with a reason,
 // what an interviewer sees, accessibility and horizontal overflow.
 import { expect, test } from "@playwright/test";
-import { checkA11y, login, needState, saveState } from "./support/helpers.js";
+import { checkA11y, login, needState, saveState, waitUntilSettled } from "./support/helpers.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -234,6 +234,37 @@ test("the Decision tab says what is needed before a decision", async ({ page }) 
   // This candidate has not been interviewed, so there is no packet and nothing to approve yet.
   await expect(panel.getByText("The decision packet is available once the interviews are done.")).toBeVisible();
   await expect(panel.getByRole("form", { name: "Decision" })).toHaveCount(0);
+});
+
+test("the header stays in place between a long tab and a short one", async ({ playwright, baseURL }) => {
+  // Playwright hides scrollbars in headless Chromium, so this test uses a browser that draws them:
+  // the shift comes from the panel's scrollbar appearing on a long tab and going on a short one.
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, timezoneId: "Asia/Karachi", locale: "en-GB" });
+  const page = await context.newPage();
+  try {
+    await login(page, "recruiter");
+    await openCandidate(page);
+    const main = page.getByRole("main", { name: "Main content" });
+    const rightEdge = async () => {
+      await waitUntilSettled(page);
+      return actions(page).evaluate((el) => Math.round(el.getBoundingClientRect().right));
+    };
+    // Overview is longer than the panel, so the panel scrolls; the Decision tab is short.
+    const overview = await rightEdge();
+    expect(await main.evaluate((el) => el.offsetWidth - el.clientWidth)).toBeGreaterThan(0);
+    expect(await main.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await tab(page, "Decision").click();
+    await expect(page).toHaveURL(/\?tab=decision$/);
+    const decision = await rightEdge();
+    expect(await main.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false);
+    expect(decision).toBe(overview);
+    await tab(page, "Overview").click();
+    await expect(page).not.toHaveURL(/tab=/);
+    expect(await rightEdge()).toBe(overview);
+  } finally {
+    await browser.close();
+  }
 });
 
 for (const [width, height] of [
