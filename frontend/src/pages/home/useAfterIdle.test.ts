@@ -1,4 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
+import { PresenceContext } from "motion/react";
+import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCENE_FALLBACK_MS, useAfterIdle } from "./useSceneEnabled";
 
@@ -38,6 +40,19 @@ describe("useAfterIdle", () => {
     const { result } = renderHook(() => useAfterIdle(false));
     act(() => {
       window.dispatchEvent(new Event("pointermove"));
+      vi.advanceTimersByTime(SCENE_FALLBACK_MS * 2);
+    });
+    expect(result.current).toBe(false);
+  });
+
+  it("never starts on a page that is leaving, even when the leaving click is the first movement", () => {
+    // AnimatePresence marks a page that is running its exit transition as not present.
+    const leaving = ({ children }: { children: ReactNode }) =>
+      createElement(PresenceContext.Provider, { value: { isPresent: false } as never }, children);
+    const { result } = renderHook(() => useAfterIdle(true), { wrapper: leaving });
+    act(() => {
+      window.dispatchEvent(new Event("pointermove"));
+      window.dispatchEvent(new Event("pointerdown"));
       vi.advanceTimersByTime(SCENE_FALLBACK_MS * 2);
     });
     expect(result.current).toBe(false);
