@@ -47,7 +47,8 @@ test("recruiter creates a job, approves an edited rubric and publishes", async (
   await page.getByRole("button", { name: "Generate rubric" }).click();
   const weight = page.getByLabel("Dimension 1 weight");
   await expect(weight).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("source: llm")).toBeVisible();
+  await expect(page.getByTitle(/Suggested by the local model/)).toHaveText(/Suggested/);
+  await expect(page.getByText(/source: llm/)).toHaveCount(0);
   await expect(page.getByLabel("Dimension 1 name")).toHaveValue("Python");
 
   await weight.fill("0.5");
