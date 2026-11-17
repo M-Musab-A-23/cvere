@@ -145,6 +145,21 @@ describe("RubricPanel", () => {
     expect(await screen.findByText(/approved by Rafia/)).toBeInTheDocument();
   });
 
+  it("shows the status and the source as labels, never the raw values", async () => {
+    vi.spyOn(api, "rubrics").mockResolvedValue([{ id: 3, version: 1, status: "draft", source: "llm" }] as never);
+    vi.spyOn(api, "rubric").mockResolvedValue(rubric as never);
+    render(
+      <ToastProvider>
+        <RubricPanel jobId={1} jobStatus="draft" />
+      </ToastProvider>
+    );
+    expect(await screen.findByTitle(/local model/)).toHaveTextContent("Suggested");
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "v1 (Draft)" })).toBeInTheDocument();
+    expect(screen.queryByText(/llm/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/source:/)).not.toBeInTheDocument();
+  });
+
   it("offers to generate a rubric when there is none", async () => {
     vi.spyOn(api, "rubrics").mockResolvedValue([] as never);
     render(
