@@ -8,6 +8,14 @@ export type TimelineEntry = { id: number; at: string; actor: string; action: str
 
 const NO_PERSON = ["system", "candidate"];
 
+/** The person to name under an event: none for the system or the candidate, and none when the
+ *  description already names them ("Shortlisted by Sara Khan"), so they appear once. */
+export function actorLine(entry: Pick<TimelineEntry, "actor" | "text">): string | null {
+  if (NO_PERSON.includes(entry.actor)) return null;
+  if (entry.text.toLocaleLowerCase().includes(entry.actor.toLocaleLowerCase())) return null;
+  return entry.actor;
+}
+
 /** A vertical timeline: an icon per event on a line, then what happened, who did it and when (the
  *  exact time on hover). Identity reveals are marked so they are never missed. */
 export function Timeline({ entries }: { entries: readonly TimelineEntry[] }) {
@@ -16,6 +24,7 @@ export function Timeline({ entries }: { entries: readonly TimelineEntry[] }) {
       {entries.map((entry, i) => {
         const reveal = isIdentityReveal(entry.action);
         const last = i === entries.length - 1;
+        const actor = actorLine(entry);
         return (
           <li key={entry.id} data-action={entry.action} className="relative flex gap-ds-sm pb-ds-md last:pb-0">
             {!last && <span aria-hidden="true" className="absolute bottom-0 left-[17px] top-9 w-px bg-line-subtle" />}
@@ -33,7 +42,7 @@ export function Timeline({ entries }: { entries: readonly TimelineEntry[] }) {
                 {reveal && <Badge tone="warning">Identity revealed</Badge>}
               </p>
               <p className="m-0 text-label-s text-ink-muted">
-                {!NO_PERSON.includes(entry.actor) && <span>{entry.actor} · </span>}
+                {actor && <span>{actor} · </span>}
                 <time dateTime={entry.at} title={exactTime(entry.at)}>
                   {relativeTime(entry.at)}
                 </time>
