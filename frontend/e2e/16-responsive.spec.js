@@ -56,8 +56,10 @@ async function smallTargets(page) {
 for (const who of ["visitor", "admin", "recruiter", "interviewer1"]) {
   for (const [width, height] of SIZES) {
     test(`${who} at ${width}x${height}: no sideways scroll, no axe violations, touch targets`, async ({ page }, testInfo) => {
-      test.setTimeout(240_000);
       const state = needState("jobId", "strongId", "strongToken");
+      // The time grows with the routes: each one loads, settles and (at two sizes) runs axe. The
+      // admin sees 20 routes, a visitor 7, so the limit is per route rather than one number.
+      test.setTimeout(Math.max(240_000, routes(who, state).length * 20_000));
       await page.setViewportSize({ width, height });
       if (who !== "visitor") await login(page, who);
       for (const path of routes(who, state)) {
