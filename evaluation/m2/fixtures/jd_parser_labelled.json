@@ -1,0 +1,242 @@
+[
+  {
+    "id": "jd_01_backend_standard",
+    "title": "Backend Software Engineer",
+    "raw_text": "Backend Software Engineer\n\nAbout Us:\nAcme Data builds high-throughput analytics pipelines for enterprise teams.\n\nWhat You'll Do:\n- Design and maintain scalable REST APIs using Python and FastAPI\n- Model relational schemas and optimize queries in PostgreSQL\n- Write automated unit and integration tests for backend services\n\nRequirements:\n- 3+ years of backend software engineering experience\n- Bachelor's degree in Computer Science or related field\n- Production experience with Python and PostgreSQL\n\nNice to Have:\n- Experience with Docker and Kubernetes\n- Familiarity with Redis caching or Kafka event streams\n\nBenefits & Perks:\n- Comprehensive medical, dental, and vision insurance\n- 401(k) with 4% match and unlimited PTO\n\nEqual Opportunity Employer:\nWe are an equal opportunity employer without regard to race, religion, or gender.",
+    "ground_truth": {
+      "seniority": "mid",
+      "min_years": 3,
+      "degree_level": "Bachelor's",
+      "responsibilities": [
+        "Design and maintain scalable REST APIs using Python and FastAPI",
+        "Model relational schemas and optimize queries in PostgreSQL",
+        "Write automated unit and integration tests for backend services"
+      ],
+      "minimum_qualifications": [
+        "3+ years of backend software engineering experience",
+        "Bachelor's degree in Computer Science or related field",
+        "Production experience with Python and PostgreSQL"
+      ],
+      "preferred_qualifications": [
+        "Experience with Docker and Kubernetes",
+        "Familiarity with Redis caching or Kafka event streams"
+      ]
+    }
+  },
+  {
+    "id": "jd_02_devops_bonus_headers",
+    "title": "[Remote] Senior DevOps Engineer (Full-Time)",
+    "raw_text": "Senior DevOps Engineer\n\nThe Role:\n- Architect and manage multi-region Kubernetes clusters on AWS\n- Build reusable Terraform modules for VPCs and managed databases\n- Maintain GitHub Actions CI/CD pipelines and automated rollbacks\n\nMust-Haves:\n- 5+ years of DevOps or Site Reliability Engineering experience\n- Hands-on production experience with AWS and Kubernetes\n- Proficiency with Terraform for Infrastructure as Code\n\nBonus Points:\n- AWS Certified Solutions Architect certification\n- Experience with Prometheus, Grafana, or OpenTelemetry\n\nSalary Range: $150,000 - $185,000 a year\n\nNo third-party recruiters please.",
+    "ground_truth": {
+      "seniority": "senior",
+      "min_years": 5,
+      "degree_level": null,
+      "responsibilities": [
+        "Architect and manage multi-region Kubernetes clusters on AWS",
+        "Build reusable Terraform modules for VPCs and managed databases",
+        "Maintain GitHub Actions CI/CD pipelines and automated rollbacks"
+      ],
+      "minimum_qualifications": [
+        "5+ years of DevOps or Site Reliability Engineering experience",
+        "Hands-on production experience with AWS and Kubernetes",
+        "Proficiency with Terraform for Infrastructure as Code"
+      ],
+      "preferred_qualifications": [
+        "AWS Certified Solutions Architect certification",
+        "Experience with Prometheus, Grafana, or OpenTelemetry"
+      ]
+    }
+  },
+  {
+    "id": "jd_03_asst_prof_inline_pref",
+    "title": "Assistant Professor in Computer Science",
+    "raw_text": "Assistant Professor in Computer Science\n\nResponsibilities:\n- Teach undergraduate and graduate courses in Computer Science\n- Establish an independent, externally funded research program\n- Supervise PhD and Master's students and serve on departmental committees\n\nQualifications:\n- Earned PhD in Computer Science or closely related discipline\n- Peer-reviewed publication record in leading IEEE or ACM venues\n- Demonstrated potential for university-level teaching excellence\n- Post-doctoral research experience is preferred\n- Track record of securing external research grants is a plus",
+    "ground_truth": {
+      "seniority": "academic",
+      "min_years": null,
+      "degree_level": "PhD",
+      "responsibilities": [
+        "Teach undergraduate and graduate courses in Computer Science",
+        "Establish an independent, externally funded research program",
+        "Supervise PhD and Master's students and serve on departmental committees"
+      ],
+      "minimum_qualifications": [
+        "Earned PhD in Computer Science or closely related discipline",
+        "Peer-reviewed publication record in leading IEEE or ACM venues",
+        "Demonstrated potential for university-level teaching excellence"
+      ],
+      "preferred_qualifications": [
+        "Post-doctoral research experience is preferred",
+        "Track record of securing external research grants is a plus"
+      ]
+    }
+  },
+  {
+    "id": "jd_04_lecturer_desirable",
+    "title": "Lecturer in Computer Science",
+    "raw_text": "Lecturer in Computer Science\n\nDuties:\n- Deliver undergraduate lectures, labs, and tutorials in algorithms and systems\n- Design coursework assessments and supervise capstone projects\n- Advise undergraduate students\n\nRequired Background:\n- Master's degree in Computer Science or equivalent\n- Prior university-level teaching experience\n- Mastery of data structures, algorithms, and operating systems\n\nDesirable Qualifications:\n- Earned PhD in Computer Science\n- Experience designing automated grading pipelines",
+    "ground_truth": {
+      "seniority": "academic",
+      "min_years": null,
+      "degree_level": "Master's",
+      "responsibilities": [
+        "Deliver undergraduate lectures, labs, and tutorials in algorithms and systems",
+        "Design coursework assessments and supervise capstone projects",
+        "Advise undergraduate students"
+      ],
+      "minimum_qualifications": [
+        "Master's degree in Computer Science or equivalent",
+        "Prior university-level teaching experience",
+        "Mastery of data structures, algorithms, and operating systems"
+      ],
+      "preferred_qualifications": [
+        "Earned PhD in Computer Science",
+        "Experience designing automated grading pipelines"
+      ]
+    }
+  },
+  {
+    "id": "jd_05_ml_what_you_bring",
+    "title": "Machine Learning Engineer",
+    "raw_text": "Machine Learning Engineer\n\nWhat You Will Work On:\n- Train and fine-tune transformer and vision models in PyTorch\n- Build distributed feature engineering pipelines using Spark and Python\n- Serve low-latency inference APIs using FastAPI and Docker\n\nWhat You'll Bring:\n- 3+ years of applied machine learning engineering experience\n- Deep hands-on proficiency in Python and PyTorch\n- Experience deploying ML models to production environments\n\nPluses:\n- Experience with MLflow, Weights & Biases, or model registries\n- Familiarity with CUDA kernel optimization or vLLM",
+    "ground_truth": {
+      "seniority": "mid",
+      "min_years": 3,
+      "degree_level": null,
+      "responsibilities": [
+        "Train and fine-tune transformer and vision models in PyTorch",
+        "Build distributed feature engineering pipelines using Spark and Python",
+        "Serve low-latency inference APIs using FastAPI and Docker"
+      ],
+      "minimum_qualifications": [
+        "3+ years of applied machine learning engineering experience",
+        "Deep hands-on proficiency in Python and PyTorch",
+        "Experience deploying ML models to production environments"
+      ],
+      "preferred_qualifications": [
+        "Experience with MLflow, Weights & Biases, or model registries",
+        "Familiarity with CUDA kernel optimization or vLLM"
+      ]
+    }
+  },
+  {
+    "id": "jd_06_data_scientist_mixed",
+    "title": "Senior Data Scientist",
+    "raw_text": "Senior Data Scientist\n\nKey Tasks:\n- Design and analyze randomized A/B experiments for product launches\n- Build predictive churn and forecasting models using scikit-learn\n- Present quantitative findings to product and executive stakeholders\n\nQualifications:\n- 4-6 years of experience in data science or quantitative analytics\n- Advanced SQL proficiency and strong Python skills (Pandas, NumPy)\n- Master's degree in Statistics, Mathematics, or Computer Science\n- Experience with Snowflake or dbt is strongly preferred\n- Background in Bayesian causal inference is nice to have",
+    "ground_truth": {
+      "seniority": "senior",
+      "min_years": 4,
+      "degree_level": "Master's",
+      "responsibilities": [
+        "Design and analyze randomized A/B experiments for product launches",
+        "Build predictive churn and forecasting models using scikit-learn",
+        "Present quantitative findings to product and executive stakeholders"
+      ],
+      "minimum_qualifications": [
+        "4-6 years of experience in data science or quantitative analytics",
+        "Advanced SQL proficiency and strong Python skills (Pandas, NumPy)",
+        "Master's degree in Statistics, Mathematics, or Computer Science"
+      ],
+      "preferred_qualifications": [
+        "Experience with Snowflake or dbt is strongly preferred",
+        "Background in Bayesian causal inference is nice to have"
+      ]
+    }
+  },
+  {
+    "id": "jd_07_fullstack_basic_pref",
+    "title": "Full Stack Software Engineer",
+    "raw_text": "Full Stack Software Engineer\n\nAbout the Company:\nNovaPay modernizes cross-border B2B settlements.\n\nResponsibilities:\n- Build accessible React and TypeScript web interfaces\n- Implement Node.js backend endpoints backed by PostgreSQL\n- Collaborate with product designers on end-to-end feature delivery\n\nBasic Qualifications:\n- 2+ years building production React and TypeScript applications\n- Experience with Node.js and relational databases (PostgreSQL or MySQL)\n- Proficiency with Git workflows and automated testing\n\nPreferred Qualifications:\n- Experience with GraphQL or Next.js\n- Prior fintech or payment gateway integration experience\n\nWhat We Offer:\n- Remote-first work culture and annual wellness stipend",
+    "ground_truth": {
+      "seniority": "mid",
+      "min_years": 2,
+      "degree_level": null,
+      "responsibilities": [
+        "Build accessible React and TypeScript web interfaces",
+        "Implement Node.js backend endpoints backed by PostgreSQL",
+        "Collaborate with product designers on end-to-end feature delivery"
+      ],
+      "minimum_qualifications": [
+        "2+ years building production React and TypeScript applications",
+        "Experience with Node.js and relational databases (PostgreSQL or MySQL)",
+        "Proficiency with Git workflows and automated testing"
+      ],
+      "preferred_qualifications": [
+        "Experience with GraphQL or Next.js",
+        "Prior fintech or payment gateway integration experience"
+      ]
+    }
+  },
+  {
+    "id": "jd_08_sre_who_you_are",
+    "title": "Site Reliability Engineer (SRE)",
+    "raw_text": "Site Reliability Engineer (SRE)\n\nAccountabilities:\n- Define and enforce service level objectives (SLOs) and error budgets\n- Lead production incident response and blameless postmortems\n- Build automated toil-reduction tooling in Go or Python\n\nWho You Are:\n- 4+ years of SRE or production systems engineering experience\n- Deep understanding of Linux networking and Kubernetes internals\n- Experience writing automation tools in Go or Python\n\nEven Better If:\n- Experience operating distributed storage (Ceph, Cassandra, or etcd)\n- Contributions to open-source observability tooling",
+    "ground_truth": {
+      "seniority": "mid",
+      "min_years": 4,
+      "degree_level": null,
+      "responsibilities": [
+        "Define and enforce service level objectives (SLOs) and error budgets",
+        "Lead production incident response and blameless postmortems",
+        "Build automated toil-reduction tooling in Go or Python"
+      ],
+      "minimum_qualifications": [
+        "4+ years of SRE or production systems engineering experience",
+        "Deep understanding of Linux networking and Kubernetes internals",
+        "Experience writing automation tools in Go or Python"
+      ],
+      "preferred_qualifications": [
+        "Experience operating distributed storage (Ceph, Cassandra, or etcd)",
+        "Contributions to open-source observability tooling"
+      ]
+    }
+  },
+  {
+    "id": "jd_09_clinical_nontech",
+    "title": "Clinical Operations Coordinator",
+    "raw_text": "Clinical Operations Coordinator\n\nCore Duties:\n- Coordinate nursing and physician shift schedules across three outpatient clinics\n- Track medical supply inventory and vendor compliance audits\n- Manage patient intake triage workflows in the EHR system\n\nMandatory Credentials:\n- Bachelor's degree in Healthcare Administration or Nursing\n- At least 2 years of clinical scheduling or healthcare operations experience\n- Working knowledge of HIPAA privacy compliance\n\nPreferred Experience:\n- Experience with Epic EHR administration\n- Bilingual fluency in Spanish and English",
+    "ground_truth": {
+      "seniority": "mid",
+      "min_years": 2,
+      "degree_level": "Bachelor's",
+      "responsibilities": [
+        "Coordinate nursing and physician shift schedules across three outpatient clinics",
+        "Track medical supply inventory and vendor compliance audits",
+        "Manage patient intake triage workflows in the EHR system"
+      ],
+      "minimum_qualifications": [
+        "Bachelor's degree in Healthcare Administration or Nursing",
+        "At least 2 years of clinical scheduling or healthcare operations experience",
+        "Working knowledge of HIPAA privacy compliance"
+      ],
+      "preferred_qualifications": [
+        "Experience with Epic EHR administration",
+        "Bilingual fluency in Spanish and English"
+      ]
+    }
+  },
+  {
+    "id": "jd_10_cloud_security_certs",
+    "title": "Lead Cloud Security Engineer",
+    "raw_text": "Lead Cloud Security Engineer\n\nResponsibilities:\n- Design IAM least-privilege policies and zero-trust network boundaries across AWS and GCP\n- Conduct threat modeling and automated container vulnerability scanning\n- Lead SOC 2 Type II technical compliance readiness\n\nMinimum Requirements:\n- 6+ years in cloud security or application security engineering\n- Active CISSP certification required\n- Production mastery of AWS IAM, KMS, and VPC security controls\n\nAdditional Assets:\n- Certified Kubernetes Security Specialist (CKS) or AWS Security Specialty\n- Experience writing custom OPA/Rego policy guardrails",
+    "ground_truth": {
+      "seniority": "lead",
+      "min_years": 6,
+      "degree_level": null,
+      "responsibilities": [
+        "Design IAM least-privilege policies and zero-trust network boundaries across AWS and GCP",
+        "Conduct threat modeling and automated container vulnerability scanning",
+        "Lead SOC 2 Type II technical compliance readiness"
+      ],
+      "minimum_qualifications": [
+        "6+ years in cloud security or application security engineering",
+        "Active CISSP certification required",
+        "Production mastery of AWS IAM, KMS, and VPC security controls"
+      ],
+      "preferred_qualifications": [
+        "Certified Kubernetes Security Specialist (CKS) or AWS Security Specialty",
+        "Experience writing custom OPA/Rego policy guardrails"
+      ]
+    }
+  }
+]
