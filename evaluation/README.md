@@ -1,6 +1,7 @@
 # Evaluation
 
 - `baselines/`: B0 lexical, B1 embedding similarity, B2 single model call, B3 multi-agent rebuild, and fairness probes for B2 and B3 (results below; method in `baselines/README.md`)
+- `m2/`: rubric generation evaluation benchmark across role archetypes (below)
 - `m9/`: counterfactual checks (blinding, institution swap)
 - `m4/`: scoring calibration for the section agents (below)
 
@@ -289,3 +290,76 @@ Per dimension, every mean absolute difference is 0.000 except git_experience in 
 either mode. In hybrid mode the university reaches the model for 1 of 12 CVs, so the check says
 little there; holistic mode, where it always reaches the model, is the informative one, with the
 caveat that 12 CVs and a 3B model make one flipped level indistinguishable from model noise.
+
+## M2: rubric generation evaluation
+
+Evaluates whether the dynamic rubric generator (`agents/rubric/`) correctly captures
+role-specific core requirements across varied occupational domains (academia, research,
+infrastructure, backend software, machine learning), rather than producing generic or
+hallucinated dimensions.
+
+### Benchmark suite and ground truth
+
+- `evaluation/m2/fixtures/benchmark_jds.json`: 10 benchmark job postings spanning five
+  distinct domains:
+  - Academia: Assistant Professor in Computer Science, Lecturer in Computer Science
+  - Research: Machine Learning Research Scientist
+  - Infrastructure: Senior DevOps Engineer, Site Reliability Engineer, Cloud Platform Engineer
+  - Software: Backend Software Engineer, Full-Stack Software Engineer
+  - ML/AI: Machine Learning Engineer, Senior Data Scientist
+- `evaluation/m2/fixtures/ground_truth.json`: Ground truth requirement matrix mapped to O*NET
+  occupational codes:
+  - `25-1021.00`: Computer Science Teachers, Postsecondary (teaching, research publications, advising)
+  - `15-1252.00`: Software Developers (programming languages, API architecture, databases)
+  - `15-1244.00`: Network & Systems Administrators (cloud infrastructure, containers, CI/CD, IaC)
+  - `15-2051.00`: Data Scientists & Mathematical Occupations (ML frameworks, training, pipelines)
+
+### Metrics
+
+| Metric | Definition | Target |
+|---|---|---|
+| Coverage Recall | Share of ground-truth essential dimensions captured by the rubric | >= 0.70 |
+| Precision / Groundedness | Share of generated dimensions that correspond to valid role requirements | >= 0.60 |
+| Must-Have F1 | Harmonic mean of precision and recall on mandatory (`must_have=True`) dimensions | >= 0.50 |
+| Anchor Observability | Average observability score across all 5-level scoring anchors (penalising vague adjectives like "good" or "strong", rewarding verifiable signals like projects, time, publications, repos) | >= 0.50 |
+| Dimension Count Valid | Share of rubrics within the required 3 to 8 dimension range | 1.00 |
+
+### Running
+
+Fallback mode (deterministic empirical taxonomy, no model required):
+
+```powershell
+python -m evaluation.m2.run_eval --mode fallback --out data/eval/m2_fallback
+```
+
+Model mode (generates via the configured LLM server, falls back if unavailable):
+
+```powershell
+python -m evaluation.m2.run_eval --mode llm --out data/eval/m2_llm
+```
+
+### Results (Fallback mode, 10 benchmark JDs, 2026-11-24)
+
+Full tables in `data/eval/m2_fallback/metrics.md`:
+
+| Metric | Score |
+|---|---|
+| Coverage Recall (Essential Dimensions) | 93.3% |
+| Precision / Groundedness | 98.0% |
+| Coverage-Precision F1 | 95.6% |
+| Must-Have Precision | 75.0% |
+| Must-Have Recall | 80.0% |
+| Must-Have F1 | 77.4% |
+| Anchor Observability Score | 0.544 |
+| Dimension Count Valid % | 100.0% |
+| Avg Generation Time (s) | 0.01 |
+
+By domain:
+
+| Domain | N | Coverage Recall |
+|---|---|---|
+| academia | 2 | 83.3% |
+| research | 1 | 66.7% |
+| infrastructure | 3 | 100.0% |
+| software | 2 | 100.0% |
+| ml_ai | 2 | 100.0% |

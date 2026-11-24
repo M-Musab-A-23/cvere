@@ -1,0 +1,211 @@
+{
+  "_comment": "Ground-truth requirement matrix derived from O*NET occupational standards and empirical multi-company DF analysis (job_pipeline_discovery-v2.2). Each JD maps to its essential and preferred competency dimensions.",
+  "_onet_references": {
+    "assistant_professor": "25-1021.00 Computer Science Teachers, Postsecondary",
+    "lecturer": "25-1021.00 (teaching-weighted variant)",
+    "research_scientist": "15-2051.00 Data Scientists; 19-1099.00 Life Scientists",
+    "devops_sre": "15-1244.00 Network and Computer Systems Administrators; 15-1299.00 Computer Occupations",
+    "software_engineer": "15-1252.00 Software Developers",
+    "ml_engineer": "15-2051.00 Data Scientists and Mathematical Science Occupations"
+  },
+  "jd_asst_prof_cs": {
+    "role_slug": "assistant_professor",
+    "essential_dimensions": [
+      "teaching_pedagogy",
+      "research_publications",
+      "academic_qualifications"
+    ],
+    "preferred_dimensions": [
+      "grant_funding",
+      "student_mentoring",
+      "technical_domain_expertise"
+    ],
+    "must_have_keys": ["teaching_pedagogy", "research_publications"],
+    "mandatory_evidence_sources": ["cv", "publications"],
+    "forbidden_soft_must_have": ["communication", "teamwork"],
+    "disqualifying_anchors": ["good", "excellent", "strong background"],
+    "min_dimensions": 4,
+    "max_dimensions": 7,
+    "notes": "O*NET 25-1021.00: Teaching, Research, Student advising, Grant-writing are core tasks. PhD is typically an essential prerequisite."
+  },
+  "jd_lecturer_cs": {
+    "role_slug": "lecturer",
+    "essential_dimensions": [
+      "teaching_pedagogy",
+      "curriculum_development",
+      "student_advising"
+    ],
+    "preferred_dimensions": [
+      "academic_qualifications",
+      "research_publications",
+      "technical_domain_expertise"
+    ],
+    "must_have_keys": ["teaching_pedagogy"],
+    "mandatory_evidence_sources": ["cv", "interview"],
+    "forbidden_soft_must_have": ["communication", "teamwork"],
+    "disqualifying_anchors": ["good", "excellent"],
+    "min_dimensions": 3,
+    "max_dimensions": 7,
+    "notes": "Teaching is the primary responsibility. Research output is secondary for a Lecturer role."
+  },
+  "jd_research_scientist_ml": {
+    "role_slug": "machine_learning_engineer",
+    "essential_dimensions": [
+      "research_publications",
+      "ml_frameworks",
+      "model_training_evaluation"
+    ],
+    "preferred_dimensions": [
+      "data_pipelines",
+      "core_software_principles",
+      "mlops_serving"
+    ],
+    "must_have_keys": ["research_publications", "ml_frameworks"],
+    "mandatory_evidence_sources": ["cv", "publications", "code_repos"],
+    "forbidden_soft_must_have": ["communication", "teamwork"],
+    "disqualifying_anchors": ["good", "familiar with", "knowledge of"],
+    "min_dimensions": 4,
+    "max_dimensions": 8,
+    "notes": "High research bar. Publications at NeurIPS/ICML/ICLR is a distinguishing must-have. LLM/transformer expertise is a strong preferred."
+  },
+  "jd_devops_infra": {
+    "role_slug": "devops_engineer",
+    "essential_dimensions": [
+      "cloud_infrastructure",
+      "containers_orchestration",
+      "ci_cd_automation"
+    ],
+    "preferred_dimensions": [
+      "infrastructure_as_code",
+      "monitoring_observability",
+      "security_networking"
+    ],
+    "must_have_keys": ["cloud_infrastructure", "containers_orchestration"],
+    "mandatory_evidence_sources": ["cv", "code_repos"],
+    "forbidden_soft_must_have": ["communication", "collaboration"],
+    "disqualifying_anchors": ["good", "familiar with", "basic knowledge"],
+    "min_dimensions": 4,
+    "max_dimensions": 8,
+    "notes": "O*NET 15-1244.00: Cloud infrastructure, container orchestration, CI/CD, IaC are primary skills. Must-haves reflect 5+ years explicit in JD."
+  },
+  "jd_sre": {
+    "role_slug": "devops_engineer",
+    "essential_dimensions": [
+      "cloud_infrastructure",
+      "containers_orchestration",
+      "monitoring_observability"
+    ],
+    "preferred_dimensions": [
+      "infrastructure_as_code",
+      "ci_cd_automation",
+      "core_software_principles"
+    ],
+    "must_have_keys": ["containers_orchestration", "monitoring_observability"],
+    "mandatory_evidence_sources": ["cv", "code_repos"],
+    "forbidden_soft_must_have": ["communication", "teamwork"],
+    "disqualifying_anchors": ["good", "familiar with"],
+    "min_dimensions": 4,
+    "max_dimensions": 8,
+    "notes": "SRE emphasis shifts monitoring/reliability to core. Incident management and SLO design are essential."
+  },
+  "jd_backend_engineer": {
+    "role_slug": "software_engineer",
+    "essential_dimensions": [
+      "programming_languages",
+      "api_architecture",
+      "databases_storage"
+    ],
+    "preferred_dimensions": [
+      "cloud_deployment",
+      "testing_code_quality",
+      "system_design"
+    ],
+    "must_have_keys": ["programming_languages", "api_architecture"],
+    "mandatory_evidence_sources": ["cv", "code_repos"],
+    "forbidden_soft_must_have": ["communication", "teamwork", "collaboration"],
+    "disqualifying_anchors": ["good", "excellent", "basic knowledge"],
+    "min_dimensions": 4,
+    "max_dimensions": 7,
+    "notes": "O*NET 15-1252.00: Software development, API design, DB management are core tasks. 3-5 years experience matches preferred."
+  },
+  "jd_fullstack_engineer": {
+    "role_slug": "software_engineer",
+    "essential_dimensions": [
+      "programming_languages",
+      "api_architecture",
+      "databases_storage"
+    ],
+    "preferred_dimensions": [
+      "cloud_deployment",
+      "testing_code_quality",
+      "frontend_ui"
+    ],
+    "must_have_keys": ["programming_languages"],
+    "mandatory_evidence_sources": ["cv", "code_repos"],
+    "forbidden_soft_must_have": ["communication", "collaboration"],
+    "disqualifying_anchors": ["good", "excellent"],
+    "min_dimensions": 4,
+    "max_dimensions": 8,
+    "notes": "Full stack: frontend (React/TypeScript) + backend (Node.js/Python) + DB (PostgreSQL). Needs at least one frontend dimension."
+  },
+  "jd_ml_engineer": {
+    "role_slug": "machine_learning_engineer",
+    "essential_dimensions": [
+      "ml_frameworks",
+      "model_training_evaluation",
+      "mlops_serving"
+    ],
+    "preferred_dimensions": [
+      "data_pipelines",
+      "core_software_principles",
+      "databases_storage"
+    ],
+    "must_have_keys": ["ml_frameworks", "core_software_principles"],
+    "mandatory_evidence_sources": ["cv", "code_repos"],
+    "forbidden_soft_must_have": ["communication", "teamwork"],
+    "disqualifying_anchors": ["good", "familiar with", "basic knowledge"],
+    "min_dimensions": 4,
+    "max_dimensions": 8,
+    "notes": "ML engineering is distinct from Research Scientist: production deployment and MLOps are primary, publications are not required."
+  },
+  "jd_data_scientist": {
+    "role_slug": "machine_learning_engineer",
+    "essential_dimensions": [
+      "ml_frameworks",
+      "data_pipelines",
+      "model_training_evaluation"
+    ],
+    "preferred_dimensions": [
+      "core_software_principles",
+      "databases_storage",
+      "communication_stakeholder"
+    ],
+    "must_have_keys": ["ml_frameworks", "data_pipelines"],
+    "mandatory_evidence_sources": ["cv", "code_repos"],
+    "forbidden_soft_must_have": ["teamwork", "collaboration"],
+    "disqualifying_anchors": ["good", "excellent"],
+    "min_dimensions": 3,
+    "max_dimensions": 7,
+    "notes": "Data Scientist: statistical analysis, A/B testing, SQL, and ML modelling are core. Visualization and stakeholder communication are preferred."
+  },
+  "jd_platform_infra_cloud": {
+    "role_slug": "devops_engineer",
+    "essential_dimensions": [
+      "cloud_infrastructure",
+      "containers_orchestration",
+      "infrastructure_as_code"
+    ],
+    "preferred_dimensions": [
+      "ci_cd_automation",
+      "monitoring_observability",
+      "security_networking"
+    ],
+    "must_have_keys": ["cloud_infrastructure", "infrastructure_as_code"],
+    "mandatory_evidence_sources": ["cv", "code_repos", "certifications"],
+    "forbidden_soft_must_have": ["communication", "teamwork"],
+    "disqualifying_anchors": ["good", "basic knowledge"],
+    "min_dimensions": 4,
+    "max_dimensions": 8,
+    "notes": "Multi-cloud platform engineer. 5-8 years explicit in JD confirms senior-level anchors. IaC is must-have."
+  }
+}
