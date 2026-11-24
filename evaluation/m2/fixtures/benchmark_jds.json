@@ -1,0 +1,82 @@
+[
+  {
+    "id": "jd_asst_prof_cs",
+    "domain": "academia",
+    "role": "Assistant Professor (Computer Science)",
+    "title": "Assistant Professor in Computer Science",
+    "description": "The Department of Computer Science invites applications for a tenure-track Assistant Professor position. The successful candidate will teach undergraduate and graduate courses in Computer Science, develop and supervise research programs, mentor graduate students, and contribute to departmental service. We seek candidates with demonstrated excellence in research as evidenced by publications in leading venues, the ability to attract grant funding, and a commitment to high-quality teaching.",
+    "requirements": "PhD in Computer Science or a closely related discipline is required. Candidates should have a strong publication record in IEEE or ACM conferences or high-impact journals, demonstrated teaching experience, and experience or potential for securing external research funding. Post-doctoral experience is preferred."
+  },
+  {
+    "id": "jd_lecturer_cs",
+    "domain": "academia",
+    "role": "Lecturer (Computer Science)",
+    "title": "Lecturer in Computer Science",
+    "description": "We are seeking an experienced Lecturer to deliver high-quality undergraduate teaching in Computer Science. The role involves designing and delivering lectures, tutorials, and laboratory sessions; setting and marking assessments; and contributing to curriculum development. The Lecturer will advise and mentor undergraduate students and participate in departmental committees.",
+    "requirements": "Master's degree in Computer Science or equivalent required. PhD preferred. Prior teaching experience at university level is essential. Familiarity with modern computing topics such as algorithms, data structures, operating systems, and software engineering. Strong communication and interpersonal skills."
+  },
+  {
+    "id": "jd_research_scientist_ml",
+    "domain": "research",
+    "role": "Research Scientist (Machine Learning)",
+    "title": "Research Scientist – Machine Learning",
+    "description": "We are looking for a Research Scientist to join our AI Research team. You will conduct original research in machine learning, deep learning, and natural language processing, publish findings at top-tier conferences such as NeurIPS, ICML, and ACL, collaborate with engineering teams to transfer research findings to production, and mentor junior researchers.",
+    "requirements": "PhD in Machine Learning, Computer Science, Statistics, or a related field. Strong publication record at top-tier ML/AI venues (NeurIPS, ICML, ICLR, ACL, EMNLP). Deep expertise in PyTorch or TensorFlow. Experience with large language models, transformers, and fine-tuning. Strong Python programming skills and familiarity with distributed training."
+  },
+  {
+    "id": "jd_devops_infra",
+    "domain": "infrastructure",
+    "role": "DevOps / Infrastructure Engineer",
+    "title": "Senior DevOps Engineer",
+    "description": "We are hiring a Senior DevOps Engineer to own our cloud infrastructure on AWS and GCP. You will design, build, and maintain Kubernetes clusters, establish CI/CD pipelines using GitHub Actions and ArgoCD, write Terraform modules for infrastructure as code, and set up monitoring and observability with Prometheus and Grafana. You will drive reliability, security, and scalability of our platform.",
+    "requirements": "5+ years of experience in DevOps, platform engineering, or site reliability engineering. Must have hands-on experience with AWS or GCP in production. Expert-level Kubernetes and Docker. Terraform or Pulumi for IaC. Strong scripting in Python or Bash. CI/CD pipeline design with GitHub Actions or GitLab CI. Monitoring with Prometheus, Grafana, or Datadog."
+  },
+  {
+    "id": "jd_sre",
+    "domain": "infrastructure",
+    "role": "Site Reliability Engineer",
+    "title": "Site Reliability Engineer (SRE)",
+    "description": "As an SRE you will maintain the reliability and performance of large-scale distributed systems. You will design and enforce SLOs/SLAs, build automated remediation tooling, troubleshoot production incidents, manage cloud infrastructure on AWS with Terraform, and deploy microservices via Kubernetes. You will also conduct capacity planning and champion observability.",
+    "requirements": "Experience with incident management, on-call rotation, and post-incident reviews. Kubernetes and containerised deployments required. AWS infrastructure management. Infrastructure as Code with Terraform. Prometheus, Grafana, or Datadog for monitoring. Programming in Go or Python."
+  },
+  {
+    "id": "jd_backend_engineer",
+    "domain": "software",
+    "role": "Software Engineer (Backend)",
+    "title": "Backend Software Engineer",
+    "description": "We are looking for a Backend Software Engineer to build and maintain scalable REST APIs and microservices. You will design data models in PostgreSQL, write Python or Go services, integrate third-party APIs, write unit and integration tests, and participate in code reviews. You will work in an Agile team and deploy services to AWS using Docker and Kubernetes.",
+    "requirements": "3-5 years of experience in backend software development. Strong Python or Go skills. Experience with REST API design and PostgreSQL. Docker and basic Kubernetes knowledge. CI/CD pipeline experience. Git version control. Familiarity with unit testing frameworks."
+  },
+  {
+    "id": "jd_fullstack_engineer",
+    "domain": "software",
+    "role": "Software Engineer (Full Stack)",
+    "title": "Full Stack Software Engineer",
+    "description": "Join our product team as a Full Stack Engineer. You will build React frontend components and TypeScript APIs, design and query PostgreSQL databases, deploy applications to AWS using Docker, write automated tests, and collaborate closely with designers and product managers in an Agile workflow.",
+    "requirements": "Experience with React and TypeScript for frontend development. Backend experience with Node.js or Python. PostgreSQL or MySQL database experience. REST API design. Docker and cloud deployment basics. Git and code review practices. Bachelor's degree in Computer Science or equivalent."
+  },
+  {
+    "id": "jd_ml_engineer",
+    "domain": "ml_ai",
+    "role": "Machine Learning Engineer",
+    "title": "Machine Learning Engineer",
+    "description": "We need a Machine Learning Engineer to productionize ML models and build end-to-end machine learning pipelines. You will train and evaluate models using PyTorch and scikit-learn, build feature engineering pipelines in Python and Apache Spark, deploy models as REST services with FastAPI and Docker, and maintain MLOps infrastructure with experiment tracking and model versioning.",
+    "requirements": "Strong Python programming. Hands-on experience with PyTorch or TensorFlow. scikit-learn and standard ML libraries. Experience building data pipelines with Pandas or Spark. Model deployment with FastAPI or Flask and Docker. Familiarity with MLOps tools such as MLflow or Weights & Biases. SQL and PostgreSQL or BigQuery. 3+ years of experience."
+  },
+  {
+    "id": "jd_data_scientist",
+    "domain": "ml_ai",
+    "role": "Data Scientist",
+    "title": "Data Scientist",
+    "description": "As a Data Scientist you will extract insights from large datasets, build predictive models, conduct A/B experiments, and communicate findings to stakeholders. You will work with Python, SQL, and machine learning libraries to analyze structured and unstructured data, design experiments, and develop dashboards to monitor key metrics.",
+    "requirements": "Strong Python skills with Pandas, NumPy, and scikit-learn. SQL proficiency and experience with BigQuery or Snowflake. Experience with statistical analysis, A/B testing, and hypothesis testing. Data visualization with Matplotlib or similar. Machine learning model development. Communication skills for presenting findings to non-technical audiences."
+  },
+  {
+    "id": "jd_platform_infra_cloud",
+    "domain": "infrastructure",
+    "role": "Cloud Platform Engineer",
+    "title": "Cloud Platform Engineer",
+    "description": "You will design and manage our multi-cloud infrastructure across AWS and GCP. Responsibilities include provisioning environments with Terraform, managing Kubernetes clusters at scale (EKS, GKE), implementing CI/CD automation, enforcing security best practices including IAM and secrets management, and optimizing cloud costs.",
+    "requirements": "5-8 years of infrastructure or platform engineering experience. Must have AWS and GCP experience. Kubernetes (EKS or GKE) operations in production. Terraform for IaC required. CI/CD pipelines with GitHub Actions. Python or Bash scripting. Prometheus and Grafana for observability. Linux systems administration."
+  }
+]
