@@ -184,8 +184,8 @@ def evaluate_suite(mode: str, model: str, out_dir: Optional[Path] = None) -> Dic
             res = JDEvalResult(jd_id=jd_id)
             try:
                 received = receive_job_description(jd["raw_text"], title=jd["title"])
-                parsed = parse_job_description(received.clean_text, title=received.cleaned_title)
-                faith = check_faithfulness(parsed, received.clean_text)
+                parsed = parse_job_description(received.raw_text, title=received.cleaned_title)
+                faith = check_faithfulness(parsed, received.raw_text)
 
                 res.elapsed_s = round(time.perf_counter() - t0, 2)
                 res.method = parsed.extraction_metadata.method

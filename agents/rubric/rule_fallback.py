@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Tuple
 
+from .boilerplate import strip_boilerplate
 from .jd_patterns import (
     detect_domain,
     detect_seniority,
@@ -19,11 +20,12 @@ _BULLET_RE = re.compile(r"(?:^|\n)\s*(?:[-*•–—]|\d+[\.)])\s+(.+)")
 
 
 class RuleBasedFallbackParser:
-    """Regex-based parser calculating exact character spans when LLM is unavailable."""
+    """Regex-based parser that strips boilerplate internally and aligns spans to source_text."""
 
-    def parse(self, clean_text: str, title: str = "") -> ParsedJobDescription:
-        """Parse clean text deterministically into a Pydantic-validated ParsedJobDescription."""
-        text_len = len(clean_text)
+    def parse(self, source_text: str, title: str = "") -> ParsedJobDescription:
+        """Parse JD text deterministically into a Pydantic-validated ParsedJobDescription."""
+        clean_text, _ = strip_boilerplate(source_text)
+        text_len = len(source_text)
         min_years, max_years, exp_quote, exp_span = extract_experience_years(clean_text)
         sections: Dict[str, Tuple[int, int]] = segment_section_spans(clean_text)
 
@@ -102,7 +104,7 @@ class RuleBasedFallbackParser:
                     "confidence_score": 0.85,
                     "source_text_length": text_len,
                 },
-                "source_text": clean_text,
+                "source_text": source_text,
             },
-            context={"source_text": clean_text, "enforce_completeness": False},
+            context={"source_text": source_text, "enforce_completeness": False},
         )

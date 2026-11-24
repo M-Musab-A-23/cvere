@@ -39,6 +39,7 @@ class ReceivedJobDescription:
     preferred_requirements: List[str] = field(default_factory=list)
     extracted_competencies: List[str] = field(default_factory=list)
     detected_domain: str = "general"
+    raw_text: str = ""
     clean_text: str = ""
     original_text_length: int = 0
     cleaned_text_length: int = 0
@@ -95,6 +96,7 @@ def receive_job_description(
         preferred_requirements=_bullets("preferred_qualifications"),
         extracted_competencies=extract_competencies(clean_text),
         detected_domain=detect_domain(resolved_title, clean_text),
+        raw_text=raw_text,
         clean_text=clean_text,
         original_text_length=original_length,
         cleaned_text_length=cleaned_length,

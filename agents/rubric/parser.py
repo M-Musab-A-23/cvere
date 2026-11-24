@@ -22,9 +22,10 @@ logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
 BEST_EFFORT_FAITHFULNESS_FLOOR = 0.50
+MAX_LLM_INPUT_CHARS = 12000
 
 PARSER_SYSTEM_PROMPT = """You are an expert Information Extraction and Occupational Analysis agent.
-Your job is to read a cleaned Job Description and extract structured items strictly in JSON format.
+Your job is to read a raw Job Description and extract candidate-evaluation items strictly in JSON format.
 
 CRITICAL INSTRUCTIONS:
 1. For every extracted item, you MUST provide:
@@ -32,8 +33,14 @@ CRITICAL INSTRUCTIONS:
    - "raw_quote": An EXACT, VERBATIM substring copied directly from the input text.
    - "source_span": A 2-element integer array [start_char, end_char] denoting the 0-based character indices in the input text where source_text[start_char:end_char] == raw_quote.
 2. Group qualifications into "minimum_qualifications" (must-have prerequisites) and "preferred_qualifications" (nice-to-haves / bonus points).
-3. Use JSON null (not "null") when experience years or degree level are not stated.
-4. Do not invent details not present in the input text.
+3. IGNORE AND DO NOT EXTRACT non-evaluative boilerplate, even when present in the raw text:
+   - Equal Employment Opportunity (EEO), affirmative action, or accommodation legal statements.
+   - Salary ranges, compensation bands, equity/bonus mentions, or state pay transparency notices.
+   - Employee perks and benefits (401k, health/dental/vision insurance, unlimited PTO, parental leave, wellness stipends).
+   - Application logistics ("how to apply", "no third-party recruiters", background check or drug screen notices).
+   - Generic company marketing / "About Us" paragraphs describing the company rather than the candidate's duties.
+4. Use JSON null (not "null") when experience years or degree level are not stated.
+5. Do not invent details not present in the input text.
 
 Return ONLY a valid JSON object matching this schema:
 {
@@ -133,18 +140,20 @@ class JobDescriptionParsingEngine:
 
     def parse(
         self,
-        clean_text: str,
+        source_text: str,
         title: str = "",
         max_attempts: Optional[int] = None,
     ) -> ParsedJobDescription:
-        """Parse cleaned JD text using LLM with schema/faithfulness retries, falling back if exhausted."""
-        if not clean_text.strip():
-            return self.fallback_parser.parse(clean_text, title=title)
+        """Parse raw JD text using LLM with schema/faithfulness retries, falling back if exhausted."""
+        if not source_text.strip():
+            return self.fallback_parser.parse(source_text, title=title)
 
+        llm_text = source_text[:MAX_LLM_INPUT_CHARS]
         attempts_limit = max(1, max_attempts or self.max_attempts)
         base_prompt = (
-            f"Extract structured details and character offsets from this job description:\n\n"
-            f"```\n{clean_text}\n```\n\n"
+            f"Extract structured details and character offsets from this raw job description "
+            f"(ignoring EEO, salary, benefits/perks, application logistics, and About Us fluff):\n\n"
+            f"```\n{llm_text}\n```\n\n"
             f"Ensure all 'raw_quote' values are exact substrings from the text above, "
             f"and 'source_span' contains [start_char, end_char] character indices."
         )
@@ -168,11 +177,11 @@ class JobDescriptionParsingEngine:
                     exc,
                 )
                 return self._fallback_with_meta(
-                    clean_text, title, attempt, [*attempt_errors, f"Server unavailable: {exc}"]
+                    source_text, title, attempt, [*attempt_errors, f"Server unavailable: {exc}"]
                 )
 
             try:
-                parsed, report = validate_parsed_jd(raw_json, clean_text, title=title)
+                parsed, report = validate_parsed_jd(raw_json, llm_text, title=title)
             except (json.JSONDecodeError, ValidationError, ValueError) as exc:
                 err_text = format_validation_errors(exc)
                 logger.warning("JD schema validation failed (%d/%d): %s", attempt, attempts_limit, err_text)
@@ -206,12 +215,12 @@ class JobDescriptionParsingEngine:
             best_parsed.extraction_metadata.confidence_score = best_report.faithfulness_score
             return best_parsed
 
-        return self._fallback_with_meta(clean_text, title, attempts_limit, attempt_errors)
+        return self._fallback_with_meta(source_text, title, attempts_limit, attempt_errors)
 
     def _fallback_with_meta(
-        self, clean_text: str, title: str, attempts: int, errors: List[str]
+        self, source_text: str, title: str, attempts: int, errors: List[str]
     ) -> ParsedJobDescription:
-        result = self.fallback_parser.parse(clean_text, title=title)
+        result = self.fallback_parser.parse(source_text, title=title)
         result.extraction_metadata.attempts = attempts
         result.extraction_metadata.validation_errors = errors
         return result
@@ -221,9 +230,9 @@ _PARSING_ENGINE = JobDescriptionParsingEngine()
 
 
 def parse_job_description(
-    clean_text: str,
+    source_text: str,
     title: str = "",
     max_attempts: Optional[int] = None,
 ) -> ParsedJobDescription:
-    """Parse cleaned job description text with Pydantic validation, retries, and fallback."""
-    return _PARSING_ENGINE.parse(clean_text, title=title, max_attempts=max_attempts)
+    """Parse raw JD text via LLM (boilerplate ignored by prompt) or rule-based fallback."""
+    return _PARSING_ENGINE.parse(source_text, title=title, max_attempts=max_attempts)
