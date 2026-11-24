@@ -330,14 +330,46 @@ class TestRuleBasedAndFaithfulness:
             lambda *a, **kw: (_ for _ in ()).throw(ConnectionRefusedError("offline")),
         )
         ingested = receive_job_description(RAW_DEVOPS_JD, title="Senior DevOps Engineer")
-        parsed = parse_job_description(ingested.clean_text, title=ingested.cleaned_title)
-        report = check_faithfulness(parsed, ingested.clean_text)
+        parsed = parse_job_description(ingested.raw_text, title=ingested.cleaned_title)
+        report = check_faithfulness(parsed, ingested.raw_text)
 
         assert isinstance(parsed, ParsedJobDescription)
         assert report.is_faithful is True
         assert report.faithfulness_score >= 0.90
         assert parsed.job_metadata.title == "Senior DevOps Engineer"
         assert parsed.experience_requirement.min_years == 5
+
+    def test_prompt_includes_boilerplate_exclusion_rules(self):
+        prompt = parser_mod.PARSER_SYSTEM_PROMPT.lower()
+        assert "equal employment opportunity" in prompt
+        assert "salary" in prompt
+        assert "benefits" in prompt or "perks" in prompt
+        assert "about us" in prompt
+
+    def test_rule_fallback_strips_boilerplate_internally_and_aligns_to_raw_text(self):
+        raw_messy = (
+            "Backend Engineer\n\n"
+            "About Us:\nWe build fast analytics tools.\n\n"
+            "What You'll Do:\n"
+            "- Design and maintain REST APIs in Python\n"
+            "- Train computer vision models in PyTorch\n\n"
+            "Qualifications:\n"
+            "- 3+ years of Python experience\n"
+            "- Post-doctoral experience is preferred\n\n"
+            "Benefits & Perks:\n"
+            "- 401(k) matching and unlimited PTO\n"
+            "- Comprehensive dental and vision insurance\n\n"
+            "Salary Range: $130,000 - $160,000 a year\n\n"
+            "Equal Opportunity Employer:\nWe do not discriminate on any basis."
+        )
+        parsed = RuleBasedFallbackParser().parse(raw_messy, title="Backend Engineer")
+        quotes = [x.raw_quote for x in [*parsed.responsibilities, *parsed.minimum_qualifications, *parsed.preferred_qualifications]]
+        assert any("vision models" in q for q in quotes)
+        assert not any("401(k)" in q or "vision insurance" in q or "discriminate" in q for q in quotes)
+        for item in [*parsed.responsibilities, *parsed.minimum_qualifications, *parsed.preferred_qualifications]:
+            s, e = item.source_span
+            assert raw_messy[s:e] == item.raw_quote
+        assert check_faithfulness(parsed, raw_messy).is_faithful is True
 
     def test_about_us_does_not_eat_what_youll_do_and_inline_pref_routes_correctly(self):
         jd = (
