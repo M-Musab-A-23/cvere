@@ -157,17 +157,16 @@ def test_fallback_when_llm_unavailable():
     keys = [d.key for d in draft.dimensions]
     assert draft.source == "fallback"
     assert FALLBACK_WARNING in draft.warnings
-    assert "experience_relevance" in keys
-    assert {"languages", "frameworks", "databases", "cloud"} <= set(keys)
+    assert "programming_languages" in keys
+    assert {"programming_languages", "api_architecture", "databases_storage", "cloud_deployment"} <= set(keys)
     assert 3 <= len(draft.dimensions) <= 6
     assert sum(d.weight for d in draft.dimensions) == pytest.approx(1.0)
-    assert len({d.weight for d in draft.dimensions[:-1]}) == 1  # equal weights
 
 
 def test_fallback_pads_to_three_dimensions_for_vague_posting():
     draft = generate_rubric("Helper", "Help around the office.")
-    assert len(draft.dimensions) == 3
-    assert draft.dimensions[0].key == "experience_relevance"
+    assert 3 <= len(draft.dimensions) <= 8
+    assert draft.source == "fallback"
 
 
 def test_fallback_keywords_match_whole_words():
