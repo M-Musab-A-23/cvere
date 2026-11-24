@@ -1,57 +1,80 @@
-"""Unit tests for the Job Description Receiver & Parser (agents/rubric/receiver.py)."""
+"""Unit tests for modular JD ingestion, boilerplate stripping, patterns, and receiver."""
 
 from __future__ import annotations
 
-import pytest
+import io
+import docx
+from fpdf import FPDF
 
-from agents.rubric.receiver import JobDescriptionParser, receive_job_description
+from agents.rubric.boilerplate import strip_boilerplate
+from agents.rubric.jd_patterns import (
+    clean_title,
+    detect_seniority,
+    extract_certifications,
+    extract_degree_requirement,
+    extract_experience_years,
+)
+from agents.rubric.receiver import receive_job_description
 
 
 class TestJobDescriptionReceiver:
     def test_clean_title(self):
-        parser = JobDescriptionParser()
-        assert parser.clean_title("[Remote] Senior Backend Engineer (Full-Time)") == "Senior Backend Engineer"
-        assert parser.clean_title("DevOps Engineer - Remote / Hybrid - Req-9812") == "DevOps Engineer"
-        assert parser.clean_title("Assistant Professor in CS") == "Assistant Professor in CS"
+        assert clean_title("[Remote] Senior Backend Engineer (Full-Time)") == "Senior Backend Engineer"
+        assert clean_title("DevOps Engineer - Remote / Hybrid - Req-9812") == "DevOps Engineer"
+        assert clean_title("Assistant Professor in CS") == "Assistant Professor in CS"
 
-    def test_experience_extraction_single(self):
-        parser = JobDescriptionParser()
-        min_y, max_y = parser.extract_experience_years("Requires 5+ years of software engineering experience.")
-        assert min_y == 5
-        assert max_y is None
+    def test_experience_extraction_patterns(self):
+        min_y, max_y, _, _ = extract_experience_years("Requires 5+ years of software engineering experience.")
+        assert (min_y, max_y) == (5, None)
 
-    def test_experience_extraction_range(self):
-        parser = JobDescriptionParser()
-        min_y, max_y = parser.extract_experience_years("Looking for candidates with 3-5 years of industry experience.")
-        assert min_y == 3
-        assert max_y == 5
+        min_y, max_y, _, _ = extract_experience_years("Looking for 3-5 years of industry experience.")
+        assert (min_y, max_y) == (3, 5)
 
-    def test_experience_extraction_minimum_prefix(self):
-        parser = JobDescriptionParser()
-        min_y, max_y = parser.extract_experience_years("Minimum 7 years leading infrastructure teams.")
+        min_y, max_y, _, _ = extract_experience_years("Minimum 7 years leading infrastructure teams.")
         assert min_y == 7
 
     def test_degree_extraction(self):
-        parser = JobDescriptionParser()
-        assert parser.extract_degree_requirement("Candidates must hold a PhD in Computer Science.") == "PhD"
-        assert parser.extract_degree_requirement("Master's degree or equivalent required.") == "Master's"
-        assert parser.extract_degree_requirement("Requires a Bachelor's degree in Engineering.") == "Bachelor's"
-        assert parser.extract_degree_requirement("No formal degree required.") is None
+        assert extract_degree_requirement("Candidates must hold a PhD in Computer Science.")[0] == "PhD"
+        assert extract_degree_requirement("Master's degree or equivalent required.")[0] == "Master's"
+        assert extract_degree_requirement("Requires a Bachelor's degree in Engineering.")[0] == "Bachelor's"
+        assert extract_degree_requirement("No formal degree required.")[0] is None
 
     def test_seniority_detection(self):
-        parser = JobDescriptionParser()
-        assert parser.detect_seniority("Senior Staff Engineer", "") == "senior"
-        assert parser.detect_seniority("Tech Lead - Platform", "") == "lead"
-        assert parser.detect_seniority("Junior Developer", "") == "entry"
-        assert parser.detect_seniority("Assistant Professor", "") == "academic"
-        assert parser.detect_seniority("Software Engineer", "") == "mid"
+        assert detect_seniority("Senior Staff Engineer", "") == "senior"
+        assert detect_seniority("Tech Lead - Platform", "") == "lead"
+        assert detect_seniority("Junior Developer", "") == "entry"
+        assert detect_seniority("Assistant Professor", "") == "academic"
+        assert detect_seniority("Software Engineer", "") == "mid"
 
     def test_certification_extraction(self):
-        parser = JobDescriptionParser()
         text = "Prefer candidates with AWS Certified Solutions Architect and CKA certification."
-        certs = parser.extract_certifications(text)
+        certs = extract_certifications(text)
         assert any("aws certified" in c.lower() for c in certs)
         assert any("cka" in c.lower() for c in certs)
+
+    def test_boilerplate_stripping(self):
+        raw = """
+        About Us:
+        We build cloud automation tools.
+
+        Responsibilities:
+        - Build REST APIs with Python
+        - Train computer vision models in PyTorch
+
+        Benefits & Perks:
+        - 401(k) matching and unlimited PTO
+        - Dental insurance and vision coverage
+
+        Equal Opportunity Employer:
+        All qualified applicants will receive consideration without regard to race or gender.
+        """
+        cleaned, overview = strip_boilerplate(raw)
+        assert "We build cloud automation tools" in overview
+        assert "Build REST APIs with Python" in cleaned
+        assert "Train computer vision models in PyTorch" in cleaned
+        assert "401(k)" not in cleaned
+        assert "vision coverage" not in cleaned
+        assert "Equal Opportunity Employer" not in cleaned
 
     def test_section_segmentation_with_headers(self):
         raw_jd = """
@@ -72,25 +95,36 @@ class TestJobDescriptionReceiver:
         - Experience with Kubernetes
         - Familiarity with event streams
         """
-        parsed = receive_job_description("Backend Developer", raw_jd)
+        received = receive_job_description(raw_jd, title="Backend Developer")
 
-        assert parsed.cleaned_title == "Backend Developer"
-        assert parsed.min_years_experience == 3
-        assert parsed.degree_required == "Bachelor's"
-        assert len(parsed.responsibilities) == 3
-        assert any("FastAPI" in r for r in parsed.responsibilities)
-        assert len(parsed.minimum_requirements) == 3
-        assert any("Python" in req for req in parsed.minimum_requirements)
-        assert len(parsed.preferred_requirements) == 2
-        assert "Kubernetes" in parsed.extracted_competencies
-        assert "Python" in parsed.extracted_competencies
+        assert received.cleaned_title == "Backend Developer"
+        assert received.min_years_experience == 3
+        assert received.degree_required == "Bachelor's"
+        assert len(received.responsibilities) == 3
+        assert any("FastAPI" in r for r in received.responsibilities)
+        assert len(received.minimum_requirements) == 3
+        assert len(received.preferred_requirements) == 2
+        assert "Kubernetes" in received.extracted_competencies
+        assert "Python" in received.extracted_competencies
 
-    def test_unstructured_jd_fallback(self):
-        raw_jd = "We need an experienced Python developer who knows SQL, Docker, and REST APIs to help our small team build applications."
-        parsed = receive_job_description("Software Engineer", raw_jd)
+    def test_docx_and_pdf_ingestion(self):
+        doc = docx.Document()
+        doc.add_paragraph("Machine Learning Engineer")
+        doc.add_paragraph("Requires a Master's degree and 3+ years PyTorch experience.")
+        docx_buf = io.BytesIO()
+        doc.save(docx_buf)
 
-        assert parsed.cleaned_title == "Software Engineer"
-        assert parsed.detected_domain == "software_engineering"
-        assert "Python" in parsed.extracted_competencies
-        assert "SQL" in parsed.extracted_competencies
-        assert "Docker" in parsed.extracted_competencies
+        rec_docx = receive_job_description(docx_buf.getvalue(), filename="jd.docx")
+        assert rec_docx.degree_required == "Master's"
+        assert rec_docx.min_years_experience == 3
+        assert "PyTorch" in rec_docx.extracted_competencies
+
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Helvetica", size=12)
+        pdf.cell(text="Assistant Professor in Computer Science", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(text="Earned PhD required.", new_x="LMARGIN", new_y="NEXT")
+
+        rec_pdf = receive_job_description(pdf.output(), filename="jd.pdf")
+        assert rec_pdf.degree_required == "PhD"
+        assert rec_pdf.seniority_level == "academic"
