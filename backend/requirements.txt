@@ -13,3 +13,4 @@ psycopg[binary]>=3.2
 tzdata>=2024.1
 uharfbuzz>=0.40
 defusedxml>=0.7
+python-docx>=1.1.0
