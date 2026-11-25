@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple
 
 from pydantic import ValidationError
 
-from backend.app import llm
+from agents import llm
 
 from .grounding import (
     check_faithfulness,
@@ -168,7 +168,7 @@ class JobDescriptionParsingEngine:
                     prompt=prompt,
                     system=PARSER_SYSTEM_PROMPT,
                     temperature=0.1,
-                    timeout=180.0,
+                    timeout=llm.get_config().timeout if hasattr(llm, "get_config") else 180.0,
                 )
             except Exception as exc:
                 logger.warning(

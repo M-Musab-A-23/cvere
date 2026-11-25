@@ -9,7 +9,8 @@ Measures:
   - Grounding Faithfulness Score
 
 Usage:
-    python -m evaluation.m2.eval_jd_parser --mode gemini --out data/eval/jd_parser_gemini
+    python -m evaluation.m2.eval_jd_parser --mode ollama --limit 4
+    python -m evaluation.m2.eval_jd_parser --mode ollama --out data/eval/jd_parser_ollama
     python -m evaluation.m2.eval_jd_parser --mode fallback --out data/eval/jd_parser_fallback
 """
 
@@ -17,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 import time
@@ -25,16 +25,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-import httpx
-from dotenv import load_dotenv
-
+from agents.llm import get_config, make_ollama_callable
 from agents.rubric import parser as parser_mod
 from agents.rubric.grounding import check_faithfulness
 from agents.rubric.parser import parse_job_description
 from agents.rubric.receiver import receive_job_description
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "jd_parser_labelled.json"
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 _STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "into",
@@ -116,63 +113,44 @@ class JDEvalResult:
     notes: List[str] = field(default_factory=list)
 
 
-def _make_gemini_callable(api_key: str, model: str):
-    """Create a drop-in replacement for parser_mod.llm.generate_json backed by Gemini REST API."""
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-
-    def _call(prompt: str, system: Optional[str] = None, temperature: float = 0.1, timeout: float = 180.0) -> str:
-        payload: Dict[str, Any] = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "responseMimeType": "application/json",
-            },
-        }
-        if system:
-            payload["systemInstruction"] = {"parts": [{"text": system}]}
-
-        for retry_idx in range(3):
-            resp = httpx.post(
-                url,
-                headers={"x-goog-api-key": api_key},
-                json=payload,
-                timeout=timeout,
-            )
-            if resp.status_code in (429, 503) and retry_idx < 2:
-                time.sleep(10.0 * (retry_idx + 1))
-                continue
-            resp.raise_for_status()
-            break
-        data = resp.json()
-        candidates = data.get("candidates") or []
-        if not candidates:
-            raise RuntimeError(f"Gemini returned no candidates: {data}")
-        parts = candidates[0].get("content", {}).get("parts", [])
-        return "".join(part.get("text", "") for part in parts)
-
-    return _call
-
-
-def _load_gemini_key() -> Optional[str]:
-    for env_path in (Path("agents/.env"), Path(".env"), Path("backend/.env")):
-        if env_path.is_file():
-            load_dotenv(env_path, override=False)
-    return os.environ.get("GEMINI_API_KEY")
-
-
-def evaluate_suite(mode: str, model: str, out_dir: Optional[Path] = None) -> Dict[str, Any]:
+def evaluate_suite(
+    mode: str = "ollama",
+    model: Optional[str] = None,
+    base_url: Optional[str] = None,
+    out_dir: Optional[Path] = None,
+    limit: Optional[int] = None,
+    jd_ids: Optional[List[str]] = None,
+) -> Dict[str, Any]:
     jds = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    if jd_ids:
+        wanted = set(jd_ids)
+        jds = [jd for jd in jds if jd["id"] in wanted]
+    if limit is not None:
+        if limit < 0:
+            raise ValueError(f"limit must be non-negative, got {limit}")
+        jds = jds[:limit]
+
+    cfg = get_config()
+    resolved_model = model or cfg.model
+    resolved_base_url = (base_url or cfg.base_url).rstrip("/")
     orig_generate = parser_mod.llm.generate_json
 
-    if mode == "gemini":
-        api_key = _load_gemini_key()
-        if not api_key:
-            raise RuntimeError("GEMINI_API_KEY not found in agents/.env, .env, or environment")
-        parser_mod.llm.generate_json = _make_gemini_callable(api_key, model)
-    else:
+    if mode == "ollama":
+        parser_mod.llm.generate_json = make_ollama_callable(
+            base_url=resolved_base_url,
+            model=resolved_model,
+            think=cfg.think,
+            max_tokens=cfg.max_tokens,
+            timeout=cfg.timeout,
+            server_retries=cfg.server_retries,
+        )
+    elif mode == "fallback":
         def _offline(*a, **kw):
             raise ConnectionRefusedError("Fallback-only benchmark mode")
+
         parser_mod.llm.generate_json = _offline
+    else:
+        raise ValueError(f"Unsupported mode: {mode!r}")
 
     results: List[JDEvalResult] = []
     try:
@@ -216,8 +194,6 @@ def evaluate_suite(mode: str, model: str, out_dir: Optional[Path] = None) -> Dic
                 f"resp_F1={res.resp_f1:.2f} faith={res.faithfulness:.2f} "
                 f"leak={res.pref_leaked_into_req} demote={res.req_demoted_to_pref} [{res.elapsed_s:.1f}s]"
             )
-            if mode == "gemini":
-                time.sleep(1.0)
     finally:
         parser_mod.llm.generate_json = orig_generate
 
@@ -225,31 +201,44 @@ def evaluate_suite(mode: str, model: str, out_dir: Optional[Path] = None) -> Dic
         return round(sum(vals) / len(vals), 4) if vals else 0.0
 
     n = len(results)
-    summary = {
+    denom = n if n > 0 else 1
+    summary: Dict[str, Any] = {
         "mode": mode,
-        "model": model if mode == "gemini" else "rule_based_fallback",
-        "n_jds": n,
-        "required_precision": avg([r.req_p for r in results]),
-        "required_recall": avg([r.req_r for r in results]),
-        "required_f1": avg([r.req_f1 for r in results]),
-        "preferred_precision": avg([r.pref_p for r in results]),
-        "preferred_recall": avg([r.pref_r for r in results]),
-        "preferred_f1": avg([r.pref_f1 for r in results]),
-        "responsibilities_f1": avg([r.resp_f1 for r in results]),
-        "macro_field_f1": round(
-            (avg([r.req_f1 for r in results]) + avg([r.pref_f1 for r in results]) + avg([r.resp_f1 for r in results])) / 3.0,
-            4,
-        ),
-        "total_pref_leaked_into_req": sum(r.pref_leaked_into_req for r in results),
-        "total_req_demoted_to_pref": sum(r.req_demoted_to_pref for r in results),
-        "min_years_accuracy": round(sum(1 for r in results if r.min_years_ok) / n, 4),
-        "degree_accuracy": round(sum(1 for r in results if r.degree_ok) / n, 4),
-        "seniority_accuracy": round(sum(1 for r in results if r.seniority_ok) / n, 4),
-        "avg_faithfulness": avg([r.faithfulness for r in results]),
-        "avg_attempts": avg([float(r.attempts) for r in results]),
-        "llm_success_count": sum(1 for r in results if r.method == "llm"),
-        "fallback_count": sum(1 for r in results if r.method == "rule_based_fallback"),
+        "model": resolved_model if mode == "ollama" else "rule_based_fallback",
     }
+    if mode == "ollama":
+        summary["base_url"] = resolved_base_url
+    summary.update(
+        {
+            "n_jds": n,
+            "required_precision": avg([r.req_p for r in results]),
+            "required_recall": avg([r.req_r for r in results]),
+            "required_f1": avg([r.req_f1 for r in results]),
+            "preferred_precision": avg([r.pref_p for r in results]),
+            "preferred_recall": avg([r.pref_r for r in results]),
+            "preferred_f1": avg([r.pref_f1 for r in results]),
+            "responsibilities_f1": avg([r.resp_f1 for r in results]),
+            "macro_field_f1": round(
+                (avg([r.req_f1 for r in results]) + avg([r.pref_f1 for r in results]) + avg([r.resp_f1 for r in results])) / 3.0,
+                4,
+            ),
+            "total_pref_leaked_into_req": sum(r.pref_leaked_into_req for r in results),
+            "total_req_demoted_to_pref": sum(r.req_demoted_to_pref for r in results),
+            "min_years_accuracy": (
+                round(sum(1 for r in results if r.min_years_ok) / denom, 4) if n else 0.0
+            ),
+            "degree_accuracy": (
+                round(sum(1 for r in results if r.degree_ok) / denom, 4) if n else 0.0
+            ),
+            "seniority_accuracy": (
+                round(sum(1 for r in results if r.seniority_ok) / denom, 4) if n else 0.0
+            ),
+            "avg_faithfulness": avg([r.faithfulness for r in results]),
+            "avg_attempts": avg([float(r.attempts) for r in results]),
+            "llm_success_count": sum(1 for r in results if r.method == "llm"),
+            "fallback_count": sum(1 for r in results if r.method == "rule_based_fallback"),
+        }
+    )
 
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -298,15 +287,42 @@ def _render_md(summary: Dict[str, Any], results: List[JDEvalResult]) -> str:
 
 
 def main() -> int:
+    cfg = get_config()
     parser = argparse.ArgumentParser(description="Evaluate JD parser field-level F1.")
-    parser.add_argument("--mode", choices=["gemini", "fallback"], default="gemini")
-    parser.add_argument("--model", default=DEFAULT_GEMINI_MODEL)
+    parser.add_argument("--mode", choices=["ollama", "fallback"], default="ollama")
+    parser.add_argument(
+        "--model",
+        default=None,
+        help=f"Ollama model override (default from agents/.env: {cfg.model})",
+    )
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help=f"Ollama base URL override (default from agents/.env: {cfg.base_url})",
+    )
+    parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N JDs.")
+    parser.add_argument(
+        "--jd-ids",
+        nargs="+",
+        default=None,
+        help="Evaluate only the specified JD IDs.",
+    )
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
     out_dir = Path(args.out) if args.out else None
-    print(f"\n[JD Parser Eval] mode={args.mode} model={args.model} ...")
-    summary = evaluate_suite(args.mode, args.model, out_dir=out_dir)
+    resolved_model = (args.model or cfg.model) if args.mode == "ollama" else "rule_based_fallback"
+    resolved_url = (args.base_url or cfg.base_url).rstrip("/")
+    target = f" base_url={resolved_url}" if args.mode == "ollama" else ""
+    print(f"\n[JD Parser Eval] mode={args.mode} model={resolved_model}{target} ...")
+    summary = evaluate_suite(
+        mode=args.mode,
+        model=args.model,
+        base_url=args.base_url,
+        out_dir=out_dir,
+        limit=args.limit,
+        jd_ids=args.jd_ids,
+    )
 
     print("\n[Summary]")
     for k, v in summary.items():
