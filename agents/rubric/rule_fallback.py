@@ -9,7 +9,7 @@ from .boilerplate import strip_boilerplate
 from .jd_patterns import (
     detect_domain,
     detect_seniority,
-    extract_degree_requirement,
+    extract_degree_for_sections,
     extract_experience_years,
     is_preferred_item,
     segment_section_spans,
@@ -28,16 +28,7 @@ class RuleBasedFallbackParser:
         text_len = len(source_text)
         min_years, max_years, exp_quote, exp_span = extract_experience_years(clean_text)
         sections: Dict[str, Tuple[int, int]] = segment_section_spans(clean_text)
-
-        # Prefer degree mentioned in minimum_qualifications over preferred/desirable sections
-        degree_level, deg_quote, deg_span = None, "", None
-        if "minimum_qualifications" in sections:
-            ms, me = sections["minimum_qualifications"]
-            degree_level, deg_quote, deg_span = extract_degree_requirement(clean_text[ms:me])
-            if deg_span is not None:
-                deg_span = (ms + deg_span[0], ms + deg_span[1])
-        if degree_level is None:
-            degree_level, deg_quote, deg_span = extract_degree_requirement(clean_text)
+        degree_level, deg_quote, deg_span = extract_degree_for_sections(clean_text, sections)
 
         def extract_items_with_spans(section_name: str, prefix: str) -> List[ExtractedItem]:
             if section_name not in sections:

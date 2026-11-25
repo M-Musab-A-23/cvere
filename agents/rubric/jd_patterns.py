@@ -136,6 +136,19 @@ def extract_degree_requirement(text: str) -> Tuple[Optional[str], str, Optional[
     return None, "", None
 
 
+def extract_degree_for_sections(
+    text: str, sections: Optional[Dict[str, Tuple[int, int]]] = None
+) -> Tuple[Optional[str], str, Optional[Tuple[int, int]]]:
+    """Prefer degrees stated in minimum_qualifications before falling back to full text."""
+    if sections and "minimum_qualifications" in sections:
+        ms, me = sections["minimum_qualifications"]
+        level, quote, span = extract_degree_requirement(text[ms:me])
+        if level is not None:
+            adjusted = (ms + span[0], ms + span[1]) if span is not None else None
+            return level, quote, adjusted
+    return extract_degree_requirement(text)
+
+
 def extract_certifications(text: str) -> List[str]:
     """Extract recognized professional certifications and licenses."""
     certs = set()
