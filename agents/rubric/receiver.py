@@ -15,7 +15,7 @@ from .jd_patterns import (
     extract_bullet_items,
     extract_certifications,
     extract_competencies,
-    extract_degree_requirement,
+    extract_degree_for_sections,
     extract_experience_years,
     segment_section_spans,
 )
@@ -67,8 +67,8 @@ def receive_job_description(
         resolved_title = lines[0] if lines else "Role"
 
     min_years, max_years, _, _ = extract_experience_years(clean_text)
-    degree, _, _ = extract_degree_requirement(clean_text)
     section_spans = segment_section_spans(clean_text)
+    degree, _, _ = extract_degree_for_sections(clean_text, section_spans)
 
     def _bullets(name: str) -> List[str]:
         if name not in section_spans:
