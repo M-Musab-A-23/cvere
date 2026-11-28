@@ -1,0 +1,312 @@
+"""Stage 3B rubric synthesis orchestrator, constraint enforcement, and lint application."""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from collections.abc import Iterable
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from agents import llm
+
+from .fallback import FALLBACK_WARNING, fallback_rubric
+from .grounding import extract_json_object
+from .lint import (
+    FAIRNESS_PREFIX,
+    MAX_MUST_HAVE,
+    POSTING_PREFIX,
+    extract_explicit_preferences,
+    lint_posting,
+    lint_rubric,
+    normalize_explicit_preferences,
+)
+from .parser import format_validation_errors, parse_job_description
+from .prompt import SYSTEM_PROMPT, build_synthesis_prompt, retry_prompt
+from .receiver import receive_job_description
+from .schema import RubricDraft
+
+logger = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 3
+TEMPERATURE = 0.2
+TIMEOUT_SECONDS: float | None = None
+SOFT_SKILL_TERMS: tuple[str, ...] = (
+    "communication",
+    "teamwork",
+    "collaboration",
+    "attitude",
+    "soft_skill",
+)
+_LANGUAGE_EXEMPT_TERMS: frozenset[str] = frozenset(
+    {
+        "english",
+        "spanish",
+        "french",
+        "german",
+        "mandarin",
+        "arabic",
+        "bilingual",
+        "language",
+        "fluency",
+    }
+)
+_TECH_COMM_CONTEXT: frozenset[str] = frozenset(
+    {
+        "data",
+        "network",
+        "networks",
+        "wireless",
+        "radio",
+        "satellite",
+        "serial",
+        "ipc",
+        "protocol",
+        "protocols",
+        "microservice",
+        "microservices",
+        "interservice",
+        "telecom",
+        "telecommunications",
+    }
+)
+_TECH_SERVICE_COMM_RE = re.compile(
+    r"(?:^|_)(?:inter_service|micro_services?|service_to_service|service_mesh|web_services?)(?:_|$)"
+)
+
+
+def _is_soft_skill_dim(key: str, name: str) -> bool:
+    tokens = re.findall(r"[a-z0-9]+", f"{key} {name}".lower())
+    if not tokens:
+        return False
+    token_set = set(tokens)
+    if token_set & _LANGUAGE_EXEMPT_TERMS:
+        return False
+    norm = "_".join(tokens)
+    matched = [
+        term
+        for term in SOFT_SKILL_TERMS
+        if re.search(rf"(?:^|_){re.escape(term)}s?(?:_|$)", norm)
+    ]
+    if not matched:
+        return False
+    if matched == ["communication"] and (
+        (token_set & _TECH_COMM_CONTEXT) or _TECH_SERVICE_COMM_RE.search(norm)
+    ):
+        return False
+    return True
+
+
+def strip_soft_skill_must_haves(draft: RubricDraft) -> RubricDraft:
+    """Clear must_have on generic soft-skill dimensions and record audit warnings."""
+    updated_dims = []
+    warnings = list(draft.warnings)
+    for dim in draft.dimensions:
+        is_soft = _is_soft_skill_dim(dim.key, dim.name)
+        if dim.must_have and is_soft:
+            updated_dims.append(dim.model_copy(update={"must_have": False}))
+            warnings.append(f"must_have removed from soft skill '{dim.key}'")
+        else:
+            updated_dims.append(dim.model_copy())
+    return draft.model_copy(
+        update={"dimensions": updated_dims, "warnings": list(dict.fromkeys(warnings))}
+    )
+
+
+def enforce_must_have_cap(
+    draft: RubricDraft,
+    max_must_have: int = MAX_MUST_HAVE,
+) -> RubricDraft:
+    """Keep at most max_must_have must_have dimensions, demoting lowest-weighted excess."""
+    mh_indices = [idx for idx, dim in enumerate(draft.dimensions) if dim.must_have]
+    if len(mh_indices) <= max_must_have:
+        return draft.model_copy(deep=True)
+
+    keep_indices = set(
+        sorted(mh_indices, key=lambda i: (-draft.dimensions[i].weight, i))[:max_must_have]
+    )
+    updated_dims = [
+        dim.model_copy(update={"must_have": (idx in keep_indices) if dim.must_have else False})
+        for idx, dim in enumerate(draft.dimensions)
+    ]
+    return draft.model_copy(update={"dimensions": updated_dims})
+
+
+def apply_lint(
+    draft: RubricDraft,
+    posting_warnings: list[str] | None = None,
+    *,
+    title: str = "",
+    description: str = "",
+    requirements: str = "",
+    explicit_preferences: Iterable[str] | None = None,
+) -> RubricDraft:
+    """Refresh fairness lint warnings while preserving fallback and posting notices."""
+    kept: list[str] = []
+    for warning in draft.warnings:
+        if warning.startswith(FAIRNESS_PREFIX):
+            continue
+        if posting_warnings is not None and warning.startswith(POSTING_PREFIX):
+            continue
+        kept.append(warning)
+
+    if posting_warnings is not None:
+        kept.extend(posting_warnings)
+
+    fairness_warnings = lint_rubric(
+        draft,
+        title=title,
+        description=description,
+        requirements=requirements,
+        explicit_preferences=explicit_preferences,
+    )
+    merged = list(dict.fromkeys([*kept, *fairness_warnings]))
+    if draft.source == "fallback" and FALLBACK_WARNING not in merged:
+        merged.insert(0, FALLBACK_WARNING)
+    return draft.model_copy(update={"warnings": merged})
+
+
+def _propagate_explicit_notes(
+    draft: RubricDraft,
+    *,
+    title: str,
+    description: str,
+    requirements: str,
+    explicit_preferences: Iterable[str] | None,
+) -> RubricDraft:
+    jd_allowed = normalize_explicit_preferences(
+        explicit_preferences
+    ) | extract_explicit_preferences(
+        title=title,
+        description=description,
+        requirements=requirements,
+    )
+    if not jd_allowed:
+        return draft
+
+    notes = list(draft.notes)
+    notes_allowed = extract_explicit_preferences(notes=notes)
+    for term in sorted(jd_allowed - notes_allowed):
+        note = (
+            "Language requirement: native speaker"
+            if term == "native speaker"
+            else f"Recruiter preference: {term}"
+        )
+        if note not in notes:
+            notes.append(note)
+    return draft.model_copy(update={"notes": notes})
+
+
+def _validate_llm_response(raw: str) -> RubricDraft:
+    cleaned = extract_json_object(raw)
+    if not cleaned:
+        raise ValueError("Empty JSON response from model")
+    payload = json.loads(cleaned)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Expected JSON object at root, got {type(payload).__name__}")
+    draft = RubricDraft.model_validate(payload)
+    return draft.model_copy(update={"source": "llm"})
+
+
+def _from_model(base_prompt: str) -> RubricDraft | None:
+    prompt = base_prompt
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            raw = llm.generate_json(
+                prompt=prompt,
+                system=SYSTEM_PROMPT,
+                temperature=TEMPERATURE,
+                timeout=TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.warning(
+                "LLM rubric synthesis transport error on attempt %d (%s); switching to fallback",
+                attempt,
+                exc,
+            )
+            return None
+
+        try:
+            return _validate_llm_response(raw)
+        except (json.JSONDecodeError, ValidationError, ValueError, TypeError) as exc:
+            err_msg = format_validation_errors(exc)
+            logger.warning(
+                "Rubric JSON validation failed (%d/%d): %s",
+                attempt,
+                MAX_ATTEMPTS,
+                err_msg,
+            )
+            prompt = retry_prompt(base_prompt, err_msg)
+
+    return None
+
+
+def generate_rubric(
+    title: str,
+    description: str = "",
+    requirements: str = "",
+    *,
+    source: str | bytes | bytearray | Path | None = None,
+    filename: str | None = None,
+    explicit_preferences: Iterable[str] | None = None,
+) -> RubricDraft:
+    """Run Stage 1 -> 2 -> 3B -> 3A to produce a validated, linted RubricDraft."""
+    prefs: list[str] | None = (
+        [explicit_preferences]
+        if isinstance(explicit_preferences, str)
+        else list(explicit_preferences)
+        if explicit_preferences is not None
+        else None
+    )
+    raw_input = description if source is None else source
+    received = receive_job_description(
+        raw_input,
+        title=title,
+        requirements=requirements,
+        filename=filename,
+    )
+    resolved_title = title.strip() or received.raw_title or "Role"
+    parsed = parse_job_description(received.raw_text, title=resolved_title)
+
+    base_prompt = build_synthesis_prompt(
+        parsed,
+        received=received,
+        clean_text=received.clean_text,
+        requirements=requirements,
+        explicit_preferences=prefs,
+    )
+    draft = _from_model(base_prompt)
+    if draft is None:
+        draft = fallback_rubric(
+            resolved_title,
+            received.clean_text,
+            requirements,
+            parsed=parsed,
+            received=received,
+        )
+
+    draft = _propagate_explicit_notes(
+        draft,
+        title=resolved_title,
+        description=received.clean_text,
+        requirements=requirements,
+        explicit_preferences=prefs,
+    )
+    draft = strip_soft_skill_must_haves(draft)
+    draft = enforce_must_have_cap(draft)
+    posting_warnings = lint_posting(
+        resolved_title,
+        received.clean_text,
+        requirements,
+        explicit_preferences=prefs,
+    )
+    return apply_lint(
+        draft,
+        posting_warnings=posting_warnings,
+        title=resolved_title,
+        description=received.clean_text,
+        requirements=requirements,
+        explicit_preferences=prefs,
+    )
