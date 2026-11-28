@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
-from typing import List, Optional, Union
 
 try:
     import pdfplumber
@@ -21,7 +20,7 @@ class DocumentExtractor:
     """Extract raw text from bytes, streams, file paths, or plain strings."""
 
     @staticmethod
-    def extract_from_pdf(source: Union[io.BytesIO, bytes, bytearray, str, Path]) -> str:
+    def extract_from_pdf(source: io.BytesIO | bytes | bytearray | str | Path) -> str:
         """Extract text across all pages of a PDF document using pdfplumber."""
         if pdfplumber is None:
             raise ImportError(
@@ -29,7 +28,7 @@ class DocumentExtractor:
             )
 
         stream = io.BytesIO(source) if isinstance(source, (bytes, bytearray)) else source
-        pages_text: List[str] = []
+        pages_text: list[str] = []
         with pdfplumber.open(stream) as pdf:
             for page in pdf.pages:
                 text = page.extract_text() or ""
@@ -38,18 +37,19 @@ class DocumentExtractor:
         return "\n\n".join(pages_text)
 
     @staticmethod
-    def extract_from_docx(source: Union[io.BytesIO, bytes, bytearray, str, Path]) -> str:
+    def extract_from_docx(source: io.BytesIO | bytes | bytearray | str | Path) -> str:
         """Extract paragraphs and table text from a DOCX file using python-docx."""
         if docx is None:
             raise ImportError(
-                "python-docx is required to parse DOCX files. Install with 'pip install python-docx'."
+                "python-docx is required to parse DOCX files. "
+                "Install with 'pip install python-docx'."
             )
 
         stream = io.BytesIO(source) if isinstance(source, (bytes, bytearray)) else source
         doc = docx.Document(stream)
         paragraphs = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
 
-        table_cells: List[str] = []
+        table_cells: list[str] = []
         for table in doc.tables:
             for row in table.rows:
                 row_text = [cell.text.strip() for cell in row.cells if cell.text.strip()]
@@ -61,8 +61,8 @@ class DocumentExtractor:
     @classmethod
     def ingest(
         cls,
-        source: Union[str, bytes, bytearray, Path],
-        filename: Optional[str] = None,
+        source: str | bytes | bytearray | Path,
+        filename: str | None = None,
     ) -> str:
         """Auto-detect format (PDF, DOCX, or text) and return extracted raw text."""
         if isinstance(source, (bytes, bytearray)):
@@ -92,8 +92,8 @@ class DocumentExtractor:
 
 
 def ingest_document(
-    source: Union[str, bytes, bytearray, Path],
-    filename: Optional[str] = None,
+    source: str | bytes | bytearray | Path,
+    filename: str | None = None,
 ) -> str:
     """Convenience wrapper around DocumentExtractor.ingest."""
     return DocumentExtractor.ingest(source, filename=filename)

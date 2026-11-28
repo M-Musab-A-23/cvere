@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 _SENIORITY_MAP = {
     "intern": "intern", "internship": "intern", "co-op": "intern", "apprentice": "intern",
@@ -47,7 +47,7 @@ _CATEGORY_MAP = {
 _NULL_STRINGS = ("", "null", "none", "n/a", "na", "not required", "unspecified")
 
 
-def coerce_null_or_int(value: Any) -> Optional[int]:
+def coerce_null_or_int(value: Any) -> int | None:
     """Coerce null-like strings or '5+' strings into Optional[int]."""
     if value is None:
         return None
@@ -97,7 +97,7 @@ def normalize_seniority(value: Any) -> Any:
     return value
 
 
-def normalize_degree(value: Any) -> Optional[str]:
+def normalize_degree(value: Any) -> str | None:
     if value is None:
         return None
     if isinstance(value, str):
@@ -121,7 +121,7 @@ def normalize_category(value: Any) -> Any:
     return value
 
 
-def normalize_optional_text(value: Any) -> Optional[str]:
+def normalize_optional_text(value: Any) -> str | None:
     if isinstance(value, str) and value.strip().lower() in _NULL_STRINGS:
         return None
     return value

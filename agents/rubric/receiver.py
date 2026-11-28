@@ -1,10 +1,9 @@
-"""Job Description Receiver facade: multi-modal ingestion, boilerplate stripping, and pre-parse summary."""
+"""Job Description Receiver facade: multi-modal ingestion and pre-parse summary."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Union
 
 from .boilerplate import strip_boilerplate
 from .ingest import ingest_document
@@ -28,16 +27,16 @@ class ReceivedJobDescription:
     raw_title: str
     cleaned_title: str
     seniority_level: str
-    min_years_experience: Optional[int]
-    max_years_experience: Optional[int]
-    degree_required: Optional[str]
-    certifications_detected: List[str] = field(default_factory=list)
+    min_years_experience: int | None
+    max_years_experience: int | None
+    degree_required: str | None
+    certifications_detected: list[str] = field(default_factory=list)
     company_overview: str = ""
     role_summary: str = ""
-    responsibilities: List[str] = field(default_factory=list)
-    minimum_requirements: List[str] = field(default_factory=list)
-    preferred_requirements: List[str] = field(default_factory=list)
-    extracted_competencies: List[str] = field(default_factory=list)
+    responsibilities: list[str] = field(default_factory=list)
+    minimum_requirements: list[str] = field(default_factory=list)
+    preferred_requirements: list[str] = field(default_factory=list)
+    extracted_competencies: list[str] = field(default_factory=list)
     detected_domain: str = "general"
     raw_text: str = ""
     clean_text: str = ""
@@ -47,10 +46,10 @@ class ReceivedJobDescription:
 
 
 def receive_job_description(
-    source: Union[str, bytes, bytearray, Path],
+    source: str | bytes | bytearray | Path,
     title: str = "",
     requirements: str = "",
-    filename: Optional[str] = None,
+    filename: str | None = None,
 ) -> ReceivedJobDescription:
     """Ingest raw text, PDF, or DOCX; strip boilerplate; and extract heuristic signals."""
     raw_text = ingest_document(source, filename=filename)
@@ -70,7 +69,7 @@ def receive_job_description(
     section_spans = segment_section_spans(clean_text)
     degree, _, _ = extract_degree_for_sections(clean_text, section_spans)
 
-    def _bullets(name: str) -> List[str]:
+    def _bullets(name: str) -> list[str]:
         if name not in section_spans:
             return []
         s, e = section_spans[name]
