@@ -34,7 +34,8 @@ Benefits & Perks:
 Salary range: $150,000 - $185,000 annually.
 
 Equal Opportunity Employer:
-We are an equal opportunity employer and value diversity regardless of age, gender, religion, nationality, or disability.
+We are an equal opportunity employer and value diversity regardless of age, gender, religion, \
+nationality, or disability.
 """
 
 
