@@ -10,7 +10,11 @@ from pydantic import ValidationError
 from agents.rubric import parser as parser_mod
 from agents.rubric.grounding import align_span, extract_json_object, parse_raw_span
 from agents.rubric.jd_schema import ParsedJobDescription
-from agents.rubric.parser import JobDescriptionParsingEngine, parse_job_description, validate_parsed_jd
+from agents.rubric.parser import (
+    JobDescriptionParsingEngine,
+    parse_job_description,
+    validate_parsed_jd,
+)
 from agents.rubric.rule_fallback import RuleBasedFallbackParser
 from agents.tests.conftest import SAMPLE_CV_JD_WITH_BOILERPLATE
 
@@ -117,7 +121,9 @@ def test_semantic_completeness_guard_rejects_empty_extraction():
 
 
 def test_retry_on_invalid_json_and_accept_on_second_attempt(monkeypatch):
-    replies = iter(["{not valid json", json.dumps(_valid_llm_payload(SAMPLE_CV_JD_WITH_BOILERPLATE))])
+    replies = iter(
+        ["{not valid json", json.dumps(_valid_llm_payload(SAMPLE_CV_JD_WITH_BOILERPLATE))]
+    )
     prompts: list[str] = []
 
     def fake_generate_json(prompt: str, **_kwargs) -> str:
@@ -171,7 +177,12 @@ def test_best_effort_accepted_when_above_floor(monkeypatch):
         }
     ]
     partial["certifications"] = [
-        {"name": "Imaginary Cert", "is_mandatory": False, "raw_quote": "No such cert", "source_span": [0, 12]}
+        {
+            "name": "Imaginary Cert",
+            "is_mandatory": False,
+            "raw_quote": "No such cert",
+            "source_span": [0, 12],
+        }
     ]
 
     calls = []
@@ -208,7 +219,11 @@ def test_rule_fallback_resolves_spans_to_original_raw_text():
     assert all("dental insurance" not in t for t in min_texts)
 
     # Every non-null span must slice raw_text verbatim (not stripped clean_text!)
-    for item in [*parsed.minimum_qualifications, *parsed.preferred_qualifications, *parsed.responsibilities]:
+    for item in [
+        *parsed.minimum_qualifications,
+        *parsed.preferred_qualifications,
+        *parsed.responsibilities,
+    ]:
         if item.source_span is not None:
             start, end = item.source_span
             assert raw_jd[start:end] == item.raw_quote
