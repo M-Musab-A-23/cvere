@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Tuple
 
 
 class BoilerplateStripper:
@@ -81,7 +80,7 @@ class BoilerplateStripper:
     ]
 
     @classmethod
-    def strip(cls, text: str) -> Tuple[str, str]:
+    def strip(cls, text: str) -> tuple[str, str]:
         """Strip boilerplate from JD text. Returns (cleaned_text, company_overview)."""
         overview = ""
 
@@ -104,6 +103,6 @@ class BoilerplateStripper:
         return cleaned, overview
 
 
-def strip_boilerplate(text: str) -> Tuple[str, str]:
+def strip_boilerplate(text: str) -> tuple[str, str]:
     """Convenience wrapper around BoilerplateStripper.strip."""
     return BoilerplateStripper.strip(text)

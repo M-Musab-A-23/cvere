@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Tuple
 
 from .boilerplate import strip_boilerplate
 from .jd_patterns import (
@@ -27,15 +26,15 @@ class RuleBasedFallbackParser:
         clean_text, _ = strip_boilerplate(source_text)
         text_len = len(source_text)
         min_years, max_years, exp_quote, exp_span = extract_experience_years(clean_text)
-        sections: Dict[str, Tuple[int, int]] = segment_section_spans(clean_text)
+        sections: dict[str, tuple[int, int]] = segment_section_spans(clean_text)
         degree_level, deg_quote, deg_span = extract_degree_for_sections(clean_text, sections)
 
-        def extract_items_with_spans(section_name: str, prefix: str) -> List[ExtractedItem]:
+        def extract_items_with_spans(section_name: str, prefix: str) -> list[ExtractedItem]:
             if section_name not in sections:
                 return []
             s_start, s_end = sections[section_name]
             section_text = clean_text[s_start:s_end]
-            items: List[ExtractedItem] = []
+            items: list[ExtractedItem] = []
             for count, match in enumerate(_BULLET_RE.finditer(section_text), start=1):
                 quote = match.group(1).strip()
                 if len(quote) < 10:
@@ -56,8 +55,8 @@ class RuleBasedFallbackParser:
 
         raw_min = extract_items_with_spans("minimum_qualifications", "min")
         raw_pref = extract_items_with_spans("preferred_qualifications", "pref")
-        filtered_min: List[ExtractedItem] = []
-        moved_pref: List[ExtractedItem] = []
+        filtered_min: list[ExtractedItem] = []
+        moved_pref: list[ExtractedItem] = []
         for item in raw_min:
             if is_preferred_item(item.raw_quote):
                 moved_pref.append(item)
@@ -70,7 +69,9 @@ class RuleBasedFallbackParser:
                     "title": title_str,
                     "seniority": detect_seniority(title_str, clean_text),
                     "domain": detect_domain(title_str, clean_text),
-                    "source_span": (0, len(title_str)) if clean_text.startswith(title_str) else None,
+                    "source_span": (
+                        (0, len(title_str)) if clean_text.startswith(title_str) else None
+                    ),
                 },
                 "experience_requirement": {
                     "min_years": min_years,
@@ -85,7 +86,9 @@ class RuleBasedFallbackParser:
                     "source_span": deg_span,
                 },
                 "certifications": [],
-                "responsibilities": [i.model_dump() for i in extract_items_with_spans("responsibilities", "resp")],
+                "responsibilities": [
+                    i.model_dump() for i in extract_items_with_spans("responsibilities", "resp")
+                ],
                 "minimum_qualifications": [i.model_dump() for i in filtered_min],
                 "preferred_qualifications": [i.model_dump() for i in [*moved_pref, *raw_pref]],
                 "extraction_metadata": {

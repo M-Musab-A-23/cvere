@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .jd_schema import FaithfulnessReport, ParsedJobDescription
@@ -30,7 +30,7 @@ def extract_json_object(raw: str) -> str:
     return re.sub(r",(\s*[}\]])", r"\1", text)
 
 
-def parse_raw_span(value: Any) -> Optional[Tuple[int, int]]:
+def parse_raw_span(value: Any) -> tuple[int, int] | None:
     """Coerce list/tuple/dict/string span formats into (start, end) or None."""
     if value is None or value == "" or value == "null" or value == []:
         return None
@@ -64,8 +64,8 @@ def parse_raw_span(value: Any) -> Optional[Tuple[int, int]]:
 def align_span(
     source_text: str,
     quote: str,
-    span: Optional[Any],
-) -> Optional[Tuple[int, int]]:
+    span: Any | None,
+) -> tuple[int, int] | None:
     """Verify or recalculate exact [start, end] character offsets in source_text."""
     parsed_span = parse_raw_span(span)
     if not source_text or not quote:
@@ -92,12 +92,12 @@ def align_span(
     return parsed_span
 
 
-def check_faithfulness(parsed: "ParsedJobDescription", source_text: str) -> "FaithfulnessReport":
+def check_faithfulness(parsed: ParsedJobDescription, source_text: str) -> FaithfulnessReport:
     """Verify character offset spans against source text to detect hallucinations."""
     from .jd_schema import FaithfulnessReport
 
     report = FaithfulnessReport()
-    items_to_check: List[Tuple[str, str, Optional[Tuple[int, int]]]] = []
+    items_to_check: list[tuple[str, str, tuple[int, int] | None]] = []
 
     for r in parsed.responsibilities:
         items_to_check.append((f"responsibility:{r.id}", r.raw_quote or r.text, r.source_span))
@@ -107,7 +107,11 @@ def check_faithfulness(parsed: "ParsedJobDescription", source_text: str) -> "Fai
         items_to_check.append((f"preferred_qual:{p.id}", p.raw_quote or p.text, p.source_span))
     if parsed.experience_requirement.raw_quote:
         items_to_check.append(
-            ("experience", parsed.experience_requirement.raw_quote, parsed.experience_requirement.source_span)
+            (
+                "experience",
+                parsed.experience_requirement.raw_quote,
+                parsed.experience_requirement.source_span,
+            )
         )
     if parsed.degree_requirement.raw_quote:
         items_to_check.append(
@@ -124,14 +128,21 @@ def check_faithfulness(parsed: "ParsedJobDescription", source_text: str) -> "Fai
 
     for item_type, quote, span in items_to_check:
         if not span or len(span) != 2:
-            report.unaligned_spans.append({"item": item_type, "quote": quote, "reason": "Missing or malformed span"})
+            report.unaligned_spans.append(
+                {"item": item_type, "quote": quote, "reason": "Missing or malformed span"}
+            )
             continue
 
         s, e = span[0], span[1]
         if s < 0 or e > len(source_text) or s >= e:
-            report.unaligned_spans.append({
-                "item": item_type, "quote": quote, "span": [s, e], "reason": "Span indices out of bounds"
-            })
+            report.unaligned_spans.append(
+                {
+                    "item": item_type,
+                    "quote": quote,
+                    "span": [s, e],
+                    "reason": "Span indices out of bounds",
+                }
+            )
             continue
 
         actual_slice = source_text[s:e]
@@ -154,11 +165,11 @@ def check_faithfulness(parsed: "ParsedJobDescription", source_text: str) -> "Fai
     return report
 
 
-def format_faithfulness_errors(report: "FaithfulnessReport", max_items: int = 5) -> str:
+def format_faithfulness_errors(report: FaithfulnessReport, max_items: int = 5) -> str:
     """Format ungrounded items into concrete retry instructions."""
     lines = [
-        f"Faithfulness check failed ({report.grounded_items}/{report.total_items_checked} grounded; "
-        f"score={report.faithfulness_score:.2f} < {FAITHFULNESS_THRESHOLD}). "
+        f"Faithfulness check failed ({report.grounded_items}/{report.total_items_checked} "
+        f"grounded; score={report.faithfulness_score:.2f} < {FAITHFULNESS_THRESHOLD}). "
         f"Every 'raw_quote' MUST be an exact verbatim substring from the job description:"
     ]
     for issue in report.unaligned_spans[:max_items]:

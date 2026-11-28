@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Tuple
 
 YEARS_PATTERNS = [
     re.compile(r"(?:at\s+least|minimum|min\.?)\s+(\d+)\s*(?:\+)?\s*(?:years?|yrs?)", re.I),
@@ -52,7 +51,7 @@ _INLINE_PREFERRED_RE = re.compile(
 
 
 def is_preferred_item(text: str) -> bool:
-    """Return True if an individual requirement line explicitly marks itself as preferred/optional."""
+    """Return True if a requirement line explicitly marks itself as preferred/optional."""
     return bool(_INLINE_PREFERRED_RE.search(text))
 
 CERTIFICATION_PATTERNS = [
@@ -104,7 +103,10 @@ def detect_domain(title: str, text: str = "") -> str:
         return "academic_education"
     if re.search(r"devops|sre|site\s+reliability|infrastructure|kubernetes|terraform", comb):
         return "cloud_infrastructure"
-    if re.search(r"machine\s+learning|deep\s+learning|pytorch|nlp|computer\s+vision|data\s+scientist", comb):
+    if re.search(
+        r"machine\s+learning|deep\s+learning|pytorch|nlp|computer\s+vision|data\s+scientist",
+        comb,
+    ):
         return "data_ai"
     if re.search(r"software|developer|backend|frontend|full[-\s]?stack|web|api", comb):
         return "software_engineering"
@@ -115,7 +117,9 @@ def detect_domain(title: str, text: str = "") -> str:
     return "general"
 
 
-def extract_experience_years(text: str) -> Tuple[Optional[int], Optional[int], str, Optional[Tuple[int, int]]]:
+def extract_experience_years(
+    text: str,
+) -> tuple[int | None, int | None, str, tuple[int, int] | None]:
     """Return (min_years, max_years, raw_quote, span) from JD text."""
     for pattern in YEARS_PATTERNS:
         match = pattern.search(text)
@@ -127,7 +131,7 @@ def extract_experience_years(text: str) -> Tuple[Optional[int], Optional[int], s
     return None, None, "", None
 
 
-def extract_degree_requirement(text: str) -> Tuple[Optional[str], str, Optional[Tuple[int, int]]]:
+def extract_degree_requirement(text: str) -> tuple[str | None, str, tuple[int, int] | None]:
     """Return (degree_level, raw_quote, span) for the highest mentioned degree."""
     for pattern, degree in DEGREE_PATTERNS:
         match = pattern.search(text)
@@ -137,8 +141,8 @@ def extract_degree_requirement(text: str) -> Tuple[Optional[str], str, Optional[
 
 
 def extract_degree_for_sections(
-    text: str, sections: Optional[Dict[str, Tuple[int, int]]] = None
-) -> Tuple[Optional[str], str, Optional[Tuple[int, int]]]:
+    text: str, sections: dict[str, tuple[int, int]] | None = None
+) -> tuple[str | None, str, tuple[int, int] | None]:
     """Prefer degrees stated in minimum_qualifications before falling back to full text."""
     if sections and "minimum_qualifications" in sections:
         ms, me = sections["minimum_qualifications"]
@@ -149,7 +153,7 @@ def extract_degree_for_sections(
     return extract_degree_requirement(text)
 
 
-def extract_certifications(text: str) -> List[str]:
+def extract_certifications(text: str) -> list[str]:
     """Extract recognized professional certifications and licenses."""
     certs = set()
     for pattern in CERTIFICATION_PATTERNS:
@@ -158,20 +162,20 @@ def extract_certifications(text: str) -> List[str]:
     return sorted(certs)
 
 
-def extract_competencies(text: str) -> List[str]:
+def extract_competencies(text: str) -> list[str]:
     """Extract prominent technical tools, programming languages, and competencies."""
     return sorted({match.group(0) for match in _COMPETENCY_PATTERN.finditer(text)})
 
 
-def segment_section_spans(text: str) -> Dict[str, Tuple[int, int]]:
+def segment_section_spans(text: str) -> dict[str, tuple[int, int]]:
     """Find character (start, end) spans for recognized section bodies."""
-    spans: List[Tuple[int, int, str]] = []
+    spans: list[tuple[int, int, str]] = []
     for section_name, header_pattern in SECTION_HEADERS:
         for match in header_pattern.finditer(text):
             spans.append((match.start(), match.end(), section_name))
 
     spans.sort(key=lambda s: s[0])
-    result: Dict[str, Tuple[int, int]] = {}
+    result: dict[str, tuple[int, int]] = {}
     for i, (_, end, name) in enumerate(spans):
         next_start = spans[i + 1][0] if i + 1 < len(spans) else len(text)
         if name not in result:
@@ -179,11 +183,11 @@ def segment_section_spans(text: str) -> Dict[str, Tuple[int, int]]:
     return result
 
 
-def extract_bullet_items(text: str) -> List[str]:
+def extract_bullet_items(text: str) -> list[str]:
     """Split a section block into individual bullet items or clean sentences."""
     lines = text.strip().splitlines()
-    bullets: List[str] = []
-    current: List[str] = []
+    bullets: list[str] = []
+    current: list[str] = []
 
     for line in lines:
         line_str = line.strip()
