@@ -13,6 +13,11 @@ class Link(BaseModel):
     url: str | None = None
     kind: LinkKind = "other"
     source: Literal["cv", "form"] = "cv"  # "form" when the candidate typed it into the application
+    # Where the link sat in the CV: the short label before it ("Portfolio"), the text it was
+    # drawn over when the PDF carries a real hyperlink, and the page it was found on.
+    label: str | None = None
+    anchor: str | None = None
+    page: int | None = None
 
 
 class Education(BaseModel):

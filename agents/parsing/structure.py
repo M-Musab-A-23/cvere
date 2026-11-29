@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from backend.app import llm
 
+from .contacts import find_email, find_name, find_phone
 from .links import dedupe_key, find_links, normalise_url
 from .schema import Link, Profile
 
@@ -17,9 +18,6 @@ logger = logging.getLogger(__name__)
 MAX_CHARS = 12000
 MAX_RETRIES = 2
 
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-PHONE_RE = re.compile(r"(?<![\w])\+?\d[\d\s().-]{7,}\d(?![\w])")
-
 SYSTEM_PROMPT = f"""You extract structured data from a CV.
 Rules:
 - Extract only what the CV states. Never invent values.
@@ -27,19 +25,6 @@ Rules:
 - Copy dates exactly as written in the CV.
 - Return JSON that matches this JSON schema exactly, with no extra keys:
 {json.dumps(Profile.model_json_schema())}"""
-
-
-def find_email(text: str) -> str | None:
-    match = EMAIL_RE.search(text)
-    return match.group(0) if match else None
-
-
-def find_phone(text: str) -> str | None:
-    for match in PHONE_RE.finditer(text):
-        value = match.group(0).strip()
-        if 9 <= len(re.sub(r"\D", "", value)) <= 15:
-            return value
-    return None
 
 
 def _blank(value: str | None) -> bool:
@@ -113,8 +98,7 @@ def reconcile_links(profile: Profile) -> None:
 
 
 def _regex_profile(text: str) -> Profile:
-    first_line = next((line.strip() for line in text.splitlines() if line.strip()), None)
-    return Profile(name=first_line, email=find_email(text), phone=find_phone(text))
+    return Profile(name=find_name(text), email=find_email(text), phone=find_phone(text))
 
 
 def structure_profile(text: str, annotation_uris: list[str] | None = None) -> Profile:
