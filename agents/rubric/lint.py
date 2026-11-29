@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections.abc import Iterable
 
 from .schema import RubricDraft
@@ -44,6 +45,21 @@ def _compile_pattern(term: str) -> re.Pattern[str]:
 _PROTECTED_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (term, _compile_pattern(term)) for term in PROTECTED_TERMS
 )
+_PROTECTED_SEARCH_SPECS: tuple[tuple[str, str, str, re.Pattern[str]], ...] = tuple(
+    (
+        term,
+        "native" if term == "native speaker" else term,
+        "speaker" if term == "native speaker" else "",
+        pattern,
+    )
+    for term, pattern in _PROTECTED_PATTERNS
+)
+_PROTECTED_PREFILTER_RE = re.compile(
+    "|".join(pattern.pattern for _term, pattern in _PROTECTED_PATTERNS),
+    re.IGNORECASE,
+)
+_EXPLICIT_CANDIDATE_RE = re.compile(r"gender|male|speaker", re.IGNORECASE)
+_PAREN_RE = re.compile(r"[()]")
 
 _ROLE_EXPLICIT_ALLOWED: frozenset[str] = frozenset(
     {"gender", "male", "female", "native speaker"}
@@ -60,24 +76,36 @@ _NEGATION_RE = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+_ASCII_NEGATION_HINTS: tuple[str, ...] = (
+    "no",
+    "ne",
+    "without",
+    "'t",
+    "avoid",
+    "prohibit",
+    "forbid",
+    "ban",
+    "exclud",
+    "disallow",
+)
 _NON_PREFIX_RE = re.compile(r"\bnon-\s*$", re.IGNORECASE)
 _POST_TRIGGER_NEGATION_RE = re.compile(
-    r"\s*(?:[:\-–]\s*)?(?:"
-    r"(?:is|are|was|were)\s+"
+    r"\s*+(?:[:\-–]\s*+)?(?:"
+    r"(?:is|are|was|were)\s++"
     r"(?:not|never|no|none|prohibited|forbidden|banned|excluded|disallowed)\b|"
-    r"(?:will|would|can|could|should|must|do|does|did)\s+(?:not|never|no|none)\b|"
+    r"(?:will|would|can|could|should|must|do|does|did)\s++(?:not|never|no|none)\b|"
     r"(?:isn|aren|wasn|weren|won|wouldn|can|couldn|shouldn|mustn|don|doesn|didn)['\u2019]t\b|"
     r"(?:not|never|no|none|neither|nor|without|cannot|avoid(?:ing)?|"
-    r"prohibited|forbidden|banned|excluded|disallowed|n\s*/\s*a)\b"
+    r"prohibited|forbidden|banned|excluded|disallowed|n\s*+/\s*+a)\b"
     r")",
     re.IGNORECASE,
 )
 _POST_TERM_NEGATION_RE = re.compile(
-    r"\s*(?:"
-    r"(?:is|are|was|were)\s+"
+    r"\s*+(?:"
+    r"(?:is|are|was|were)\s++"
     r"(?:not|never|no|prohibited|forbidden|banned|excluded|disallowed)\b|"
     r"(?:isn|aren|wasn|weren)['\u2019]t\b|"
-    r"not\s+(?:allowed|required|permitted|preferred|requested)\b|"
+    r"not\s++(?:allowed|required|permitted|preferred|requested)\b|"
     r"(?:prohibited|forbidden|banned|excluded|disallowed)\b"
     r")",
     re.IGNORECASE,
@@ -89,9 +117,9 @@ _POST_TERM_NEGATION_RE = re.compile(
 _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str], ...] = (
     (
         re.compile(
-            r"(?<!\()\b(?:recruiter|hiring\s+manager)\s+(?:explicitly\s+)?"
+            r"(?<!\()\b(?:recruiter|hiring\s++manager)\s++(?:explicitly\s++)?"
             r"(?:prefers?|preferred|requests?|requested|requires?|required|preference|requirement)s?\b"
-            r"(?!\s*\))",
+            r"(?!\s*+\))",
             re.IGNORECASE,
         ),
         _ROLE_EXPLICIT_ALLOWED,
@@ -99,9 +127,9 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"(?<!\()\bclient\s+explicitly\s+"
+            r"(?<!\()\bclient\s++explicitly\s++"
             r"(?:prefers?|preferred|requests?|requested|requires?|required|preference|requirement)s?\b"
-            r"(?!\s*\))",
+            r"(?!\s*+\))",
             re.IGNORECASE,
         ),
         _ROLE_EXPLICIT_ALLOWED,
@@ -109,8 +137,8 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"\bexplicitly\s+(?:requested|preferred|required)\s+by\s+"
-            r"(?:the\s+)?(?:recruiter|hiring\s+manager|client)\b",
+            r"\bexplicitly\s++(?:requested|preferred|required)\s++by\s++"
+            r"(?:the\s++)?(?:recruiter|hiring\s++manager|client)\b",
             re.IGNORECASE,
         ),
         _ROLE_EXPLICIT_ALLOWED,
@@ -118,8 +146,8 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"\b(?:preferred|requested|required)\s+by\s+"
-            r"(?:the\s+)?(?:recruiter|hiring\s+manager|client)\b",
+            r"\b(?:preferred|requested|required)\s++by\s++"
+            r"(?:the\s++)?(?:recruiter|hiring\s++manager|client)\b",
             re.IGNORECASE,
         ),
         _ROLE_EXPLICIT_ALLOWED,
@@ -127,7 +155,7 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"\b(?:role|explicit|gender)\s+(?:preference|requirement)s?\s*[:\-–](?=\s*\S)",
+            r"\b(?:role|explicit|gender)\s++(?:preference|requirement)s?\s*+[:\-–](?=\s*+\S)",
             re.IGNORECASE,
         ),
         _ROLE_EXPLICIT_ALLOWED,
@@ -135,8 +163,8 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"\(\s*(?:recruiter|hiring\s+manager|role|client|explicit)\s+"
-            r"(?:preference|requirement)s?\s*\)",
+            r"\(\s*+(?:recruiter|hiring\s++manager|role|client|explicit)\s++"
+            r"(?:preference|requirement)s?\s*+\)",
             re.IGNORECASE,
         ),
         _ROLE_EXPLICIT_ALLOWED,
@@ -144,8 +172,8 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"\b(?:(?:spoken|written)\s+)?language\s+"
-            r"(?:requirement|preference|proficiency)s?\s*[:\-–](?=\s*\S)",
+            r"\b(?:(?:spoken|written)\s++)?language\s++"
+            r"(?:requirement|preference|proficiency)s?\s*+[:\-–](?=\s*+\S)",
             re.IGNORECASE,
         ),
         _LANGUAGE_EXPLICIT_ALLOWED,
@@ -153,8 +181,8 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
     ),
     (
         re.compile(
-            r"\(\s*(?:(?:spoken|written)\s+)?language\s+"
-            r"(?:requirement|preference|proficiency)s?\s*\)",
+            r"\(\s*+(?:(?:spoken|written)\s++)?language\s++"
+            r"(?:requirement|preference|proficiency)s?\s*+\)",
             re.IGNORECASE,
         ),
         _LANGUAGE_EXPLICIT_ALLOWED,
@@ -165,6 +193,15 @@ _EXPLICIT_PATTERNS_BY_CATEGORY: tuple[tuple[re.Pattern[str], frozenset[str], str
 
 def _raw_find_terms(text: str) -> list[tuple[str, str]]:
     if not text:
+        return []
+    if text.isascii():
+        lowered = text.lower()
+        return [
+            (term, "protected attribute")
+            for term, hint1, hint2, pattern in _PROTECTED_SEARCH_SPECS
+            if hint1 in lowered and (not hint2 or hint2 in lowered) and pattern.search(text)
+        ]
+    if not _PROTECTED_PREFILTER_RE.search(text):
         return []
     return [
         (term, "protected attribute")
@@ -177,7 +214,44 @@ _NON_PREFIX_WINDOW = 16
 
 
 def _has_non_prefix_before(clause: str, pos: int) -> bool:
-    return bool(_NON_PREFIX_RE.search(clause, max(0, pos - _NON_PREFIX_WINDOW), pos))
+    if pos < 4:
+        return False
+    ch = clause[pos - 1]
+    if ch != "-" and not ch.isspace():
+        return False
+    wstart = max(0, pos - _NON_PREFIX_WINDOW)
+    i = pos
+    while i > wstart and clause[i - 1].isspace():
+        i -= 1
+    if i - wstart < 4 or clause[i - 1] != "-":
+        return False
+    return bool(_NON_PREFIX_RE.search(clause, wstart, pos))
+
+
+def _explicit_pattern_possible(idx: int, clause: str, clause_lower: str) -> bool:
+    if idx == 0:
+        return "recruiter" in clause_lower or "hiring" in clause_lower
+    if idx == 1:
+        return "client" in clause_lower and "explicitly" in clause_lower
+    if idx == 2:
+        return "explicitly" in clause_lower and "by" in clause_lower
+    if idx == 3:
+        return "by" in clause_lower and (
+            "recruiter" in clause_lower or "hiring" in clause_lower or "client" in clause_lower
+        )
+    if idx == 4:
+        return (
+            "role" in clause_lower or "explicit" in clause_lower or "gender" in clause_lower
+        ) and ("preference" in clause_lower or "requirement" in clause_lower)
+    if idx == 5:
+        return (
+            "(" in clause
+            and ")" in clause
+            and ("preference" in clause_lower or "requirement" in clause_lower)
+        )
+    if idx == 6:
+        return "language" in clause_lower
+    return "(" in clause and ")" in clause and "language" in clause_lower
 
 
 def normalize_explicit_preferences(
@@ -201,31 +275,49 @@ def normalize_explicit_preferences(
     return allowed
 
 
-def _parenthetical_enclosing_bounds(clause: str) -> list[tuple[int, int] | None] | None:
-    """Return innermost enclosing matched (open_idx, close_idx) per index in O(N), or None."""
+def _build_parenthetical_index(
+    clause: str,
+) -> tuple[list[int], list[tuple[int, int]], list[int]] | None:
+    """Return (opens, pairs, parent_idx) for matched parentheses in O(P), or None."""
     if "(" not in clause or ")" not in clause:
         return None
-    n = len(clause)
-    match_close = [-1] * n
+    raw_pairs: list[list[int]] = []
     open_stack: list[int] = []
-    has_pairs = False
-    for idx, ch in enumerate(clause):
-        if ch == "(":
-            open_stack.append(idx)
-        elif ch == ")" and open_stack:
-            match_close[open_stack.pop()] = idx
-            has_pairs = True
-    if not has_pairs:
+    for match in _PAREN_RE.finditer(clause):
+        idx = match.start()
+        if match.group() == "(":
+            open_stack.append(len(raw_pairs))
+            raw_pairs.append([idx, -1])
+        elif open_stack:
+            raw_pairs[open_stack.pop()][1] = idx
+
+    pairs = [(o, c) for o, c in raw_pairs if c != -1]
+    if not pairs:
         return None
-    enclosing: list[tuple[int, int] | None] = [None] * n
-    active: list[tuple[int, int]] = []
-    for idx, ch in enumerate(clause):
-        if active and active[-1][1] == idx:
-            active.pop()
-        enclosing[idx] = active[-1] if active else None
-        if ch == "(" and match_close[idx] != -1:
-            active.append((idx, match_close[idx]))
-    return enclosing
+    opens = [o for o, _c in pairs]
+    parent_idx = [-1] * len(pairs)
+    active_stack: list[int] = []
+    for idx, (o, _c) in enumerate(pairs):
+        while active_stack and pairs[active_stack[-1]][1] <= o:
+            active_stack.pop()
+        parent_idx[idx] = active_stack[-1] if active_stack else -1
+        active_stack.append(idx)
+    return opens, pairs, parent_idx
+
+
+def _enclosing_pair_at(
+    paren_index: tuple[list[int], list[tuple[int, int]], list[int]] | None,
+    pos: int,
+) -> tuple[int, int] | None:
+    if paren_index is None:
+        return None
+    opens, pairs, parent_idx = paren_index
+    k = bisect_left(opens, pos) - 1
+    while k >= 0:
+        if pairs[k][1] > pos:
+            return pairs[k]
+        k = parent_idx[k]
+    return None
 
 
 def _merge_spans(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -257,23 +349,73 @@ def extract_explicit_preferences(
     for source in sources:
         if not source:
             continue
-        for clause in _CLAUSE_SPLIT_RE.split(source):
-            if not clause.strip():
+        src_ascii = source.isascii()
+        src_lower = ""
+        if src_ascii:
+            src_lower = source.lower()
+            if (
+                "gender" not in src_lower
+                and "male" not in src_lower
+                and "speaker" not in src_lower
+            ):
                 continue
+        elif not _EXPLICIT_CANDIDATE_RE.search(source):
+            continue
+        has_split = "." in source or "," in source or ";" in source or "\n" in source
+        clauses = _CLAUSE_SPLIT_RE.split(source) if has_split else (source,)
+        for clause in clauses:
+            if not clause:
+                continue
+            if has_split:
+                is_ascii = clause.isascii()
+                clause_lower = clause.lower() if is_ascii else ""
+            else:
+                is_ascii = src_ascii
+                clause_lower = src_lower
+            if is_ascii:
+                possible_terms: set[str] | None = set()
+                if "gender" not in allowed and "gender" in clause_lower:
+                    possible_terms.add("gender")
+                if "male" not in allowed and "male" in clause_lower:
+                    possible_terms.add("male")
+                if "female" not in allowed and "female" in clause_lower:
+                    possible_terms.add("female")
+                if (
+                    "native speaker" not in allowed
+                    and "native" in clause_lower
+                    and "speaker" in clause_lower
+                ):
+                    possible_terms.add("native speaker")
+                if not possible_terms:
+                    continue
+            else:
+                if not clause.strip() or not _EXPLICIT_CANDIDATE_RE.search(clause):
+                    continue
+                possible_terms = None
             clause_len = len(clause)
             neg_checked = False
             first_neg_end: int | None = None
             enclosing_checked = False
-            enclosing: list[tuple[int, int] | None] | None = None
+            paren_index: tuple[list[int], list[tuple[int, int]], list[int]] | None = None
             full_clause_categories: set[frozenset[str]] = set()
             spans_by_category: dict[frozenset[str], list[tuple[int, int]]] = {}
-            for pattern, allowed_category, scope in _EXPLICIT_PATTERNS_BY_CATEGORY:
+            for pat_idx, (pattern, allowed_category, scope) in enumerate(
+                _EXPLICIT_PATTERNS_BY_CATEGORY
+            ):
                 if allowed_category.issubset(allowed) or allowed_category in full_clause_categories:
                     continue
+                if possible_terms is not None:
+                    if not (allowed_category & possible_terms):
+                        continue
+                    if not _explicit_pattern_possible(pat_idx, clause, clause_lower):
+                        continue
                 for tmatch in pattern.finditer(clause):
                     if not neg_checked:
-                        neg_match = _NEGATION_RE.search(clause)
-                        first_neg_end = neg_match.end() if neg_match else None
+                        if not is_ascii or any(
+                            hint in clause_lower for hint in _ASCII_NEGATION_HINTS
+                        ):
+                            neg_match = _NEGATION_RE.search(clause)
+                            first_neg_end = neg_match.end() if neg_match else None
                         neg_checked = True
                     tstart = tmatch.start()
                     if first_neg_end is not None and first_neg_end <= tstart:
@@ -281,9 +423,9 @@ def extract_explicit_preferences(
                     if _has_non_prefix_before(clause, tstart):
                         continue
                     if not enclosing_checked:
-                        enclosing = _parenthetical_enclosing_bounds(clause)
+                        paren_index = _build_parenthetical_index(clause)
                         enclosing_checked = True
-                    enclosing_pair = enclosing[tstart] if enclosing is not None else None
+                    enclosing_pair = _enclosing_pair_at(paren_index, tstart)
                     if enclosing_pair is not None:
                         open_idx, close_idx = enclosing_pair
                         if _POST_TRIGGER_NEGATION_RE.match(clause, tmatch.end(), close_idx):
@@ -324,6 +466,8 @@ def extract_explicit_preferences(
                 for term, term_pattern in _PROTECTED_PATTERNS:
                     if term not in allowed_category or term in allowed:
                         continue
+                    if possible_terms is not None and term not in possible_terms:
+                        continue
                     span_idx = 0
                     for term_match in term_pattern.finditer(clause, span_min, span_max):
                         abs_start = term_match.start()
@@ -355,7 +499,10 @@ def find_terms(
     matches = _raw_find_terms(text)
     if not matches or allowed_terms is None:
         return matches
-    allowed = normalize_explicit_preferences(allowed_terms)
+    if isinstance(allowed_terms, (set, frozenset)) and allowed_terms <= _PROTECTED_SET:
+        allowed = allowed_terms
+    else:
+        allowed = normalize_explicit_preferences(allowed_terms)
     if not allowed:
         return matches
     return [(term, kind) for term, kind in matches if term not in allowed]

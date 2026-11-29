@@ -179,6 +179,9 @@ def _unreachable_model(monkeypatch):
 
     monkeypatch.setattr("backend.app.llm.httpx.get", refuse)
     monkeypatch.setattr("backend.app.llm.httpx.post", refuse)
+    monkeypatch.setattr("agents.llm.AGENTS_ENV_PATH", Path("__nonexistent_agents_env__"))
+    monkeypatch.setattr("agents.llm.httpx.get", refuse)
+    monkeypatch.setattr("agents.llm.httpx.post", refuse)
 
 
 @pytest.fixture

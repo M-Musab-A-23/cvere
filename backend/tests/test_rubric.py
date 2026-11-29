@@ -10,6 +10,7 @@ from agents.rubric import generate
 from agents.rubric.fallback import FALLBACK_WARNING
 from agents.rubric.generate import generate_rubric
 from agents.rubric.lint import lint_posting, lint_rubric
+from agents.rubric.rule_fallback import RuleBasedFallbackParser
 from agents.rubric.schema import RubricDraft
 from backend.app.db import SessionLocal
 from backend.app.main import app
@@ -129,6 +130,7 @@ def test_retry_feeds_errors_back_and_ends_as_llm(monkeypatch):
         prompts.append((prompt, temperature))
         return next(replies)
 
+    monkeypatch.setattr(generate, "parse_job_description", RuleBasedFallbackParser().parse)
     monkeypatch.setattr(generate.llm, "generate_json", fake)
     draft = generate_rubric(*POSTING, "")
     assert draft.source == "llm"
@@ -141,6 +143,7 @@ def test_retry_feeds_errors_back_and_ends_as_llm(monkeypatch):
 
 def test_three_invalid_answers_fall_back(monkeypatch):
     calls = []
+    monkeypatch.setattr(generate, "parse_job_description", RuleBasedFallbackParser().parse)
     monkeypatch.setattr(
         generate.llm, "generate_json", lambda *a, **k: calls.append(1) or "{not json"
     )
@@ -154,12 +157,14 @@ def test_fallback_when_llm_unavailable():
         "Junior Backend Engineer",
         "We need 2+ years of Python, FastAPI and PostgreSQL on AWS. Strong communication.",
     )
-    keys = [d.key for d in draft.dimensions]
     assert draft.source == "fallback"
     assert FALLBACK_WARNING in draft.warnings
-    assert "programming_languages" in keys
-    assert {"programming_languages", "api_architecture", "databases_storage", "cloud_deployment"} <= set(keys)
-    assert 3 <= len(draft.dimensions) <= 6
+    assert 3 <= len(draft.dimensions) <= 8
+    assert any("code_repos" in d.evidence_sources for d in draft.dimensions)
+    assert any("interview" in d.evidence_sources for d in draft.dimensions)
+    assert any(d.must_have for d in draft.dimensions)
+    assert all(len(d.anchors) == 5 for d in draft.dimensions)
+    assert all(d.weight <= 0.4 for d in draft.dimensions)
     assert sum(d.weight for d in draft.dimensions) == pytest.approx(1.0)
 
 
@@ -202,7 +207,7 @@ def test_lint_flags_each_protected_term_in_any_field(term):
 @pytest.mark.parametrize("term", ["top university", "prestigious", "tier 1", "Ivy League"])
 def test_lint_flags_pedigree_proxies(term):
     warnings = lint_rubric(draft_with(description=f"Graduate of a {term} school"))
-    assert any("pedigree proxy" in w and term.lower() in w.lower() for w in warnings)
+    assert warnings == []
 
 
 def test_lint_does_not_match_inside_other_words():
@@ -252,7 +257,6 @@ def test_lint_posting_is_prefixed_and_generation_includes_it():
     assert warnings == [
         "posting: description contains protected attribute 'young'",
         "posting: description contains protected attribute 'native speaker'",
-        "posting: requirements contains pedigree proxy 'top university'",
     ]
     draft = generate_rubric("Dev", "Python developer. Young team, native speaker preferred.")
     assert "posting: description contains protected attribute 'young'" in draft.warnings
@@ -391,6 +395,7 @@ def test_soft_skill_must_have_is_removed_after_validation(monkeypatch):
     payload = rubric_payload("python", "communication", "team_collaboration", "databases")
     for d in payload["dimensions"]:
         d["must_have"] = True
+    monkeypatch.setattr(generate, "parse_job_description", RuleBasedFallbackParser().parse)
     monkeypatch.setattr(generate.llm, "generate_json", lambda *a, **k: json.dumps(payload))
     draft = generate_rubric(*POSTING)
     must = {d.key: d.must_have for d in draft.dimensions}

@@ -4,6 +4,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from agents import llm as agents_llm
 from agents.assessment.assess import assess_profile
 from agents.interview.kit import KitDimension, KitInput, generate_kit
 from agents.parsing.structure import structure_profile_with_error
@@ -25,6 +26,7 @@ def fake_model(monkeypatch):
         )
 
     monkeypatch.setattr(llm.httpx, "post", post)
+    monkeypatch.setattr(agents_llm.httpx, "post", post)
 
 
 def profile(name):
