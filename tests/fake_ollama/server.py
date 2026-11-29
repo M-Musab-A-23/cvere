@@ -33,6 +33,7 @@ EMBEDDING_SIZE = 16
 
 # The first words of each agent's system prompt (agents/*/prompt*.py, structure.py, kit.py).
 KINDS = {
+    "You are an expert hiring rubric designer": "rubric",
     "You design hiring rubrics": "rubric",
     "You extract structured data from a CV": "cv",
     "You judge whether the claims": "checklist",
