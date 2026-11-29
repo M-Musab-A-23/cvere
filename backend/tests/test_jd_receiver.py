@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+
 import docx
 from fpdf import FPDF
 
@@ -19,24 +20,40 @@ from agents.rubric.receiver import receive_job_description
 
 class TestJobDescriptionReceiver:
     def test_clean_title(self):
-        assert clean_title("[Remote] Senior Backend Engineer (Full-Time)") == "Senior Backend Engineer"
+        assert (
+            clean_title("[Remote] Senior Backend Engineer (Full-Time)") == "Senior Backend Engineer"
+        )
         assert clean_title("DevOps Engineer - Remote / Hybrid - Req-9812") == "DevOps Engineer"
         assert clean_title("Assistant Professor in CS") == "Assistant Professor in CS"
 
     def test_experience_extraction_patterns(self):
-        min_y, max_y, _, _ = extract_experience_years("Requires 5+ years of software engineering experience.")
+        min_y, max_y, _, _ = extract_experience_years(
+            "Requires 5+ years of software engineering experience."
+        )
         assert (min_y, max_y) == (5, None)
 
-        min_y, max_y, _, _ = extract_experience_years("Looking for 3-5 years of industry experience.")
+        min_y, max_y, _, _ = extract_experience_years(
+            "Looking for 3-5 years of industry experience."
+        )
         assert (min_y, max_y) == (3, 5)
 
-        min_y, max_y, _, _ = extract_experience_years("Minimum 7 years leading infrastructure teams.")
+        min_y, max_y, _, _ = extract_experience_years(
+            "Minimum 7 years leading infrastructure teams."
+        )
         assert min_y == 7
 
     def test_degree_extraction(self):
-        assert extract_degree_requirement("Candidates must hold a PhD in Computer Science.")[0] == "PhD"
-        assert extract_degree_requirement("Master's degree or equivalent required.")[0] == "Master's"
-        assert extract_degree_requirement("Requires a Bachelor's degree in Engineering.")[0] == "Bachelor's"
+        assert (
+            extract_degree_requirement("Candidates must hold a PhD in Computer Science.")[0]
+            == "PhD"
+        )
+        assert (
+            extract_degree_requirement("Master's degree or equivalent required.")[0] == "Master's"
+        )
+        assert (
+            extract_degree_requirement("Requires a Bachelor's degree in Engineering.")[0]
+            == "Bachelor's"
+        )
         assert extract_degree_requirement("No formal degree required.")[0] is None
 
     def test_seniority_detection(self):

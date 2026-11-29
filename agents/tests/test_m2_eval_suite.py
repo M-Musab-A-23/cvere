@@ -36,10 +36,7 @@ def _make_dim(
         weight=weight,
         must_have=must_have,
         evidence_sources=evidence_sources or ["cv"],
-        anchors=[
-            ScoringAnchor(level=lvl, description=GENERIC_ANCHORS[lvl])
-            for lvl in range(1, 6)
-        ],
+        anchors=[ScoringAnchor(level=lvl, description=GENERIC_ANCHORS[lvl]) for lvl in range(1, 6)],
     )
 
 
@@ -319,9 +316,7 @@ def test_eval_scraped_onet_stratified_sampler_and_eeo_check(
                 "description_text": (
                     "Build scalable Python REST APIs and PostgreSQL schemas. "
                     "Requirements:\n- 3+ years Python and SQL\n- Docker and Kubernetes\n"
-                    "- Unit testing and CI/CD pipelines."
-                    + (" " * 180)
-                    + eeo_footer
+                    "- Unit testing and CI/CD pipelines." + (" " * 180) + eeo_footer
                 ),
             },
             "classification": {"role": "Software Engineer", "match_confidence": "high"},

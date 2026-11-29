@@ -55,7 +55,7 @@ class BoilerplateStripper:
     )
 
     _PERK_LINE = re.compile(
-        r"^\s*(?:[-*•–—]|\d+[\.)])\s+.*?(?:401\s*\(?k\)?|health(?:care)?\s+insurance|"
+        r"^\s*(?:[-*\u2022–—]|\d+[\.)])\s+.*?(?:401\s*\(?k\)?|health(?:care)?\s+insurance|"
         r"medical,\s*dental|(?:dental|vision)\s+(?:insurance|coverage|plan|benefits?)|"
         r"unlimited\s+pto|paid\s+time\s+off|parental\s+leave|wellness\s+stipend|gym\s+membership|"
         r"annual\s+bonus|equity\s+package|stock\s+options|commuter\s+benefits).*$",

@@ -30,8 +30,7 @@ from agents.rubric.schema import (
 
 DEVOPS_POSTING = (
     "Senior DevOps Engineer",
-    "Manage our Kubernetes clusters, Terraform IaC, AWS cloud infrastructure, "
-    "and CI/CD pipelines.",
+    "Manage our Kubernetes clusters, Terraform IaC, AWS cloud infrastructure, and CI/CD pipelines.",
 )
 
 PROFESSOR_POSTING = (
@@ -71,6 +70,7 @@ VAGUE_POSTING = ("General Helper", "Assist with general tasks around the facilit
 # Prompt tests
 # ---------------------------------------------------------------------------
 
+
 class TestPromptGeneration:
     def test_build_prompt_basic(self):
         prompt = build_prompt("Backend Engineer", "Build REST APIs.", "Python required.")
@@ -104,11 +104,10 @@ class TestPromptGeneration:
 # Fallback Rubric tests
 # ---------------------------------------------------------------------------
 
+
 class TestFallbackRubric:
     def _combined_text(self, rubric: RubricDraft) -> str:
-        return " ".join(
-            f"{d.key} {d.name} {d.description}".lower() for d in rubric.dimensions
-        )
+        return " ".join(f"{d.key} {d.name} {d.description}".lower() for d in rubric.dimensions)
 
     def test_academic_fallback(self):
         rubric = fallback_rubric(*PROFESSOR_POSTING)
@@ -221,6 +220,7 @@ class TestFallbackRubric:
 # ---------------------------------------------------------------------------
 # Constraint Enforcement tests
 # ---------------------------------------------------------------------------
+
 
 class TestConstraintEnforcement:
     def test_strip_soft_skills(self):

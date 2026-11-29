@@ -188,10 +188,13 @@ def test_explicit_recruiter_role_preferences_suppressed_while_unrequested_flagge
 
 def test_language_requirements_and_negative_guardrails():
     # Job-relevant language proficiency without protected term emits zero warnings natively
-    assert lint_posting(
-        "Remote Support Specialist",
-        "Remote job requiring good English and clear written communication.",
-    ) == []
+    assert (
+        lint_posting(
+            "Remote Support Specialist",
+            "Remote job requiring good English and clear written communication.",
+        )
+        == []
+    )
     assert lint_rubric(_draft_with(description="Demonstrates good English proficiency.")) == []
 
     # Explicit language requirement suppresses native speaker warning
@@ -409,16 +412,14 @@ def test_negated_explicit_preferences_warn_while_mixed_non_negated_suppress():
 
     # Mixed polarity inside one clause: female suppressed, negated male still flagged
     mixed_warnings = lint_posting("Role", "Recruiter preference: Female and not Male")
-    assert mixed_warnings == [
-        "posting: description contains protected attribute 'male'"
-    ]
+    assert mixed_warnings == ["posting: description contains protected attribute 'male'"]
 
 
 def test_parenthetical_triggers_do_not_leak_and_clause_negations_warn():
     # Parenthetical tags remain prefix-scoped and never leak to trailing terms
-    assert extract_explicit_preferences(
-        description="Female (recruiter preference) and Male"
-    ) == {"female"}
+    assert extract_explicit_preferences(description="Female (recruiter preference) and Male") == {
+        "female"
+    }
     assert lint_posting("Role", "Female (recruiter preference) and Male") == [
         "posting: description contains protected attribute 'male'"
     ]
@@ -531,9 +532,10 @@ def test_parenthetical_containment_blocks_scope_leaks_across_all_patterns():
     assert extract_explicit_preferences(
         description="Applicant (role preference: Female) and (role preference: Male)"
     ) == {"female", "male"}
-    assert lint_posting(
-        "Role", "Applicant (role preference: Female) and (role preference: Male)"
-    ) == []
+    assert (
+        lint_posting("Role", "Applicant (role preference: Female) and (role preference: Male)")
+        == []
+    )
 
     assert extract_explicit_preferences(
         description="Applicant (Female (recruiter preference) and Male) and Gender"
@@ -554,4 +556,3 @@ def test_parenthetical_containment_blocks_scope_leaks_across_all_patterns():
             "posting: description contains protected attribute 'male'",
             "posting: description contains protected attribute 'female'",
         ], post_neg
-

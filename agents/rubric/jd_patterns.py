@@ -29,18 +29,27 @@ SENIORITY_PATTERNS = [
 ]
 
 SECTION_HEADERS = [
-    ("responsibilities", re.compile(
-        r"(?:^|\n)\s*(?:###?\s*)?(?:responsibilities|what\s+you(?:'ll|\s+will)\s+(?:do|work\s+on)|the\s+role|(?:core\s+)?duties|key\s+tasks|accountabilities)[:\s]*",
-        re.I,
-    )),
-    ("minimum_qualifications", re.compile(
-        r"(?:^|\n)\s*(?:###?\s*)?(?:minimum\s+qualifications|basic\s+qualifications|minimum\s+requirements|required\s+background|mandatory\s+credentials|qualifications|requirements|what\s+you(?:'ll|\s+need)\s+to\s+have|what\s+you(?:'ll|\s+will)\s+bring|must[-\s]?haves?|who\s+you\s+are|required\s+skills)[:\s]*",
-        re.I,
-    )),
-    ("preferred_qualifications", re.compile(
-        r"(?:^|\n)\s*(?:###?\s*)?(?:preferred\s+qualifications|preferred\s+experience|preferred\s+skills|desirable(?:\s+qualifications)?|nice\s+to\s+have|bonus\s+points?|plus(?:es)?|even\s+better\s+if|additional\s+assets|additional\s+qualifications)[:\s]*",
-        re.I,
-    )),
+    (
+        "responsibilities",
+        re.compile(
+            r"(?:^|\n)\s*(?:###?\s*)?(?:responsibilities|what\s+you(?:'ll|\s+will)\s+(?:do|work\s+on)|the\s+role|(?:core\s+)?duties|key\s+tasks|accountabilities)[:\s]*",
+            re.I,
+        ),
+    ),
+    (
+        "minimum_qualifications",
+        re.compile(
+            r"(?:^|\n)\s*(?:###?\s*)?(?:minimum\s+qualifications|basic\s+qualifications|minimum\s+requirements|required\s+background|mandatory\s+credentials|qualifications|requirements|what\s+you(?:'ll|\s+need)\s+to\s+have|what\s+you(?:'ll|\s+will)\s+bring|must[-\s]?haves?|who\s+you\s+are|required\s+skills)[:\s]*",
+            re.I,
+        ),
+    ),
+    (
+        "preferred_qualifications",
+        re.compile(
+            r"(?:^|\n)\s*(?:###?\s*)?(?:preferred\s+qualifications|preferred\s+experience|preferred\s+skills|desirable(?:\s+qualifications)?|nice\s+to\s+have|bonus\s+points?|plus(?:es)?|even\s+better\s+if|additional\s+assets|additional\s+qualifications)[:\s]*",
+            re.I,
+        ),
+    ),
 ]
 
 _INLINE_PREFERRED_RE = re.compile(
@@ -53,6 +62,7 @@ _INLINE_PREFERRED_RE = re.compile(
 def is_preferred_item(text: str) -> bool:
     """Return True if a requirement line explicitly marks itself as preferred/optional."""
     return bool(_INLINE_PREFERRED_RE.search(text))
+
 
 CERTIFICATION_PATTERNS = [
     re.compile(r"\b(aws\s+certified\s+[a-z\s]+|aws\s+certified)\b", re.I),
@@ -197,7 +207,7 @@ def extract_bullet_items(text: str) -> list[str]:
                 current = []
             continue
 
-        bullet_match = re.match(r"^(?:[-*•–—]|\d+[\.)])\s+(.+)$", line_str)
+        bullet_match = re.match(r"^(?:[-*\u2022–—]|\d+[\.)])\s+(.+)$", line_str)
         if bullet_match:
             if current:
                 bullets.append(" ".join(current))

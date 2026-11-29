@@ -34,10 +34,40 @@ from agents.rubric.receiver import receive_job_description
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "jd_parser_labelled.json"
 
 _STOPWORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "into",
-    "is", "of", "on", "or", "the", "to", "with", "using", "experience", "knowledge",
-    "skills", "proficiency", "strong", "ability", "working", "required", "preferred",
-    "hands", "prior", "plus", "years", "year",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "for",
+    "from",
+    "in",
+    "into",
+    "is",
+    "of",
+    "on",
+    "or",
+    "the",
+    "to",
+    "with",
+    "using",
+    "experience",
+    "knowledge",
+    "skills",
+    "proficiency",
+    "strong",
+    "ability",
+    "working",
+    "required",
+    "preferred",
+    "hands",
+    "prior",
+    "plus",
+    "years",
+    "year",
 }
 
 
@@ -145,6 +175,7 @@ def evaluate_suite(
             server_retries=cfg.server_retries,
         )
     elif mode == "fallback":
+
         def _offline(*a, **kw):
             raise ConnectionRefusedError("Fallback-only benchmark mode")
 

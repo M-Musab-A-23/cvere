@@ -86,9 +86,7 @@ def _is_soft_skill_dim(key: str, name: str) -> bool:
         return False
     norm = "_".join(tokens)
     matched = [
-        term
-        for term in SOFT_SKILL_TERMS
-        if re.search(rf"(?:^|_){re.escape(term)}s?(?:_|$)", norm)
+        term for term in SOFT_SKILL_TERMS if re.search(rf"(?:^|_){re.escape(term)}s?(?:_|$)", norm)
     ]
     if not matched:
         return False

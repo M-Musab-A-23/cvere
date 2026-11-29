@@ -510,9 +510,7 @@ def test_generate_rubric_multimodal_docx_source(monkeypatch):
     assert draft.source == "fallback"
     assert MIN_DIMENSIONS <= len(draft.dimensions) <= MAX_DIMENSIONS
     assert abs(sum(d.weight for d in draft.dimensions) - 1.0) <= 1e-6
-    assert any(
-        "code_repos" in d.evidence_sources for d in draft.dimensions
-    )
+    assert any("code_repos" in d.evidence_sources for d in draft.dimensions)
 
 
 def test_fallback_sanitizes_gapped_native_speaker_and_protected_degree_cert():
@@ -712,10 +710,7 @@ def test_service_communication_soft_skill_stripped_while_tech_preserved(monkeypa
         "must_have removed from soft skill 'customer_service_communication_skills'"
         in stripped.warnings
     )
-    assert (
-        "must_have removed from soft skill 'client_service_communication'"
-        in stripped.warnings
-    )
+    assert "must_have removed from soft skill 'client_service_communication'" in stripped.warnings
     assert by_key["inter_service_communication"].must_have is True
     assert by_key["microservice_communication"].must_have is True
     assert by_key["service_mesh_communication"].must_have is True

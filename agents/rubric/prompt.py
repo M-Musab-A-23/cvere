@@ -89,8 +89,7 @@ EXAMPLE = json.dumps(
                     {
                         "level": 3,
                         "description": (
-                            "Designed normalized multi-table schemas and joins for an "
-                            "application."
+                            "Designed normalized multi-table schemas and joins for an application."
                         ),
                     },
                     {

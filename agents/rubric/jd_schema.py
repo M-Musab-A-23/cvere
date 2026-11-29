@@ -223,9 +223,7 @@ class ParsedJobDescription(BaseModel):
     def _finalize_and_validate(self, info: ValidationInfo) -> ParsedJobDescription:
         ctx = info.context or {}
         source_text = (
-            ctx.get("source_text")
-            if isinstance(ctx.get("source_text"), str)
-            else self.source_text
+            ctx.get("source_text") if isinstance(ctx.get("source_text"), str) else self.source_text
         )
         title_override = ctx.get("title_override")
 

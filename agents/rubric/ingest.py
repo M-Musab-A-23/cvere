@@ -17,7 +17,7 @@ except ImportError:
 
 
 class DocumentExtractor:
-    """Extract raw text from bytes, streams, file paths, or plain strings."""
+    """Extract raw text from bytes, Path objects, or plain strings."""
 
     @staticmethod
     def extract_from_pdf(source: io.BytesIO | bytes | bytearray | str | Path) -> str:
@@ -70,23 +70,21 @@ class DocumentExtractor:
                 return cls.extract_from_pdf(source)
             if source.startswith(b"PK\x03\x04"):
                 return cls.extract_from_docx(source)
+            ext = Path(filename).suffix.lower() if filename else ""
+            if ext == ".pdf":
+                return cls.extract_from_pdf(source)
+            if ext in (".docx", ".doc"):
+                return cls.extract_from_docx(source)
             return bytes(source).decode("utf-8", errors="replace")
 
-        if isinstance(source, Path) or (isinstance(source, str) and Path(source).is_file()):
-            path = Path(source)
+        if isinstance(source, Path):
+            path = source
             ext = path.suffix.lower()
             if ext == ".pdf":
                 return cls.extract_from_pdf(path)
             if ext in (".docx", ".doc"):
                 return cls.extract_from_docx(path)
             return path.read_text(encoding="utf-8", errors="replace")
-
-        if filename:
-            ext = Path(filename).suffix.lower()
-            if ext == ".pdf":
-                return cls.extract_from_pdf(source)
-            if ext in (".docx", ".doc"):
-                return cls.extract_from_docx(source)
 
         return str(source)
 

@@ -152,13 +152,15 @@ def check_faithfulness(parsed: ParsedJobDescription, source_text: str) -> Faithf
         if clean_slice == clean_quote or clean_quote in clean_slice or clean_slice in clean_quote:
             report.grounded_items += 1
         else:
-            report.unaligned_spans.append({
-                "item": item_type,
-                "expected_quote": quote,
-                "actual_slice": actual_slice,
-                "span": [s, e],
-                "reason": "Span text does not match expected quote",
-            })
+            report.unaligned_spans.append(
+                {
+                    "item": item_type,
+                    "expected_quote": quote,
+                    "actual_slice": actual_slice,
+                    "span": [s, e],
+                    "reason": "Span text does not match expected quote",
+                }
+            )
 
     report.faithfulness_score = round(report.grounded_items / report.total_items_checked, 3)
     report.is_faithful = report.faithfulness_score >= FAITHFULNESS_THRESHOLD

@@ -15,7 +15,7 @@ from .jd_patterns import (
 )
 from .jd_schema import ExtractedItem, ParsedJobDescription
 
-_BULLET_RE = re.compile(r"(?:^|\n)\s*(?:[-*•–—]|\d+[\.)])\s+(.+)")
+_BULLET_RE = re.compile(r"(?:^|\n)\s*(?:[-*\u2022–—]|\d+[\.)])\s+(.+)")
 
 
 class RuleBasedFallbackParser:
