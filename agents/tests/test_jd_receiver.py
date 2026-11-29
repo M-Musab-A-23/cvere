@@ -96,3 +96,26 @@ def test_receiver_exposes_both_raw_and_clean_text_and_splits_sections():
     assert len(received.responsibilities) >= 2
     assert any("PyTorch" in item for item in received.minimum_requirements)
     assert any("TensorRT" in item or "PhD" in item for item in received.preferred_requirements)
+
+
+def test_strip_boilerplate_catches_company_about_benefits_and_diversity_eeo():
+    text = (
+        "Staff Software Engineer\n\n"
+        "What we look for:\n"
+        "- 7+ years of Java or Scala backend engineering.\n\n"
+        "About Databricks\n\n"
+        "Databricks is a Data + AI company serving enterprise teams worldwide.\n\n"
+        "Benefits\n\n"
+        "Comprehensive benefits package in your region.\n\n"
+        "Our Commitment to Diversity and Inclusion\n\n"
+        "Individuals looking for employment are considered without regard to age, "
+        "disability, ethnicity, or marital status.\n\n"
+        "Compliance\n"
+        "Export control notice applies.\n"
+    )
+    cleaned, overview = strip_boilerplate(text)
+    assert "Java or Scala backend engineering" in cleaned
+    assert "without regard to age" not in cleaned
+    assert "marital status" not in cleaned
+    assert "Data + AI company" in overview
+    assert "Comprehensive benefits package" not in cleaned
