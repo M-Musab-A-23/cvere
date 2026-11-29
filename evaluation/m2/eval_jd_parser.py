@@ -23,7 +23,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from agents.llm import get_config, make_ollama_callable
 from agents.rubric import parser as parser_mod
@@ -41,13 +41,13 @@ _STOPWORDS = {
 }
 
 
-def _tokens(text: str) -> Set[str]:
+def _tokens(text: str) -> set[str]:
     words = re.findall(r"[a-z0-9+#./-]+", text.lower())
     return {w.strip("./-") for w in words if len(w) >= 2 and w not in _STOPWORDS}
 
 
 def _item_matches(pred: str, gold: str) -> bool:
-    """True if predicted item semantically matches gold item (>= 0.45 token overlap or high containment)."""
+    """True if predicted item semantically matches gold item."""
     p_low = " ".join(pred.lower().split())
     g_low = " ".join(gold.lower().split())
     if p_low == g_low or p_low in g_low or g_low in p_low:
@@ -62,14 +62,14 @@ def _item_matches(pred: str, gold: str) -> bool:
     return jaccard >= 0.35 or containment >= 0.60
 
 
-def _bipartite_prf(preds: List[str], golds: List[str]) -> Tuple[int, float, float, float]:
+def _bipartite_prf(preds: list[str], golds: list[str]) -> tuple[int, float, float, float]:
     """Greedy 1-to-1 matching to compute (tp, precision, recall, f1)."""
     if not preds and not golds:
         return 0, 1.0, 1.0, 1.0
     if not preds or not golds:
         return 0, 0.0, 0.0, 0.0
 
-    matched_gold: Set[int] = set()
+    matched_gold: set[int] = set()
     tp = 0
     for pred in preds:
         for gi, gold in enumerate(golds):
@@ -84,7 +84,7 @@ def _bipartite_prf(preds: List[str], golds: List[str]) -> Tuple[int, float, floa
     return tp, round(prec, 4), round(rec, 4), round(f1, 4)
 
 
-def _count_cross_matches(preds: List[str], other_golds: List[str]) -> int:
+def _count_cross_matches(preds: list[str], other_golds: list[str]) -> int:
     return sum(1 for p in preds if any(_item_matches(p, g) for g in other_golds))
 
 
@@ -109,18 +109,18 @@ class JDEvalResult:
     degree_ok: bool = False
     seniority_ok: bool = False
     faithfulness: float = 0.0
-    error: Optional[str] = None
-    notes: List[str] = field(default_factory=list)
+    error: str | None = None
+    notes: list[str] = field(default_factory=list)
 
 
 def evaluate_suite(
     mode: str = "ollama",
-    model: Optional[str] = None,
-    base_url: Optional[str] = None,
-    out_dir: Optional[Path] = None,
-    limit: Optional[int] = None,
-    jd_ids: Optional[List[str]] = None,
-) -> Dict[str, Any]:
+    model: str | None = None,
+    base_url: str | None = None,
+    out_dir: Path | None = None,
+    limit: int | None = None,
+    jd_ids: list[str] | None = None,
+) -> dict[str, Any]:
     jds = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     if jd_ids:
         wanted = set(jd_ids)
@@ -152,7 +152,7 @@ def evaluate_suite(
     else:
         raise ValueError(f"Unsupported mode: {mode!r}")
 
-    results: List[JDEvalResult] = []
+    results: list[JDEvalResult] = []
     try:
         for jd in jds:
             jd_id = jd["id"]
@@ -174,12 +174,22 @@ def evaluate_suite(
                 pred_pref = [x.raw_quote or x.text for x in parsed.preferred_qualifications]
                 pred_resp = [x.raw_quote or x.text for x in parsed.responsibilities]
 
-                _, res.req_p, res.req_r, res.req_f1 = _bipartite_prf(pred_req, gt["minimum_qualifications"])
-                _, res.pref_p, res.pref_r, res.pref_f1 = _bipartite_prf(pred_pref, gt["preferred_qualifications"])
-                _, res.resp_p, res.resp_r, res.resp_f1 = _bipartite_prf(pred_resp, gt["responsibilities"])
+                _, res.req_p, res.req_r, res.req_f1 = _bipartite_prf(
+                    pred_req, gt["minimum_qualifications"]
+                )
+                _, res.pref_p, res.pref_r, res.pref_f1 = _bipartite_prf(
+                    pred_pref, gt["preferred_qualifications"]
+                )
+                _, res.resp_p, res.resp_r, res.resp_f1 = _bipartite_prf(
+                    pred_resp, gt["responsibilities"]
+                )
 
-                res.pref_leaked_into_req = _count_cross_matches(pred_req, gt["preferred_qualifications"])
-                res.req_demoted_to_pref = _count_cross_matches(pred_pref, gt["minimum_qualifications"])
+                res.pref_leaked_into_req = _count_cross_matches(
+                    pred_req, gt["preferred_qualifications"]
+                )
+                res.req_demoted_to_pref = _count_cross_matches(
+                    pred_pref, gt["minimum_qualifications"]
+                )
 
                 res.min_years_ok = parsed.experience_requirement.min_years == gt["min_years"]
                 res.degree_ok = parsed.degree_requirement.level == gt["degree_level"]
@@ -192,17 +202,18 @@ def evaluate_suite(
             print(
                 f" req_F1={res.req_f1:.2f} pref_F1={res.pref_f1:.2f} "
                 f"resp_F1={res.resp_f1:.2f} faith={res.faithfulness:.2f} "
-                f"leak={res.pref_leaked_into_req} demote={res.req_demoted_to_pref} [{res.elapsed_s:.1f}s]"
+                f"leak={res.pref_leaked_into_req} demote={res.req_demoted_to_pref} "
+                f"[{res.elapsed_s:.1f}s]"
             )
     finally:
         parser_mod.llm.generate_json = orig_generate
 
-    def avg(vals: List[float]) -> float:
+    def avg(vals: list[float]) -> float:
         return round(sum(vals) / len(vals), 4) if vals else 0.0
 
     n = len(results)
     denom = n if n > 0 else 1
-    summary: Dict[str, Any] = {
+    summary: dict[str, Any] = {
         "mode": mode,
         "model": resolved_model if mode == "ollama" else "rule_based_fallback",
     }
@@ -219,7 +230,12 @@ def evaluate_suite(
             "preferred_f1": avg([r.pref_f1 for r in results]),
             "responsibilities_f1": avg([r.resp_f1 for r in results]),
             "macro_field_f1": round(
-                (avg([r.req_f1 for r in results]) + avg([r.pref_f1 for r in results]) + avg([r.resp_f1 for r in results])) / 3.0,
+                (
+                    avg([r.req_f1 for r in results])
+                    + avg([r.pref_f1 for r in results])
+                    + avg([r.resp_f1 for r in results])
+                )
+                / 3.0,
                 4,
             ),
             "total_pref_leaked_into_req": sum(r.pref_leaked_into_req for r in results),
@@ -251,18 +267,31 @@ def evaluate_suite(
     return summary
 
 
-def _render_md(summary: Dict[str, Any], results: List[JDEvalResult]) -> str:
+def _render_md(summary: dict[str, Any], results: list[JDEvalResult]) -> str:
+    req_f1 = summary["required_f1"]
+    req_p = summary["required_precision"]
+    req_r = summary["required_recall"]
+    pref_f1 = summary["preferred_f1"]
+    pref_p = summary["preferred_precision"]
+    pref_r = summary["preferred_recall"]
     lines = [
         "# JD Parser Field-Level F1 Evaluation",
         "",
-        f"**Mode:** `{summary['mode']}`  |  **Model:** `{summary['model']}`  |  **JDs:** {summary['n_jds']}",
+        (
+            f"**Mode:** `{summary['mode']}`  |  "
+            f"**Model:** `{summary['model']}`  |  "
+            f"**JDs:** {summary['n_jds']}"
+        ),
         "",
         "## Aggregate Field-Level Metrics",
         "",
         "| Metric | Score |",
         "|---|---|",
-        f"| Required (`minimum_qualifications`) F1 | {summary['required_f1']:.1%} (P={summary['required_precision']:.1%}, R={summary['required_recall']:.1%}) |",
-        f"| Preferred (`preferred_qualifications`) F1 | {summary['preferred_f1']:.1%} (P={summary['preferred_precision']:.1%}, R={summary['preferred_recall']:.1%}) |",
+        f"| Required (`minimum_qualifications`) F1 | {req_f1:.1%} (P={req_p:.1%}, R={req_r:.1%}) |",
+        (
+            "| Preferred (`preferred_qualifications`) F1 | "
+            f"{pref_f1:.1%} (P={pref_p:.1%}, R={pref_r:.1%}) |"
+        ),
         f"| Responsibilities F1 | {summary['responsibilities_f1']:.1%} |",
         f"| Macro Field F1 | {summary['macro_field_f1']:.1%} |",
         f"| Preferred Leaked into Required | {summary['total_pref_leaked_into_req']} |",
@@ -275,13 +304,17 @@ def _render_md(summary: Dict[str, Any], results: List[JDEvalResult]) -> str:
         "",
         "## Per-JD Detail",
         "",
-        "| JD ID | Method | Att | Req F1 | Pref F1 | Resp F1 | Leak | Demote | Years | Deg | Faith |",
+        (
+            "| JD ID | Method | Att | Req F1 | Pref F1 | Resp F1 | "
+            "Leak | Demote | Years | Deg | Faith |"
+        ),
         "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in results:
         lines.append(
-            f"| {r.jd_id} | {r.method} | {r.attempts} | {r.req_f1:.2f} | {r.pref_f1:.2f} | {r.resp_f1:.2f} | "
-            f"{r.pref_leaked_into_req} | {r.req_demoted_to_pref} | {r.min_years_ok} | {r.degree_ok} | {r.faithfulness:.2f} |"
+            f"| {r.jd_id} | {r.method} | {r.attempts} | {r.req_f1:.2f} | {r.pref_f1:.2f} | "
+            f"{r.resp_f1:.2f} | {r.pref_leaked_into_req} | {r.req_demoted_to_pref} | "
+            f"{r.min_years_ok} | {r.degree_ok} | {r.faithfulness:.2f} |"
         )
     return "\n".join(lines)
 
