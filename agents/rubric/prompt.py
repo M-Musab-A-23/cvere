@@ -172,22 +172,28 @@ the core requirements and responsibilities of the role.
    - "name": concise human-readable dimension title
    - "description": clear 1-sentence evaluation scope
    - "weight": positive float; weights across all dimensions must be balanced \
-(target <= {MAX_WEIGHT} per dimension when 3 or more dimensions exist) and sum to 1.0
+(keep every weight <= {MAX_WEIGHT} when 3 or more dimensions exist, e.g. 0.35 / 0.35 / 0.30 \
+on 3 dimensions) and sum to 1.0
    - "must_have": boolean; use at most {MAX_MUST_HAVE} must_have=true dimensions total, focused \
-on non-negotiable prerequisites. Generic soft skills (communication, teamwork, collaboration, \
+on non-negotiable prerequisites. When a mandatory degree or years-of-experience prerequisite \
+is present, include it as a dedicated prerequisite dimension (and avoid dropping required \
+academic credentials). Generic soft skills (communication, teamwork, collaboration, \
 attitude, soft_skill) must NEVER be must_have (never must_have).
    - "evidence_sources": non-empty list chosen strictly from \
 ["cv", "links", "code_repos", "publications", "certifications", "interview"] matching how the \
 skill is actually verified (use "publications" for academic/research papers or grants, \
 "code_repos" for software/engineering/ML/infra code, "certifications" for licenses or \
-credentials, "interview" for teaching/communication/spoken language, "links" for portfolios \
-or demos).
+credentials, "interview" for teaching/lecturing/advising/communication/spoken language, \
+"links" for portfolios or demos). If duties involve teaching, lecturing, or advising, include \
+a teaching/pedagogy dimension with "interview" in evidence_sources.
    - "anchors": list of exactly 5 objects with integer "level" (1, 2, 3, 4, 5) and concrete \
 "description".
-3. Observable anchors: every anchor description MUST cite concrete, observable, verifiable \
-evidence (years, artifacts, deliverables, publications, systems, licenses, audits, or \
-behaviors). NEVER rely on solo vague adjectives such as "good", "excellent", "strong", \
-"proficient", "familiar", "knowledge of", "understanding of", or "experience with".
+3. Observable anchors: every anchor description (levels 1 to 5) MUST cite concrete, verifiable \
+deliverables or metrics using action/artifact terms (e.g., "built", "deployed", "maintained", \
+"published", "tested", "architected", "pipeline", "repository", "cluster", "journal", \
+"conference", "certification", "years"). STRICTLY FORBIDDEN words/phrases in anchors: \
+"good", "excellent", "strong", "proficient", "familiar", "knowledge of", "understanding of", \
+"experience with".
 4. Zero university-prestige bias: NEVER reward or require "top university", "Ivy League", \
 "tier 1", or institution prestige.
 5. Protected-attribute neutrality: NEVER include age, gender, marital status, religion, \
@@ -232,8 +238,13 @@ def _format_parsed_sections(
     deg = parsed.degree_requirement
     if deg.level:
         field_part = f" in {deg.field_of_study}" if deg.field_of_study else ""
-        req_kind = "mandatory" if deg.is_mandatory else "preferred"
-        lines.append(f"Degree Requirement ({req_kind}): {deg.level}{field_part}")
+        if deg.is_mandatory:
+            lines.append(
+                f"Degree Requirement (MANDATORY prerequisite -> include in rubric): "
+                f"{deg.level}{field_part}"
+            )
+        else:
+            lines.append(f"Degree Requirement (preferred): {deg.level}{field_part}")
 
     exp = parsed.experience_requirement
     if exp.min_years is not None or exp.max_years is not None or exp.raw_quote:

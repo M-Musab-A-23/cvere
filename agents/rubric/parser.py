@@ -46,6 +46,8 @@ screen notices).
 candidate's duties.
 4. Use JSON null (not "null") when experience years or degree level are not stated.
 5. Do not invent details not present in the input text.
+6. Keep each array concise (at most 8 core, non-redundant items per section) and copy exact \
+single-sentence or bullet "raw_quote" substrings so the JSON stays compact and well-formed.
 
 Return ONLY a valid JSON object matching this schema:
 {

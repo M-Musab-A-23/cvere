@@ -12,35 +12,44 @@ class BoilerplateStripper:
         r"(?:\n\s*(?:###?\s*)?(?:the\s+role|responsibilities|what\s+you(?:'ll|\s+will)\s+(?:do|work\s+on)|"
         r"(?:core\s+)?duties|key\s+tasks|accountabilities|minimum\s+qualifications|basic\s+qualifications|"
         r"(?:minimum\s+)?requirements|qualifications|required\s+background|mandatory\s+credentials|"
-        r"what\s+you(?:'ll|\s+will)\s+bring|must[-\s]?haves?|who\s+you\s+are|preferred(?:\s+\w+)?|"
+        r"what\s+(?:you(?:'ll|\s+will)\s+bring|we\s+look\s+for)|must[-\s]?haves?|who\s+you\s+are|preferred(?:\s+\w+)?|"
         r"nice\s+to\s+have|bonus\s+points?|pluses|desirable(?:\s+\w+)?|even\s+better\s+if|"
         r"additional\s+assets|what\s+we\s+offer|perks\s*&?\s*benefits|benefits(?:\s*&?\s*perks)?|"
-        r"salary\s+range|equal\s+opportunity\s+employer|how\s+to\s+apply|about\s+us)\s*:?|\Z)"
+        r"salary\s+range|equal\s+(?:employment\s+)?opportunity(?:\s+employer)?|"
+        r"our\s+commitment\s+to\s+diversity(?:\s+and\s+inclusion)?|compliance|how\s+to\s+apply|about\s+us)\s*:?|\Z)"
     )
 
     _ABOUT_SECTION = re.compile(
-        r"(?:^|\n)\s*(?:###?\s*)?(?:about\s+us|about\s+the\s+company|who\s+we\s+are|company\s+overview)[:\s]*"
+        r"(?:^|\n)\s*(?:###?\s*)?(?:about\s+(?:us|the\s+company|[a-z0-9][a-z0-9&.\-]{1,25})|who\s+we\s+are|company\s+overview)\s*[:\n]+"
         rf"(.*?)(?={_SECTION_BOUNDARY})",
         re.I | re.S,
     )
 
     _EEO_PATTERNS = [
         re.compile(
-            r"(?:equal\s+opportunity\s+employer|eeo\b|affirmative\s+action|without\s+regard\s+to\s+race|"
-            r"all\s+qualified\s+applicants\s+will\s+receive\s+consideration|we\s+celebrate\s+diversity|"
-            r"diversity(?:\s*,\s*equity)?\s*&?\s*inclusion|protected\s+veteran\s+status|"
+            r"(?:^|\n)\s*(?:###?\s*)?(?:our\s+commitment\s+to\s+diversity(?:\s*(?:,|and|&)\s*inclusion|\s+equity)?|"
+            r"equal\s+(?:employment\s+)?opportunity(?:\s+(?:employer|statement|policy))?)\s*[:\n]+"
+            rf".*?(?={_SECTION_BOUNDARY})",
+            re.I | re.S,
+        ),
+        re.compile(
+            r"(?:equal\s+(?:employment\s+)?opportunity(?:\s+(?:employer|standards|policy))?|eeo\b|affirmative\s+action|"
+            r"without\s+regard\s+to\s+(?:race|age|color|religion|gender|sex|disability|marital|national)|"
+            r"considered\s+without\s+regard\s+to|all\s+qualified\s+applicants\s+will\s+receive\s+consideration|"
+            r"we\s+celebrate\s+diversity|diversity(?:\s*,\s*equity)?\s*(?:,|&|and)\s*inclusion|"
+            r"protected\s+(?:veteran\s+status|characteristics)|"
             r"gender\s+identity\s+or\s+expression|sexual\s+orientation).*?(?=\n\s*\n|\Z)",
             re.I | re.S,
         ),
         re.compile(
-            r"we\s+are\s+committed\s+to\s+providing\s+reasonable\s+accommodations.*?(?=\n\s*\n|\Z)",
+            r"(?:we\s+are\s+committed\s+to\s+providing\s+)?reasonable\s+accommodations?.*?(?=\n\s*\n|\Z)",
             re.I | re.S,
         ),
     ]
 
     _BENEFITS_SECTION = re.compile(
-        r"(?:^|\n)\s*(?:###?\s*)?(?:what\s+we\s+offer|perks\s*&?\s*benefits|benefits\s*&?\s*perks|"
-        r"compensation\s*&?\s*benefits|our\s+benefits|why\s+join\s+us|employee\s+perks)[:\s]*"
+        r"(?:^|\n)\s*(?:###?\s*)?(?:what\s+we\s+offer|perks\s*&?\s*benefits|benefits(?:\s*&?\s*perks)?|"
+        r"compensation\s*&?\s*benefits|our\s+benefits|why\s+join\s+us|employee\s+perks)\s*(?::|\n)"
         rf".*?(?={_SECTION_BOUNDARY})",
         re.I | re.S,
     )
