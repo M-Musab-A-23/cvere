@@ -59,6 +59,14 @@ def test_ingest_docx_paragraphs_and_tables():
     assert "Python | 3+ years" in extracted
 
 
+def test_plain_string_matching_a_file_path_remains_text(tmp_path):
+    source = tmp_path / "description.txt"
+    source.write_text("File contents")
+
+    assert ingest_document(str(source)) == str(source)
+    assert ingest_document(source) == "File contents"
+
+
 def test_ingest_pdf_stream_via_extractor(monkeypatch):
     class _Page:
         def __init__(self, txt: str):

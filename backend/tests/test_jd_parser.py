@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+
 import pytest
 from pydantic import ValidationError
 
@@ -170,11 +171,13 @@ class TestRetryLoopAndFallback:
     def test_retries_on_schema_error_and_succeeds(self, monkeypatch):
         prompts = []
         valid_json = json.dumps(_valid_llm_payload(RAW_DEVOPS_JD))
-        bad_json = json.dumps({
-            "job_metadata": {"title": "DevOps", "seniority": "mid", "domain": "cloud"},
-            "experience_requirement": {"min_years": 8, "max_years": 2, "raw_quote": ""},
-            "responsibilities": [],
-        })
+        bad_json = json.dumps(
+            {
+                "job_metadata": {"title": "DevOps", "seniority": "mid", "domain": "cloud"},
+                "experience_requirement": {"min_years": 8, "max_years": 2, "raw_quote": ""},
+                "responsibilities": [],
+            }
+        )
         replies = iter([bad_json, f"```json\n{valid_json}\n```"])
 
         def fake_generate(prompt, system=None, temperature=0.1, timeout=180.0):
@@ -197,20 +200,24 @@ class TestRetryLoopAndFallback:
         prompts = []
         hallucinated = _valid_llm_payload(RAW_DEVOPS_JD)
         # Add 2 ungrounded items so grounded = 3/5 = 0.60 < 0.85
-        hallucinated["minimum_qualifications"].append({
-            "id": "m_fake1",
-            "category": "technical_skill",
-            "text": "Quantum computing experience",
-            "raw_quote": "Must know Qiskit quantum circuits",
-            "source_span": [0, 30],
-        })
-        hallucinated["minimum_qualifications"].append({
-            "id": "m_fake2",
-            "category": "certification",
-            "text": "Top Secret Clearance",
-            "raw_quote": "Active TS/SCI clearance required",
-            "source_span": [0, 30],
-        })
+        hallucinated["minimum_qualifications"].append(
+            {
+                "id": "m_fake1",
+                "category": "technical_skill",
+                "text": "Quantum computing experience",
+                "raw_quote": "Must know Qiskit quantum circuits",
+                "source_span": [0, 30],
+            }
+        )
+        hallucinated["minimum_qualifications"].append(
+            {
+                "id": "m_fake2",
+                "category": "certification",
+                "text": "Top Secret Clearance",
+                "raw_quote": "Active TS/SCI clearance required",
+                "source_span": [0, 30],
+            }
+        )
         clean_valid = _valid_llm_payload(RAW_DEVOPS_JD)
         replies = iter([json.dumps(hallucinated), json.dumps(clean_valid)])
 
@@ -230,13 +237,15 @@ class TestRetryLoopAndFallback:
     def test_accepts_best_effort_when_faithfulness_retries_exhausted_above_floor(self, monkeypatch):
         # Grounded = 3/4 = 0.75 (below 0.85 threshold, above 0.50 floor)
         partial = _valid_llm_payload(RAW_DEVOPS_JD)
-        partial["minimum_qualifications"].append({
-            "id": "m_fake",
-            "category": "technical_skill",
-            "text": "Paraphrased skill",
-            "raw_quote": "Not verbatim in text anywhere",
-            "source_span": [1, 25],
-        })
+        partial["minimum_qualifications"].append(
+            {
+                "id": "m_fake",
+                "category": "technical_skill",
+                "text": "Paraphrased skill",
+                "raw_quote": "Not verbatim in text anywhere",
+                "source_span": [1, 25],
+            }
+        )
 
         calls = []
         monkeypatch.setattr(
@@ -259,7 +268,9 @@ class TestRetryLoopAndFallback:
             "generate_json",
             lambda *a, **kw: calls.append(1) or "{not valid json",
         )
-        parsed = parse_job_description(RAW_DEVOPS_JD, title="Senior DevOps Engineer", max_attempts=3)
+        parsed = parse_job_description(
+            RAW_DEVOPS_JD, title="Senior DevOps Engineer", max_attempts=3
+        )
 
         assert len(calls) == 3
         assert parsed.extraction_metadata.method == "rule_based_fallback"
@@ -276,7 +287,9 @@ class TestRetryLoopAndFallback:
             raise ConnectionRefusedError("Ollama down")
 
         monkeypatch.setattr(parser_mod.llm, "generate_json", boom)
-        parsed = parse_job_description(RAW_DEVOPS_JD, title="Senior DevOps Engineer", max_attempts=3)
+        parsed = parse_job_description(
+            RAW_DEVOPS_JD, title="Senior DevOps Engineer", max_attempts=3
+        )
 
         assert len(calls) == 1
         assert parsed.extraction_metadata.method == "rule_based_fallback"
@@ -363,10 +376,23 @@ class TestRuleBasedAndFaithfulness:
             "Equal Opportunity Employer:\nWe do not discriminate on any basis."
         )
         parsed = RuleBasedFallbackParser().parse(raw_messy, title="Backend Engineer")
-        quotes = [x.raw_quote for x in [*parsed.responsibilities, *parsed.minimum_qualifications, *parsed.preferred_qualifications]]
+        quotes = [
+            x.raw_quote
+            for x in [
+                *parsed.responsibilities,
+                *parsed.minimum_qualifications,
+                *parsed.preferred_qualifications,
+            ]
+        ]
         assert any("vision models" in q for q in quotes)
-        assert not any("401(k)" in q or "vision insurance" in q or "discriminate" in q for q in quotes)
-        for item in [*parsed.responsibilities, *parsed.minimum_qualifications, *parsed.preferred_qualifications]:
+        assert not any(
+            "401(k)" in q or "vision insurance" in q or "discriminate" in q for q in quotes
+        )
+        for item in [
+            *parsed.responsibilities,
+            *parsed.minimum_qualifications,
+            *parsed.preferred_qualifications,
+        ]:
             s, e = item.source_span
             assert raw_messy[s:e] == item.raw_quote
         assert check_faithfulness(parsed, raw_messy).is_faithful is True
@@ -376,7 +402,8 @@ class TestRuleBasedAndFaithfulness:
             "Backend Engineer\n\n"
             "About Us:\nWe build fast analytics tools.\n\n"
             "What You'll Do:\n- Design and maintain REST APIs in Python\n\n"
-            "Qualifications:\n- 3+ years of Python experience\n- Post-doctoral experience is preferred\n"
+            "Qualifications:\n- 3+ years of Python experience\n"
+            "- Post-doctoral experience is preferred\n"
         )
         received = receive_job_description(jd, title="Backend Engineer")
         assert "Design and maintain REST APIs in Python" in received.clean_text

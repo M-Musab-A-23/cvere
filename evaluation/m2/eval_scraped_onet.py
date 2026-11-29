@@ -125,12 +125,10 @@ def sample_scraped_jds(
     sampled: list[dict[str, Any]] = []
     for role in sorted(tiers.keys()):
         high_pool = [
-            item["record"]
-            for item in sorted(tiers[role]["high"], key=lambda x: x["_sort_key"])
+            item["record"] for item in sorted(tiers[role]["high"], key=lambda x: x["_sort_key"])
         ]
         other_pool = [
-            item["record"]
-            for item in sorted(tiers[role]["other"], key=lambda x: x["_sort_key"])
+            item["record"] for item in sorted(tiers[role]["other"], key=lambda x: x["_sort_key"])
         ]
         if len(high_pool) > per_role:
             picked = rng.sample(high_pool, per_role)
@@ -216,8 +214,7 @@ def evaluate_scraped_record(
         mh_correct = 0
         for comp_id in mh_expected:
             if any(
-                d.must_have and dimension_matches_competency(d, comp_id)
-                for d in draft.dimensions
+                d.must_have and dimension_matches_competency(d, comp_id) for d in draft.dimensions
             ):
                 mh_correct += 1
         mh_generated = quality["must_have_count"]
@@ -241,12 +238,8 @@ def evaluate_scraped_record(
         )
         res.must_have_correct = mh_correct
         res.must_have_expected_count = len(mh_expected)
-        res.must_have_precision = (
-            round(mh_correct / mh_generated, 4) if mh_generated else 0.0
-        )
-        res.must_have_recall = (
-            round(mh_correct / len(mh_expected), 4) if mh_expected else 0.0
-        )
+        res.must_have_precision = round(mh_correct / mh_generated, 4) if mh_generated else 0.0
+        res.must_have_recall = round(mh_correct / len(mh_expected), 4) if mh_expected else 0.0
         res.evidence_sources_expected = list(profile.expected_evidence_sources)
         res.evidence_sources_present = quality["evidence_sources_present"]
         res.evidence_source_aligned = quality["evidence_source_aligned"]
@@ -301,9 +294,7 @@ def compute_aggregate(
         r_prec = avg([g.groundedness_precision for g in group])
         r_mh_p = avg([g.must_have_precision for g in group])
         r_mh_r = avg([g.must_have_recall for g in group])
-        r_mh_f1 = round(
-            (2 * r_mh_p * r_mh_r / (r_mh_p + r_mh_r)) if (r_mh_p + r_mh_r) else 0.0, 4
-        )
+        r_mh_f1 = round((2 * r_mh_p * r_mh_r / (r_mh_p + r_mh_r)) if (r_mh_p + r_mh_r) else 0.0, 4)
         r_anchors = [s for g in group for s in g.anchor_scores]
         by_role[role] = {
             "n": len(group),
@@ -343,21 +334,13 @@ def compute_aggregate(
         "weight_balanced_pct": avg([1.0 if r.weight_balanced else 0.0 for r in valid]),
         "must_have_cap_valid_pct": avg([1.0 if r.must_have_cap_ok else 0.0 for r in valid]),
         "anchor_observability": avg_anchor,
-        "soft_skill_must_have_violations": sum(
-            r.soft_skill_must_have_violations for r in valid
-        ),
+        "soft_skill_must_have_violations": sum(r.soft_skill_must_have_violations for r in valid),
         "soft_skill_must_have_violation_rate": avg(
             [1.0 if r.soft_skill_must_have_violations > 0 else 0.0 for r in valid]
         ),
-        "eeo_false_positive_rate": avg(
-            [1.0 if r.eeo_false_positive else 0.0 for r in valid]
-        ),
-        "rubric_fairness_warning_rate": avg(
-            [1.0 if r.fairness_warnings else 0.0 for r in valid]
-        ),
-        "posting_eeo_warning_rate": avg(
-            [1.0 if r.posting_warnings else 0.0 for r in valid]
-        ),
+        "eeo_false_positive_rate": avg([1.0 if r.eeo_false_positive else 0.0 for r in valid]),
+        "rubric_fairness_warning_rate": avg([1.0 if r.fairness_warnings else 0.0 for r in valid]),
+        "posting_eeo_warning_rate": avg([1.0 if r.posting_warnings else 0.0 for r in valid]),
         "raw_posting_eeo_warning_rate": avg(
             [1.0 if r.raw_posting_warnings else 0.0 for r in valid]
         ),
@@ -408,10 +391,7 @@ def render_markdown(agg: dict[str, Any], results: list[ScrapedJDEvalResult]) -> 
         f"| Weight Sum Valid % | {agg.get('weight_sum_valid_pct', 0):.1%} |",
         f"| Weight Balanced % (<= 0.4) | {agg.get('weight_balanced_pct', 0):.1%} |",
         f"| Anchor Observability Score | {agg.get('anchor_observability', 0):.3f} |",
-        (
-            "| Soft-Skill Must-Have Violations | "
-            f"{agg.get('soft_skill_must_have_violations', 0)} |"
-        ),
+        (f"| Soft-Skill Must-Have Violations | {agg.get('soft_skill_must_have_violations', 0)} |"),
         f"| EEO False-Positive Rate (Any) | {agg.get('eeo_false_positive_rate', 0):.1%} |",
         (
             "| Rubric Fairness Warning Rate (`fairness:`) | "
@@ -421,10 +401,7 @@ def render_markdown(agg: dict[str, Any], results: list[ScrapedJDEvalResult]) -> 
             "| Cleaned Posting EEO Rate (`posting:`) | "
             f"{agg.get('posting_eeo_warning_rate', 0):.1%} |"
         ),
-        (
-            "| Raw Posting EEO Hit Rate | "
-            f"{agg.get('raw_posting_eeo_warning_rate', 0):.1%} |"
-        ),
+        (f"| Raw Posting EEO Hit Rate | {agg.get('raw_posting_eeo_warning_rate', 0):.1%} |"),
         f"| LLM Success Rate (`source == 'llm'`) | {agg.get('llm_success_rate', 0):.1%} |",
         f"| Avg Generation Time (s) | {agg.get('avg_elapsed_seconds', 0):.2f} |",
         "",
@@ -460,7 +437,9 @@ def render_markdown(agg: dict[str, Any], results: list[ScrapedJDEvalResult]) -> 
     ]
     for r in results:
         mh_f1 = (
-            2 * r.must_have_precision * r.must_have_recall
+            2
+            * r.must_have_precision
+            * r.must_have_recall
             / (r.must_have_precision + r.must_have_recall)
             if (r.must_have_precision + r.must_have_recall) > 0
             else 0.0

@@ -193,12 +193,10 @@ def compute_aggregate(
     valid = [m for m in all_metrics if m.error is None]
 
     recall_values = [
-        m.essential_found / m.essential_total if m.essential_total > 0 else 0.0
-        for m in valid
+        m.essential_found / m.essential_total if m.essential_total > 0 else 0.0 for m in valid
     ]
     precision_values = [
-        m.grounded_count / m.generated_total if m.generated_total > 0 else 0.0
-        for m in valid
+        m.grounded_count / m.generated_total if m.generated_total > 0 else 0.0 for m in valid
     ]
     mh_precision = [
         m.must_have_correct / m.must_have_generated if m.must_have_generated > 0 else 0.0
@@ -257,9 +255,7 @@ def compute_aggregate(
         "must_have_cap_valid_pct": (
             round(sum(1 for m in valid if m.must_have_cap_ok) / n_valid, 4) if n_valid else 0.0
         ),
-        "soft_skill_must_have_violations": sum(
-            m.soft_skill_must_have_violations for m in valid
-        ),
+        "soft_skill_must_have_violations": sum(m.soft_skill_must_have_violations for m in valid),
         "soft_skill_must_have_violation_rate": (
             round(sum(1 for m in valid if m.soft_skill_must_have_violations > 0) / n_valid, 4)
             if n_valid
@@ -293,20 +289,16 @@ def _by_domain(metrics: list[DimensionMetrics]) -> dict:
     result = {}
     for domain, group in domains.items():
         recalls = [
-            g.essential_found / g.essential_total if g.essential_total > 0 else 0.0
-            for g in group
+            g.essential_found / g.essential_total if g.essential_total > 0 else 0.0 for g in group
         ]
         precisions = [
-            g.grounded_count / g.generated_total if g.generated_total > 0 else 0.0
-            for g in group
+            g.grounded_count / g.generated_total if g.generated_total > 0 else 0.0 for g in group
         ]
         result[domain] = {
             "n": len(group),
             "coverage_recall": round(sum(recalls) / len(recalls), 4),
             "precision_groundedness": round(sum(precisions) / len(precisions), 4),
-            "llm_success_rate": round(
-                sum(1 for g in group if g.source == "llm") / len(group), 4
-            ),
+            "llm_success_rate": round(sum(1 for g in group if g.source == "llm") / len(group), 4),
         }
     return result
 
@@ -371,7 +363,7 @@ def render_markdown(agg: dict, all_metrics: list[DimensionMetrics], mode: str) -
         precision = f"{m.grounded_count}/{m.generated_total}" if m.generated_total else "N/A"
         mh = f"{m.must_have_correct}/{m.must_have_total_gt}"
         evid = "yes" if m.evidence_source_aligned else "no"
-        anchor = f"{sum(m.anchor_scores)/len(m.anchor_scores):.3f}" if m.anchor_scores else "N/A"
+        anchor = f"{sum(m.anchor_scores) / len(m.anchor_scores):.3f}" if m.anchor_scores else "N/A"
         err = _md_cell(m.error)
         lines.append(
             f"| {_md_cell(m.jd_id)} | {_md_cell(m.domain)} | "
@@ -459,9 +451,7 @@ def run(
                     raise ValueError(f"Unsupported mode: {mode!r}")
 
                 elapsed = time.perf_counter() - t0
-                m = evaluate_one(
-                    jd, gt, draft, elapsed, raw_posting_warnings=raw_post_warnings
-                )
+                m = evaluate_one(jd, gt, draft, elapsed, raw_posting_warnings=raw_post_warnings)
             except Exception as exc:
                 elapsed = time.perf_counter() - t0
                 m = DimensionMetrics(jd_id=jd_id, domain=jd["domain"])

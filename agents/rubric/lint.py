@@ -61,9 +61,7 @@ _PROTECTED_PREFILTER_RE = re.compile(
 _EXPLICIT_CANDIDATE_RE = re.compile(r"gender|male|speaker", re.IGNORECASE)
 _PAREN_RE = re.compile(r"[()]")
 
-_ROLE_EXPLICIT_ALLOWED: frozenset[str] = frozenset(
-    {"gender", "male", "female", "native speaker"}
-)
+_ROLE_EXPLICIT_ALLOWED: frozenset[str] = frozenset({"gender", "male", "female", "native speaker"})
 _LANGUAGE_EXPLICIT_ALLOWED: frozenset[str] = frozenset({"native speaker"})
 
 _CLAUSE_SPLIT_RE = re.compile(r"[.,;\n]+")
@@ -353,11 +351,7 @@ def extract_explicit_preferences(
         src_lower = ""
         if src_ascii:
             src_lower = source.lower()
-            if (
-                "gender" not in src_lower
-                and "male" not in src_lower
-                and "speaker" not in src_lower
-            ):
+            if "gender" not in src_lower and "male" not in src_lower and "speaker" not in src_lower:
                 continue
         elif not _EXPLICIT_CANDIDATE_RE.search(source):
             continue

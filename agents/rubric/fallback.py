@@ -116,10 +116,41 @@ _EDGE_PREP = frozenset(
 
 _STOPWORDS = frozenset(
     {
-        "the", "and", "for", "with", "that", "this", "from", "into", "across", "using",
-        "our", "your", "their", "will", "have", "has", "are", "was", "were", "can",
-        "able", "work", "working", "role", "position", "candidate", "team", "related",
-        "field", "equivalent", "other", "such", "including", "based", "well",
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "into",
+        "across",
+        "using",
+        "our",
+        "your",
+        "their",
+        "will",
+        "have",
+        "has",
+        "are",
+        "was",
+        "were",
+        "can",
+        "able",
+        "work",
+        "working",
+        "role",
+        "position",
+        "candidate",
+        "team",
+        "related",
+        "field",
+        "equivalent",
+        "other",
+        "such",
+        "including",
+        "based",
+        "well",
     }
 )
 
@@ -183,9 +214,7 @@ def _is_soft_skill(text: str) -> bool:
     norm = "_".join(tokens)
     token_set = set(tokens)
     matched = [
-        term
-        for term in _SOFT_TERMS
-        if re.search(rf"(?:^|_){re.escape(term)}s?(?:_|$)", norm)
+        term for term in _SOFT_TERMS if re.search(rf"(?:^|_){re.escape(term)}s?(?:_|$)", norm)
     ]
     if not matched:
         return False
@@ -363,7 +392,7 @@ def _split_sentences_preserving_tokens(text: str) -> list[tuple[str, int]]:
             protected,
         )
         for sent_match in re.finditer(r"[^.!?\n]+(?:[.!?]+|$)", protected):
-            piece = sent_match.group(0).replace("\x00", ".").strip(" -*•–—:\t\r\n.")
+            piece = sent_match.group(0).replace("\x00", ".").strip(" -*\u2022–—:\t\r\n.")
             if len(piece) >= 12:
                 results.append((piece, line_offset + sent_match.start()))
         line_offset += len(raw_line)
@@ -566,8 +595,7 @@ def _allocate_balanced_weights(candidates: list[_CandidateDim]) -> list[float]:
     min_milli = 50
 
     millis = [
-        max(min_milli, min(max_milli, int(round(s / total_score * 1000))))
-        for s in raw_scores
+        max(min_milli, min(max_milli, int(round(s / total_score * 1000)))) for s in raw_scores
     ]
     diff = 1000 - sum(millis)
     order_high = sorted(range(n), key=lambda i: (-raw_scores[i], i))
