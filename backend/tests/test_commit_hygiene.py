@@ -107,6 +107,26 @@ def test_a_trailer_must_start_a_line():
     assert hygiene.problems(f"Text that quotes {TRAILER} mid-line") == []
 
 
+def test_automation_added_coauthor_trailer_is_ignored():
+    trailer = "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>"
+    assert hygiene.check([("abc1234", f"Fix the parser\n\n{trailer}\n")], "") == []
+    assert hygiene.check([("abc1234", f"Fix with Copilot\n\n{trailer}\n")], "") == [
+        'commit abc1234: the AI coding tool name "copilot"'
+    ]
+    assert hygiene.check([], trailer) == [
+        "pull request description: a Co-authored-by trailer",
+        'pull request description: the AI coding tool name "copilot"',
+    ]
+
+
+def test_other_coauthor_trailers_are_still_blocked():
+    trailer = "Co-authored-by: copilot-swe-agent[bot] <other@example.com>"
+    assert hygiene.problems(f"Fix the parser\n\n{trailer}\n") == [
+        "a Co-authored-by trailer",
+        'the AI coding tool name "copilot"',
+    ]
+
+
 def test_check_names_the_commit_and_the_description():
     findings = hygiene.check(
         [("abc1234", "Clean message"), ("def5678", f"Bad\n\n{TRAILER}")],

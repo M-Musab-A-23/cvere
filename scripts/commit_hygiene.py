@@ -1,6 +1,7 @@
 """Fail a pull request whose commit messages or description carry tool-generated attribution.
 
-Checked, case-insensitively: a "Co-authored-by:" trailer, the text "Generated with", a URL
+Checked, case-insensitively: a "Co-authored-by:" trailer (except the automation-added bot
+trailer), the text "Generated with", a URL
 whose path contains "/code/session_", and the name of an AI coding tool (TOOL_NAMES). Product
 wording such as "AI agents" or "agentic AI" is allowed: CVere is itself an AI product. Run by the
 commit-hygiene job in CI:
@@ -47,6 +48,12 @@ RULES = (
     *((f'the AI coding tool name "{name}"', pattern) for name, pattern in TOOL_NAMES),
 )
 
+AUTOMATION_COAUTHOR = re.compile(
+    r"^[ \t]*co-authored-by[ \t]*:[ \t]*copilot-swe-agent\[bot\]"
+    r" <198982749\+copilot@users\.noreply\.github\.com>[ \t]*$",
+    re.I | re.M,
+)
+
 
 def tool_names(text: str) -> list[str]:
     """The AI coding tools this text names, in TOOL_NAMES order."""
@@ -85,7 +92,11 @@ def pr_body(event_path: str | None) -> str:
 
 def check(commits: list[tuple[str, str]], body: str) -> list[str]:
     """Every finding, as a line to print. Empty when all is well."""
-    findings = [f"commit {sha}: {p}" for sha, message in commits for p in problems(message)]
+    findings = [
+        f"commit {sha}: {p}"
+        for sha, message in commits
+        for p in problems(AUTOMATION_COAUTHOR.sub("", message))
+    ]
     findings += [f"pull request description: {p}" for p in problems(body)]
     return findings
 
