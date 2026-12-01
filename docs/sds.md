@@ -198,7 +198,7 @@ Rules of composition:
 | Package | Entry points | Model use |
 |---|---|---|
 | `agents/rubric/` | `generate_rubric` (`generate.py`), `fallback_rubric`, `lint_rubric`, `lint_posting`, `RubricDraft` schema | Yes, temperature 0.2, 3 attempts |
-| `agents/parsing/` | `parse_cv`, `extract_text_and_links`, `find_links`, `classify`, `merge_links`, `structure_profile_with_error`, `Profile` schema | Yes, with regular expression fallback |
+| `agents/parsing/` | `parse_cv`, `extract_document`, `extract_text_and_links`, `find_links`, `classify`, `merge_links`, `parse_rules`, `structure_profile_detailed`, `structure_profile_with_error`, `profile_quality`, `Profile` schema | Yes, chunked and grounded, with a rule-based fallback |
 | `agents/assessment/` | `assess_profile` (`assess.py`), `extract_claims`, `corroborate`, `blind_claims`, `run_section`, `run_section_checklist`, `compute_features`, `aggregate` | Yes, temperature 0.1, 2 attempts per call |
 | `agents/verification/` | `run_verifiers` (`runner.py`), the verifier classes, `HttpClient` (`http.py`), `merge` (`merge.py`) | No |
 | `agents/ranking/` | `rank_candidates` (`rank.py`) | No |
@@ -390,6 +390,11 @@ make no request. They hold the rules that decide scores, rankings and statistics
 
 | Function | File | Input to output |
 |---|---|---|
+| `extract_document(pdf_path)` | `agents/parsing/extract.py` | PDF bytes to `Document` (reading-order text, page and offset lines, annotations) |
+| `find_email`, `find_phone`, `find_name`, `find_location` | `agents/parsing/contacts.py` | Text to a contact value, with identifiers refused |
+| `find_links`, `classify`, `dedupe_key`, `merge_links` | `agents/parsing/links.py` | Text and annotation URIs to normalised, classified, deduplicated `Link` records; form and CV links to one list |
+| `parse_rules(text, document)` | `agents/parsing/sections.py` | Text to a `Profile` from headings and section blocks, with entry source text and page |
+| `structure_profile_detailed(text, uris, document)` | `agents/parsing/structure.py` | Text to a `ParseResult`: profile, model/fallback state, chunks, dropped fields and warnings |
 | `extract_claims(profile, links)` | `agents/assessment/claims.py` | Profile dictionary to a list of `Claim` with stable ids |
 | `corroborate(claims, today)` | `agents/assessment/corroborate.py` | Claims to a CV-only `Corroboration` per claim id (table `RULES`) |
 | `merge(internal, results)` | `agents/verification/merge.py` | Internal verdict and verifier results to the merged verdict |
@@ -775,9 +780,10 @@ sequenceDiagram
     API->>Q: enqueue parse (priority 20)
     API-->>FE: 202 with reference, status token (once), queue position
     MW->>Q: claim_next (model lane)
-    MW->>MW: extract_text_and_links (pdfplumber)
-    MW->>LLM: structure_profile_with_error (validated JSON, retry, fallback)
-    MW->>DB: finish_parse: profile, links, parse_status
+    MW->>MW: extract_document (pdfplumber, columns, margins, hyphenation)
+    MW->>MW: parse_rules: contacts, sections and links (no model)
+    MW->>LLM: structure_profile_with_error (chunks, validated JSON, retry, grounding)
+    MW->>DB: finish_parse: profile, links, parse_quality, parse_status
     MW->>Q: mark_done and enqueue verify (same transaction)
     OW->>Q: claim_next (other lane)
     OW->>OW: extract_claims, run_verifiers in VERIFICATION_MODE
@@ -1339,6 +1345,46 @@ job is queued again and the target reset; otherwise it is failed, the error reco
 handler's failure hook run. The model lane has a single worker thread, which is the only caller of
 the model server.
 
+### 8.13 CV extraction and parsing (`agents/parsing/`)
+
+The parse job has four layers, in this order. The model is only used by the third.
+
+1. **Extraction** (`text.py`, `extract.py`). pdfplumber words become `Line` objects with a page
+   and a character offset. `detect_gutter` finds a two-column page from the gap in word x
+   positions; `order_lines` then reads the left column before the right. `strip_repeated_margins`
+   removes lines that repeat at the top or bottom of most pages, and `merge_hyphenated` joins a
+   word split across a line break. `Document.locate` maps a value back to its page and offset.
+   More than 30 pages is refused; no text at all raises `ValueError` and the upload endpoint
+   returns 422.
+2. **Rules** (`contacts.py`, `sections.py`, `links.py`). Contacts and links are always
+   deterministic. `split_sections` uses headings and their aliases, and accepts content on the
+   heading line when the rest is not link-like. `_blocks` groups lines into entries using a
+   section-specific predicate (a new degree, a new title with a date, a new certificate name)
+   and `_page_of` attaches the page. `parse_skills` flattens category labels. `parse_publications`
+   keeps a title and the venue line below it in one entry. `parse_certifications` keeps issuer and
+   credential lines with the certificate above them and rejects a URL as a credential id. Without
+   headings, `parse_rules` reads the whole text and takes only labelled or three-item lines as
+   skills, with a warning.
+3. **Model** (`structure.py`). The prompt contains `Profile.model_json_schema()`. A CV longer than
+   12,000 characters is split into line-aligned chunks with a 400-character overlap, at most 8
+   chunks; the result carries a truncation warning if text remains. An invalid answer is retried
+   twice with the validation error appended. Chunk profiles are merged without duplicate entries,
+   then `ground_profile` removes an entry field whose words do not appear in the CV text (skipped
+   for snippets under 200 characters), and `_merge_rules` fills only sections the model left
+   empty. Lists are capped (education 10, experience 20, projects 20, publications 50,
+   certifications 30, skills 100). If every chunk fails, the rule profile is used and
+   `used_fallback` is true.
+4. **Reconciliation**. `find_links` is the only source of links: a model link is replaced by the
+   deterministic link with the same `dedupe_key` or set to null. A project link is attached from
+   its label, path segment or source text; a lone certificate or publication link is attached to
+   the lone entry; a certificate link is matched by credential id. `attach_document` adds pages
+   and source lines to a profile parsed without the document, which is how the handler keeps the
+   parser call compatible with its test doubles.
+
+`profile_quality` records `used_fallback`, `model_used`, warnings, link and entry counts. The
+handler stores it as `parse_quality` in the profile JSON; `finish_parse` overwrites the link
+count after merging form links. The evaluation set and metrics are in `evaluation/m3/`.
+
 ---
 
 ## 9. Deployment viewpoint
@@ -1432,7 +1478,9 @@ the organisation's control and make the system depend on a third party's availab
 retention rules. A local model keeps the data on the machine and works offline. A 3B model is
 what 8 GB of RAM allows; its weakness (levels clustered at 3 in the first M4 run) was addressed by
 design (checklist and hybrid modes, `fit_adjusted`) rather than by a larger external model.
-Fallbacks make the pipeline finish even when the model server is down.
+Fallbacks make the pipeline finish even when the model server is down. The parser reads a long CV
+in overlapping chunks and removes a model value that is not found in the CV text, so a weak model
+cannot invent a degree or a link.
 
 **Alternatives considered.** A hosted model API (rejected for privacy and the project constraint);
 a 7B model on the laptop (does not fit; available on the lab GPU, Section 9.2).

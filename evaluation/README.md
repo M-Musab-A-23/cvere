@@ -3,9 +3,29 @@
 - `baselines/`: B0 lexical, B1 embedding similarity, B2 single model call, B3 multi-agent rebuild, and fairness probes for B2 and B3 (results below; method in `baselines/README.md`)
 - `m2/`: rubric generation evaluation benchmark across role archetypes (below)
 - `m9/`: counterfactual checks (blinding, institution swap)
+- `m3/`: parsing and link extraction on a labelled PDF set (below; method in `m3/README.md`)
 - `m4/`: scoring calibration for the section agents (below)
 
 Evaluation data lives in `data/`, which is never committed.
+
+## M3: parsing and link extraction
+
+`m3/` builds ten labelled CVs covering one and two pages, two columns, inline headings, no
+headings, link-heavy headers, publications, certifications and a skills matrix, then scores the
+profile the parser returns. It measures contact fields, section entries, skills, links and their
+kinds, and credential or publication identifiers. The targets are 0.95 contact accuracy, 0.90
+link recall and precision, 0.80 mean entry F1 and 0.90 identifier recall.
+
+```powershell
+python -m evaluation.m3.make_parse_set
+python -m evaluation.m3.run_parse_eval --out data/eval/m3_run
+```
+
+The fallback-only run (model at a dead port) met every target on all ten cases; the set is
+synthetic, so the figures show that the pipeline and its fallback work end to end rather than
+that the parser has been validated on real CVs. A live run against `qwen2.5:3b` reports the
+model path and the fields the grounding check removed in each CV's JSON. The full method,
+metric definitions and case list are in `m3/README.md`.
 
 ## M4: scoring calibration
 

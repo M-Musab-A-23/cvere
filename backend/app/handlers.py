@@ -19,9 +19,13 @@ that follows it; the worker adds it when it marks the job done (see `worker.py`)
           payload may hold the admin as "actor" and "dry_run": true.
 """
 
-from agents.parsing.extract import extract_text_and_links
+from agents.parsing.extract import extract_document
 from agents.parsing.schema import Profile as ProfileSchema
-from agents.parsing.structure import structure_profile_with_error
+from agents.parsing.structure import (
+    attach_document,
+    profile_quality,
+    structure_profile_with_error,
+)
 from agents.rubric.generate import generate_rubric
 
 from . import (
@@ -70,7 +74,7 @@ def _parse(ctx: JobContext):
             raise JobCancelled("The application no longer exists")
         cv_path = application.cv_path
     try:
-        raw_text, uris = extract_text_and_links(cv_path)
+        document = extract_document(cv_path)
     except Exception as exc:
         # A file that cannot be read will not be readable on a second try: fail at once.
         with SessionLocal() as db:
@@ -79,10 +83,21 @@ def _parse(ctx: JobContext):
             )
         return None
     check_deadline()
-    profile, model_error = structure_profile_with_error(raw_text, uris)
+    uris = [annotation.uri for annotation in document.annotations]
+    # Two positional arguments keep the call compatible with the parser doubles the tests use.
+    profile, model_error = structure_profile_with_error(document.text, uris)
+    attach_document(profile, document)
     status, error = ("partial", model_error) if model_error else ("parsed", None)
     with SessionLocal() as db:
-        parse_service.finish_parse(db, ctx.target_id, profile, raw_text, status, error)
+        parse_service.finish_parse(
+            db,
+            ctx.target_id,
+            profile,
+            document.text,
+            status,
+            error,
+            quality=profile_quality(profile, model_error),
+        )
     return Followup(QueueKind.verify, ctx.target_id)
 
 

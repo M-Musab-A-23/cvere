@@ -276,7 +276,7 @@ def _label_kind(label: str | None) -> str | None:
 def _label_before(text: str, start: int) -> str | None:
     """The short label on the same line before a link, or on the line above it."""
     line_start = text.rfind("\n", 0, start) + 1
-    prefix = re.split(r"[|;•·]", text[line_start:start])[-1].strip(" \t-–—:,")
+    prefix = re.split(r"[|;\u2022·]", text[line_start:start])[-1].strip(" \t-–—:,")
     if not prefix and line_start > 1:
         previous_start = text.rfind("\n", 0, line_start - 1) + 1
         prefix = text[previous_start : line_start - 1].strip(" \t-–—:,")
