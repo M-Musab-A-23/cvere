@@ -36,27 +36,87 @@ def extract_document(pdf_path: str) -> Document:
     widths: list[float] = []
     annotations: list[Annotation] = []
     columns = 1
+    page_rects: dict[int, list[dict]] = {}
+    page_images: dict[int, list[dict]] = {}
+    page_sizes: dict[int, tuple[float, float]] = {}
+    extra_texts: list[dict] = []
 
     with pdfplumber.open(pdf_path) as pdf:
         if len(pdf.pages) > MAX_PAGES:
             raise ValueError(f"CV must be {MAX_PAGES} pages or fewer")
+
+        # Metadata as a separate (non-body) source.
+        meta = getattr(pdf, "metadata", None) or {}
+        if isinstance(meta, dict) and meta:
+            parts = [f"{k}: {v}" for k, v in meta.items() if v is not None]
+            if parts:
+                extra_texts.append(
+                    {"source": "metadata", "text": "\n".join(parts), "page": 1, "bbox": None}
+                )
+
         for number, page in enumerate(pdf.pages, 1):
             height = float(page.height)
-            words = [Word.from_pdfplumber(item) for item in page.extract_words()]
+            width = float(page.width)
+            words = [
+                Word.from_pdfplumber(item)
+                for item in page.extract_words(
+                    x_tolerance=2.0,
+                    extra_attrs=["fontname", "size", "non_stroking_color", "stroking_color"],
+                )
+            ]
             pages.append(group_lines(words, number, height))
             heights.append(height)
-            widths.append(float(page.width))
+            widths.append(width)
+            page_sizes[number] = (width, height)
+            page_rects[number] = list(page.rects or [])
+            page_images[number] = list(page.images or [])
             for hyperlink in page.hyperlinks:
                 uri = hyperlink.get("uri")
                 if not uri:
                     continue
+                anchor = _anchor_text(page, hyperlink)
                 annotations.append(
                     Annotation(
                         uri=str(uri),
-                        anchor=_anchor_text(page, hyperlink),
+                        anchor=anchor,
                         page=number,
                     )
                 )
+                extra_texts.append(
+                    {
+                        "source": "link_annotation",
+                        "text": f"{anchor} {uri}".strip(),
+                        "page": number,
+                        "bbox": (
+                            float(hyperlink.get("x0", 0)),
+                            float(hyperlink.get("top", 0)),
+                            float(hyperlink.get("x1", 0)),
+                            float(hyperlink.get("bottom", 0)),
+                        ),
+                    }
+                )
+            for annot in page.annots or []:
+                if not isinstance(annot, dict):
+                    continue
+                pieces = []
+                for key in ("title", "contents", "alt", "T", "V", "TU"):
+                    val = annot.get(key)
+                    if val is not None:
+                        pieces.append(str(val))
+                if pieces:
+                    extra_texts.append(
+                        {
+                            "source": "form_field",
+                            "text": " ".join(pieces),
+                            "page": number,
+                            "bbox": (
+                                float(annot.get("x0", 0)),
+                                float(annot.get("top", 0)),
+                                float(annot.get("x1", 0)),
+                                float(annot.get("bottom", 0)),
+                            ),
+                        }
+                    )
 
     pages, removed = strip_repeated_margins(pages, heights)
     ordered_pages = []
@@ -76,6 +136,11 @@ def extract_document(pdf_path: str) -> Document:
         columns=columns,
         annotations=annotations,
         removed=removed,
+        rects=page_rects,
+        images=page_images,
+        page_sizes=page_sizes,
+        metadata=meta if isinstance(meta, dict) else {},
+        extra_texts=extra_texts,
     )
 
 

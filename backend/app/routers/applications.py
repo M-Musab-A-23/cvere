@@ -119,6 +119,8 @@ def _blind(user: User, out: dict) -> dict:
 def _to_out(application: Application, job: dict | None = None) -> dict:
     stored = dict(application.profile.data) if application.profile else {}
     stored.pop("raw_text", None)
+    stored.pop("clean_text", None)
+    stored.pop("quarantine", None)
     parse_status = stored.pop("parse_status", "failed")
     parse_error = stored.pop("parse_error", None)
     return {
