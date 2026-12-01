@@ -183,6 +183,20 @@ A worker takes the queued job with the highest priority, oldest first: `rubric` 
 - `GET /api/jobs/queue` (recruiter) gives counts by status and by kind, the running jobs with their elapsed seconds, and `model` (`busy`, `queued`, `running`). Application and rubric responses have `job_status` (`queued` or `running`) and `queue_position` (1 is next, within the worker that will take it); the recruiter header shows "Model busy: 3 jobs queued" and a pending CV shows "Queued, position 4".
 - `JOB_WORKERS=false` starts no workers (the tests do this and run the queue themselves).
 
+## CV parsing
+
+The `parse` queue job turns the stored PDF into a `Profile` and the links that verification, assessment and ranking use. Work is split so that the model only structures: every fact that can be read deterministically is read without it.
+
+- **Text and hyperlinks** (`agents/parsing/extract.py`, `text.py`). pdfplumber words are grouped into lines, two-column pages are read column by column, repeated page headers and footers are dropped, hyphenated line breaks are joined, and each word keeps its page and offset. Hyperlink annotations keep the URI, the text drawn over it and the page. A PDF without a text layer is refused with 422 before a parse job is queued.
+- **Contacts** (`contacts.py`). Email, phone, name and location are deterministic. A phone must survive the checks for national identity numbers, student roll numbers and date ranges; a bare `City, Country` line in the header is accepted only when it is two alphabetic parts with no digits.
+- **Sections** (`sections.py`). Headings and their common aliases, including `Education: BSc ...` written on the heading line, split the text. Education, experience, projects, skills (including `Languages:` and `Frameworks:` categories), publications, certifications, awards, languages and interests are read in multi-line blocks. Every entry keeps the text it was read from and, when the PDF was opened, its page. A CV with no headings is read as a whole with a warning, and only lines that look like skills are taken as skills.
+- **Links** (`links.py`). Links are found in the text and in annotations, normalised, classified as code repository, portfolio, publication, certificate, LinkedIn or other, and deduplicated. Form links are merged with CV links and each keeps its source, label, anchor and page.
+- **Model structuring** (`structure.py`). The model gets a fixed JSON schema and a CV split into overlapping 12,000-character chunks (up to 8), so a long CV is not cut off after page 1. An invalid answer is retried with the validation error; a value the model returns must be traceable to the text or it is removed and listed in `dropped_fields`. Lists are capped, duplicates removed, and the deterministic layer always wins: contacts, links, credential identifiers and any section the model left empty come from `contacts`, `links` and `sections`.
+- **Failure behaviour**. Without the model the rule-based parser builds the whole profile and the status is `partial`; a PDF that cannot be read leaves the application `failed` with the reason. `reparse` reruns failed and partial parses only. Neither case loses the application.
+- **Quality record**. Every parse stores `parse_quality` beside the profile: whether the model or the fallback ran, the warning list, the links and entry counts, and the fields the grounding check removed. It is returned with the application profile and replaced on reparse.
+
+The evaluation harness and its labelled set are in `evaluation/m3/`; `evaluation/README.md` gives the results.
+
 ## Scoring modes
 
 `ASSESSMENT_MODE` in `.env` selects how the section agents turn evidence into levels: `holistic` (the model picks a level), `checklist` (the model answers yes/no questions about each level and code derives the level) or `hybrid` (checklist, checked against counts and durations taken from the claims). `CHECKLIST_BATCH_SIZE` sets how many dimensions share one model call. Each assessment records the mode it used. The comparison of the modes is in `evaluation/README.md`.
