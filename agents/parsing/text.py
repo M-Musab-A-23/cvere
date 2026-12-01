@@ -62,6 +62,9 @@ class Word:
     x1: float
     top: float
     bottom: float
+    size: float = 0.0
+    fontname: str = ""
+    color: object = None
 
     @classmethod
     def from_pdfplumber(cls, item: dict) -> Word:
@@ -71,6 +74,9 @@ class Word:
             x1=float(item.get("x1", 0.0)),
             top=float(item.get("top", 0.0)),
             bottom=float(item.get("bottom", 0.0)),
+            size=float(item.get("size", 0.0) or 0.0),
+            fontname=str(item.get("fontname", "") or ""),
+            color=item.get("non_stroking_color", item.get("stroking_color")),
         )
 
 
@@ -84,6 +90,9 @@ class Line:
     page_height: float = 0.0
     char_start: int = 0
     words: tuple[Word, ...] = ()
+    size: float = 0.0
+    fontname: str = ""
+    color: object = None
 
     def moved_to(self, column: int, words: tuple[Word, ...], text: str | None = None) -> Line:
         return replace(
@@ -112,6 +121,11 @@ class Document:
     columns: int
     annotations: list[Annotation] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
+    rects: dict[int, list] = field(default_factory=dict)
+    images: dict[int, list] = field(default_factory=dict)
+    page_sizes: dict[int, tuple[float, float]] = field(default_factory=dict)
+    metadata: dict = field(default_factory=dict)
+    extra_texts: list[dict] = field(default_factory=list)
 
     def page_of(self, char_index: int) -> int | None:
         """The 1-based page that contains this character offset in `text`."""
@@ -148,6 +162,32 @@ def group_lines(words: list[Word], page: int, page_height: float) -> list[Line]:
         text = " ".join(word.text for word in group)
         if not text.strip() or _SYMBOLS_ONLY.match(text):
             continue
+        sizes = [w.size for w in group if w.size]
+        # lightest color (highest luminance) is the most "hidden" candidate
+        colors = [w.color for w in group]
+        lightest = None
+        best_lum = -1.0
+
+        def _lum(c):
+            if c is None:
+                return 1.0
+            if isinstance(c, (list, tuple)):
+                vals = [float(v) for v in c]
+                if any(v > 1 for v in vals):
+                    vals = [v / 255.0 for v in vals]
+                return sum(vals) / len(vals) if vals else 1.0
+            if isinstance(c, (int, float)):
+                v = float(c)
+                if v > 1:
+                    v /= 255.0
+                return v
+            return 1.0
+
+        for c in colors:
+            lum = _lum(c)
+            if lum > best_lum:
+                best_lum = lum
+                lightest = c
         lines.append(
             Line(
                 text=text,
@@ -156,6 +196,9 @@ def group_lines(words: list[Word], page: int, page_height: float) -> list[Line]:
                 x0=min(word.x0 for word in group),
                 page_height=page_height,
                 words=tuple(group),
+                size=min(sizes) if sizes else 0.0,
+                fontname=group[0].fontname if group else "",
+                color=lightest,
             )
         )
     return lines

@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from .schema import Link
+from .schema import Link, ParseFlag
 from .text import Annotation, clean_text
 
 # kind -> host or host/path-prefix patterns. Extend here.
@@ -55,6 +55,7 @@ LINK_KINDS: dict[str, list[str]] = {
         "credential.net",
         "accredible.com",
         "certificates.dev",
+        "deeplearning.ai",
     ],
     "linkedin": ["linkedin.com/in", "linkedin.com/pub"],
 }
@@ -527,3 +528,170 @@ def merge_links(form_links: list[Link], parsed_links: list[Link]) -> list[Link]:
         index[key] = len(merged)
         merged.append(link.model_copy(update={"url": url}))
     return merged
+
+
+# ---------------------------------------------------------------------------
+# Link scanning (Part 2): blocked vs. passed-with-flag
+# ---------------------------------------------------------------------------
+
+URL_SHORTENERS = {
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "goo.gl",
+    "ow.ly",
+    "is.gd",
+    "buff.ly",
+    "rebrand.ly",
+    "cutt.ly",
+    "short.link",
+    "rb.gy",
+    "shorturl.at",
+}
+
+
+def _host_is_blocked(host: str) -> tuple[bool, str]:
+    host = (host or "").lower().rstrip(".")
+    if not host:
+        return True, "no_host"
+    if host == "localhost" or host.endswith(
+        (".localhost", ".local", ".internal", ".lan", ".home", ".corp")
+    ):
+        return True, "local_hostname"
+    try:
+        import ipaddress
+
+        ip = ipaddress.ip_address(host.strip("[]"))
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            return True, "private_ip"
+    except ValueError:
+        pass
+    try:
+        import ipaddress
+        import socket
+
+        raw = socket.inet_aton(host)
+        ip = ipaddress.ip_address(raw)
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            return True, "disguised_private_ip"
+    except (OSError, ValueError):
+        pass
+    return False, ""
+
+
+def _host_from_anchor(anchor: str | None) -> str | None:
+    if not anchor:
+        return None
+    match = re.search(
+        r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)", anchor, re.IGNORECASE
+    )
+    if not match:
+        return None
+    return match.group(1).lower()
+
+
+def scan_links(links: list[Link]) -> list[ParseFlag]:
+    from urllib.parse import urlsplit
+
+    flags: list[ParseFlag] = []
+    for link in links:
+        url = link.url
+        if not url:
+            continue
+        try:
+            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:", url):
+                parts = urlsplit(url)
+            else:
+                parts = urlsplit("https://" + url)
+        except ValueError:
+            parts = None
+        blocked = False
+        reason = ""
+        scheme = (parts.scheme if parts else "").lower()
+        if scheme not in ("http", "https"):
+            blocked = True
+            reason = f"bad_scheme:{scheme or 'none'}"
+        if parts is not None and (parts.username or parts.password):
+            blocked = True
+            reason = reason or "userinfo_in_url"
+        host = (parts.hostname if parts else None) or ""
+        host_blocked, host_reason = _host_is_blocked(host)
+        if host_blocked:
+            blocked = True
+            reason = reason or host_reason
+
+        if blocked:
+            link.status = "blocked"
+            flags.append(
+                ParseFlag(
+                    type="malicious_link",
+                    severity="HIGH",
+                    snippet=(url or "")[:300],
+                    page=link.page,
+                    bbox=None,
+                    method=reason or "blocked",
+                    action_taken="blocked",
+                )
+            )
+            continue
+
+        bare_host = host.lower().removeprefix("www.")
+        if "xn--" in host.lower():
+            flags.append(
+                ParseFlag(
+                    type="suspicious_link",
+                    severity="LOW",
+                    snippet=(url or "")[:300],
+                    page=link.page,
+                    bbox=None,
+                    method="punycode",
+                    action_taken="passed",
+                )
+            )
+        if bare_host in URL_SHORTENERS:
+            flags.append(
+                ParseFlag(
+                    type="suspicious_link",
+                    severity="MEDIUM",
+                    snippet=(url or "")[:300],
+                    page=link.page,
+                    bbox=None,
+                    method="shortener",
+                    action_taken="passed",
+                )
+            )
+        anchor_host = _host_from_anchor(link.anchor)
+        if (
+            anchor_host
+            and anchor_host != bare_host
+            and anchor_host not in bare_host
+            and bare_host not in anchor_host
+        ):
+            sev = "HIGH" if "." in anchor_host else "MEDIUM"
+            flags.append(
+                ParseFlag(
+                    type="suspicious_link",
+                    severity=sev,
+                    snippet=f"{link.anchor} -> {url}"[:300],
+                    page=link.page,
+                    bbox=None,
+                    method="anchor_mismatch",
+                    action_taken="passed",
+                )
+            )
+
+    return flags

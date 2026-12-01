@@ -598,8 +598,8 @@ def _dedupe_projects(entries: list[Project]) -> list[Project]:
 _SKILL_SPLIT = re.compile(r"\s*[,;|\u2022·]\s*")
 _SKILL_LABEL = re.compile(
     r"(?i)^(?:technical\s+)?skills?\s*[:\-]\s*|"
-    r"^(?:languages?|frameworks?|libraries|tools|databases|platforms|cloud|"
-    r"methodologies|soft\s+skills)\s*[:\-]\s*"
+    r"^(?:programming(?:\s+languages?)?|languages?|frameworks?|libraries|tools|databases|platforms|cloud|"
+    r"methodologies|soft\s+skills|development|technologies|tech\s+stack|core\s+competencies)\s*[:\-]\s*"
 )
 
 
@@ -607,6 +607,10 @@ def parse_skills(lines: list[str]) -> list[str]:
     values: list[str] = []
     for line in lines:
         text = clean_line(line)
+        if ":" in text:
+            prefix, _, rest = text.partition(":")
+            if len(prefix.split()) <= 3 and not any(c.isdigit() for c in prefix) and rest.strip():
+                text = rest
         text = _SKILL_LABEL.sub("", text)
         values.extend(part for part in _SKILL_SPLIT.split(text) if part)
     cleaned: list[str] = []

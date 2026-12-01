@@ -246,3 +246,8 @@ frontend/dist/
 frontend/e2e/.stack/
 frontend/test-results/
 frontend/playwright-report/
+
+# Personal CVs and generated reports (M3 runner)
+samples/
+reports/
+
