@@ -27,6 +27,9 @@ class Education(BaseModel):
     start: str | None = None
     end: str | None = None
     grade: str | None = None
+    # The CV text this entry was read from, and the page it appeared on.
+    source_text: str | None = None
+    page: int | None = None
 
 
 class Experience(BaseModel):
@@ -35,6 +38,8 @@ class Experience(BaseModel):
     start: str | None = None
     end: str | None = None
     description: str | None = None
+    source_text: str | None = None
+    page: int | None = None
 
 
 class Project(BaseModel):
@@ -42,6 +47,8 @@ class Project(BaseModel):
     description: str | None = None
     technologies: list[str] = Field(default_factory=list)
     link: str | None = None
+    source_text: str | None = None
+    page: int | None = None
 
 
 class Publication(BaseModel):
@@ -49,6 +56,8 @@ class Publication(BaseModel):
     venue: str | None = None
     year: str | None = None
     link: str | None = None
+    source_text: str | None = None
+    page: int | None = None
 
 
 class Certification(BaseModel):
@@ -57,12 +66,16 @@ class Certification(BaseModel):
     date: str | None = None
     credential_id: str | None = None
     link: str | None = None
+    source_text: str | None = None
+    page: int | None = None
 
 
 class Profile(BaseModel):
     name: str | None = None
     email: str | None = None
     phone: str | None = None
+    location: str | None = None
+    headline: str | None = None
     summary: str | None = None
     education: list[Education] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
@@ -70,4 +83,9 @@ class Profile(BaseModel):
     skills: list[str] = Field(default_factory=list)
     publications: list[Publication] = Field(default_factory=list)
     certifications: list[Certification] = Field(default_factory=list)
+    awards: list[str] = Field(default_factory=list)
+    languages: list[str] = Field(default_factory=list)
+    interests: list[str] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
+    # Human-readable notes about what the parser could not read. Never a substitute for a field.
+    warnings: list[str] = Field(default_factory=list)

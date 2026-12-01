@@ -20,15 +20,18 @@ def finish_parse(
     raw_text: str,
     status: str,
     error: str | None,
+    quality: dict | None = None,
 ) -> None:
     row = db.scalars(select(Profile).where(Profile.application_id == application_id)).one()
     form_links = [Link(**link) for link in db.get(Application, application_id).form_links]
     profile.links = merge_links(form_links, profile.links)
+    quality = {**(quality or {}), "links": len(profile.links)}
     row.data = {
         **profile.model_dump(),
         "raw_text": raw_text,
         "parse_status": status,
         "parse_error": redact_paths(error),
+        "parse_quality": quality,
     }
     row.links = [link.model_dump() for link in profile.links]
     if status == "parsed":

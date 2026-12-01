@@ -191,3 +191,32 @@ def find_name(text: str, lines: list[str] | None = None) -> str | None:
     if first and not re.search(r"[@\d]", first) and len(first) <= 60:
         return first
     return None
+
+
+_LOCATION_LABEL = re.compile(
+    r"(?im)^\s*(?:location|address|city|based\s+in|residence|residing\s+in)\s*[:\-]\s*(.+?)\s*$"
+)
+_LOCATION_STOP = re.compile(
+    r"(?i)\b(?:email|phone|mobile|tel|linkedin|github|portfolio|website)\b|@|\d{4,}"
+)
+# An unlabelled "Lahore, Pakistan" in the header. Two capitalised, alphabetic parts only, so a
+# degree line ("BSc Computer Science, NUST, 2019") or a job line with a year cannot match.
+_LOCATION_PAIR = re.compile(r"^([A-Z][A-Za-z .'-]{1,40}),\s*([A-Z][A-Za-z .'-]{1,40})$")
+
+
+def find_location(text: str) -> str | None:
+    """A labelled location first, then a conservative "City, Country" header line."""
+    for match in _LOCATION_LABEL.finditer(text):
+        value = clean_text(match.group(1)).strip(" ,;|")
+        if value and len(value) <= 80 and not _LOCATION_STOP.search(value):
+            return value
+    for line in text.splitlines()[:12]:
+        value = clean_text(line).strip(" ,;|")
+        if not _LOCATION_PAIR.match(value) or len(value) > 60:
+            continue
+        if re.search(r"\d", value) or _LOCATION_STOP.search(value):
+            continue
+        if value.lower().strip(" .:") in _SECTION_WORDS:
+            continue
+        return value
+    return None
