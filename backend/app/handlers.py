@@ -20,7 +20,9 @@ that follows it; the worker adds it when it marks the job done (see `worker.py`)
 """
 
 from agents.parsing.extract import extract_document
+from agents.parsing.links import scan_links
 from agents.parsing.schema import Profile as ProfileSchema
+from agents.parsing.security import build_clean_text, spans_from_lines
 from agents.parsing.structure import (
     attach_document,
     profile_quality,
@@ -88,6 +90,18 @@ def _parse(ctx: JobContext):
     profile, model_error = structure_profile_with_error(document.text, uris)
     attach_document(profile, document)
     status, error = ("partial", model_error) if model_error else ("parsed", None)
+    # Security outputs (deterministic, recomputed for storage; structure.py computes the same).
+    spans = spans_from_lines(document.lines)
+    clean_text, quarantine, sec_flags = build_clean_text(
+        document.text,
+        spans if spans else None,
+        document.extra_texts,
+        document.rects,
+        document.images,
+        document.page_sizes,
+    )
+    link_flags = scan_links(profile.links)
+    all_flags = [f.model_dump() for f in (sec_flags + link_flags)]
     with SessionLocal() as db:
         parse_service.finish_parse(
             db,
@@ -97,6 +111,9 @@ def _parse(ctx: JobContext):
             status,
             error,
             quality=profile_quality(profile, model_error),
+            clean_text=clean_text,
+            quarantine=quarantine,
+            flags=all_flags,
         )
     return Followup(QueueKind.verify, ctx.target_id)
 

@@ -12,6 +12,7 @@ LinkKind = Literal[
 class Link(BaseModel):
     url: str | None = None
     kind: LinkKind = "other"
+    status: Literal["ok", "blocked"] = "ok"  # "blocked" links must not be fetched by M5
     source: Literal["cv", "form"] = "cv"  # "form" when the candidate typed it into the application
     # Where the link sat in the CV: the short label before it ("Portfolio"), the text it was
     # drawn over when the PDF carries a real hyperlink, and the page it was found on.
@@ -89,3 +90,15 @@ class Profile(BaseModel):
     links: list[Link] = Field(default_factory=list)
     # Human-readable notes about what the parser could not read. Never a substitute for a field.
     warnings: list[str] = Field(default_factory=list)
+
+
+# ParseFlag is deliberately OUTSIDE the Profile schema the LLM fills. The model must never
+# be able to produce flags; they come only from the deterministic security layer.
+class ParseFlag(BaseModel):
+    type: str
+    severity: Literal["LOW", "MEDIUM", "HIGH"]
+    snippet: str = Field(default="", max_length=300)
+    page: int | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    method: str = ""
+    action_taken: str = ""
