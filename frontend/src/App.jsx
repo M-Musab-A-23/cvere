@@ -33,6 +33,7 @@ const Activity = lazy(loaders.Activity);
 const Fairness = lazy(loaders.Fairness);
 const Users = lazy(loaders.Users);
 const DataRetention = lazy(loaders.DataRetention);
+const NotFound = lazy(loaders.NotFound);
 
 // While a staff page's code loads, the panel says so; the shell stays where it is.
 function PageLoading() {
@@ -156,7 +157,10 @@ function AppRoutes({ location }) {
           <Route path="/app/fairness" element={page(Fairness)} />
           <Route path="/app/retention" element={page(DataRetention)} />
         </Route>
+        {/* Any other /app address is a not-found page inside the workspace, not the careers page. */}
+        <Route path="/app/*" element={page(NotFound)} />
       </Route>
+      {/* A public address that does not exist goes to the careers page. */}
       <Route path="*" element={<Redirect to="/careers" />} />
     </Routes>
   );
