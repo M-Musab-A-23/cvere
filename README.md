@@ -381,7 +381,7 @@ npx playwright test e2e/01-recruiter.spec.js e2e/02-candidate.spec.js e2e/03-sel
 
 | Group | Files | Covers |
 |---|---|---|
-| a | 01 to 04, 14, 15, 17 | job, application, pipeline, board, candidate page, jobs pages |
+| a | 01 to 04, 14, 15, 17, 21 | job, application, pipeline, board, candidate page, jobs pages, polish and CV security |
 | b | 01 to 09, 18, 19 | interviews, decisions, permissions, fairness, privacy, interview pages, approvals and reviews |
 | c | 01, 10 to 13, 20 | sign-in pages, home, public console, app shell, admin pages |
 | d | 01 to 04, 16 | every route as each role at 390, 768, 1280, 1440 and 1920x930 |
