@@ -12,12 +12,12 @@ describe("AppTopBar", () => {
     expect(screen.getByText("recruiter")).toBeInTheDocument();
   });
 
-  it("has a disabled search that says it arrives later, and never lists results", () => {
-    render(<AppTopBar user={user} model={null} />);
-    const search = screen.getByRole("searchbox", { name: /Search/ });
-    expect(search).toBeDisabled();
-    expect(search.closest("[title]")).toHaveAttribute("title", "Search arrives later");
+  it("shows no search box until search exists, and no placeholder promising one", () => {
+    const { container } = render(<AppTopBar user={user} model={null} />);
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/arrives later/i);
+    expect(container.querySelector("[placeholder]")).toBeNull();
   });
 
   it("shows the model state when the server gave one, and leaves the pill out otherwise", () => {

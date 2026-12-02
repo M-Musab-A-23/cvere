@@ -1,7 +1,6 @@
 import { cn } from "../../utils/cn";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
-import { Search } from "../ui/Search";
 import type { ModelStatus } from "./useModelStatus";
 
 type Props = {
@@ -15,8 +14,8 @@ type Props = {
   className?: string;
 };
 
-/** The workspace top bar (Figma "App top bar"): search, the model state and the user. Search
- *  has no endpoint yet, so it is disabled and says so. */
+/** The workspace top bar (Figma "App top bar"): the model state and the user. The search box of
+ *  the design is left out until there is something to search with, rather than shown dead. */
 export function AppTopBar({ user, model, onOpenMenu, menuOpen = false, menuControls, className }: Props) {
   return (
     <header className={cn("ds glass-panel flex h-[60px] shrink-0 items-center gap-ds-sm !rounded-card px-[14px] py-[10px]", className)}>
@@ -32,10 +31,7 @@ export function AppTopBar({ user, model, onOpenMenu, menuOpen = false, menuContr
           <Icon name="menu" size={18} />
         </button>
       )}
-      <div title="Search arrives later" className="min-w-0 flex-1 md:w-[420px] md:flex-none">
-        <Search aria-label="Search" placeholder="Search arrives later" disabled />
-      </div>
-      <div className="hidden min-w-0 flex-1 md:block" />
+      <div className="min-w-0 flex-1" />
       {model && (
         <span
           role="status"
