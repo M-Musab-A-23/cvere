@@ -137,3 +137,16 @@ describe("ApplicationsList", () => {
     expect(await screen.findByText("No applications yet")).toBeInTheDocument();
   });
 });
+
+describe("CV security", () => {
+  it("marks a candidate whose CV raised a HIGH or MEDIUM security flag, and no one else", async () => {
+    vi.spyOn(api, "jobApplications").mockResolvedValue([
+      row(1, { parse_flags: [{ severity: "HIGH" }, { severity: "MEDIUM" }] }),
+      row(2, { parse_flags: [{ severity: "LOW" }] }),
+      row(3),
+    ] as never);
+    show();
+    expect(await screen.findByRole("img", { name: "CV security flags: 2" })).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: /CV security flags/ })).toHaveLength(1);
+  });
+});

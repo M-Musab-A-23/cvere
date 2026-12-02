@@ -1,4 +1,5 @@
 // The shapes GET /api/jobs/{id}/board returns, and the job list the switcher reads.
+import type { ParseFlag } from "../../../utils/parseFlags";
 
 export type Stage =
   | "applied"
@@ -50,6 +51,8 @@ export type Card = {
   gaps: string[];
   note_count: number;
   assessment_status: string | null;
+  /** What the security checks found while reading the CV. Absent until the server sends it. */
+  parse_flags?: Pick<ParseFlag, "severity">[];
 };
 
 export type BoardData = {

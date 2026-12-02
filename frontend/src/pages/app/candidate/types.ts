@@ -1,5 +1,6 @@
 // The shapes of the responses the candidate page reads. They mirror backend/app/schemas.py
 // (application, assessment, verification) and the ranking items from agents/ranking/rank.py.
+import type { ParseFlag } from "../../../utils/parseFlags";
 import type { BoardData } from "../board/types";
 
 export type Application = {
@@ -12,6 +13,10 @@ export type Application = {
   job_status: string | null;
   job_kind: string | null;
   queue_position: number | null;
+  /** The parsed profile; its links may be blocked by the security checks. */
+  profile?: Record<string, unknown> | null;
+  /** What the security checks found while reading the CV. Absent until the server sends it. */
+  parse_flags?: ParseFlag[];
 };
 
 export type Verdict = "supported" | "partly_supported" | "contradicted" | "unverifiable" | "unchecked";

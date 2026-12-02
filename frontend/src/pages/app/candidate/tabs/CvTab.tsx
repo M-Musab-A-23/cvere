@@ -7,6 +7,7 @@ import useLoad from "../../../../utils/useLoad.js";
 import type { Application, VerificationData } from "../types";
 import { CvPdf } from "./CvPdf";
 import { CvSections } from "./CvSections";
+import { CvSecurityPanel } from "./CvSecurityPanel";
 
 type Props = {
   applicationId: string;
@@ -16,8 +17,8 @@ type Props = {
   busy: boolean;
 };
 
-/** The CV tab: the parsed claims in a card per section, and the original PDF once the identity has
- *  been shown. A CV that could not be read in full gets a warning, not a guess. */
+/** The CV tab: what the security checks found, the parsed claims in a card per section, and the
+ *  original PDF once the identity has been shown. A CV that could not be read in full gets a warning, not a guess. */
 export function CvTab({ applicationId, application, identity, onShowIdentity, busy }: Props) {
   const { data, error, loading, retry } = useLoad<VerificationData>(
     () => api.verification(applicationId) as Promise<VerificationData>,
@@ -25,6 +26,8 @@ export function CvTab({ applicationId, application, identity, onShowIdentity, bu
   );
   const unreadable = application && (application.parse_status === "partial" || application.parse_status === "failed");
   const claims = data?.claims ?? [];
+  // The security checks run as the CV is read, so there is nothing to show before that or after a failure.
+  const read = application && (application.parse_status === "parsed" || application.parse_status === "partial");
 
   return (
     <div className="flex min-w-0 flex-col gap-ds-md">
@@ -33,6 +36,7 @@ export function CvTab({ applicationId, application, identity, onShowIdentity, bu
           {application.parse_error ?? "The file may be a scanned image or damaged. What was read is shown below."}
         </Callout>
       )}
+      {read && <CvSecurityPanel flags={application.parse_flags} profile={application.profile} />}
       <Body loading={loading && !data} error={error?.message ?? null} onRetry={retry} claims={claims} />
       <CvPdf applicationId={applicationId} revealed={Boolean(identity)} busy={busy} onShowIdentity={onShowIdentity} />
     </div>

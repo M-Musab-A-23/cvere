@@ -1,5 +1,7 @@
 // The rows of a job's application list and how they sort.
 
+import type { ParseFlag } from "../../../../utils/parseFlags";
+
 export type ApplicationRow = {
   id: number;
   created_at: string | null;
@@ -16,6 +18,8 @@ export type ApplicationRow = {
   job_status?: string | null;
   job_kind?: string | null;
   queue_position?: number | null;
+  /** What the security checks found while reading the CV. Absent until the server sends it. */
+  parse_flags?: Pick<ParseFlag, "severity">[];
 };
 
 export type SortKey = "code" | "stage" | "fit" | "coverage" | "applied";
