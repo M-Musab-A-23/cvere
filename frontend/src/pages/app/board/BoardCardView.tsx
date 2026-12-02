@@ -1,5 +1,6 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { CvSecurityMarker } from "../../../components/app/CvSecurityMarker";
 import { cn } from "../../../utils/cn";
 import { CardBadges } from "./CardBadges";
 import type { Card } from "./types";
@@ -43,7 +44,10 @@ export const BoardCardView = forwardRef<HTMLDivElement, Props>(function BoardCar
         >
           {card.label}
         </Link>
-        {actions}
+        <span className="ml-auto flex shrink-0 items-center gap-x-2">
+          <CvSecurityMarker flags={card.parse_flags} />
+          {actions}
+        </span>
       </div>
       {chip}
       <CardBadges card={card} subLabel={subLabel} subTone={card.stage === "interviewed" ? "success" : "info"} />

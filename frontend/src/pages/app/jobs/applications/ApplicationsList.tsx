@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../../../api.js";
+import { CvSecurityMarker } from "../../../../components/app/CvSecurityMarker";
 import { PageError } from "../../../../components/app/PageError";
 import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
@@ -113,9 +114,12 @@ export function ApplicationsList({ jobId }: { jobId: number }) {
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-line-subtle transition-colors duration-fast last:border-b-0 hover:bg-overlay">
                   <td className={TD}>
-                    <Link to={`/app/candidates/${row.id}`} className="focus-ring rounded-sm font-mono text-mono-s text-ink underline-offset-2 hover:underline">
-                      {labelFor(row.id)}
-                    </Link>
+                    <span className="inline-flex items-center gap-ds-xs">
+                      <Link to={`/app/candidates/${row.id}`} className="focus-ring rounded-sm font-mono text-mono-s text-ink underline-offset-2 hover:underline">
+                        {labelFor(row.id)}
+                      </Link>
+                      <CvSecurityMarker flags={row.parse_flags} />
+                    </span>
                   </td>
                   <td className={TD}>
                     <Badge tone={stageTone(row.stage)}>{stageLabel(row.stage)}</Badge>
