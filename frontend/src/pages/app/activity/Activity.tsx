@@ -99,7 +99,7 @@ export default function Activity() {
           </ButtonLink>
         }
       />
-      <form onSubmit={apply} aria-label="Filter the activity log" className="glass-card grid items-end gap-ds-sm p-ds-md sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+      <form onSubmit={apply} aria-label="Filter the activity log" className="glass-card grid items-end gap-ds-sm p-ds-md sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,minmax(9.5rem,1fr))_auto]">
         <Select
           label="Who"
           value={draft.actor_id}

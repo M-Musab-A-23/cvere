@@ -7,6 +7,7 @@ export * from "./Button";
 export * from "./CandidateRankRow";
 export * from "./Callout";
 export * from "./Checkbox";
+export * from "./Disclosure";
 export * from "./ClaimCard";
 export * from "./CvUpload";
 export * from "./DimensionScore";
