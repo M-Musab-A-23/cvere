@@ -20,6 +20,7 @@ export const loaders = {
   Fairness: () => import("./pages/app/fairness/Fairness.tsx"),
   Users: () => import("./pages/app/users/Users.tsx"),
   DataRetention: () => import("./pages/app/retention/DataRetention.tsx"),
+  NotFound: () => import("./pages/app/NotFound.tsx"),
 };
 
 /** Loads every staff page in the background, when the browser is idle. */

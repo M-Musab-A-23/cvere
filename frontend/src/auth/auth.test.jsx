@@ -188,6 +188,31 @@ describe("login and redirects", () => {
     renderAt("/recruiter/users");
     expect(await screen.findByText("You do not have access to this page")).toBeInTheDocument();
   });
+
+  it("shows an unknown /app address as a not-found page inside the workspace, linking to the Dashboard", async () => {
+    signedIn();
+    fakeServer({ "GET /api/auth/me": RECRUITER, "GET /api/dashboard": res(500, { detail: "not needed" }) });
+    renderAt("/app/review-requests");
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("heading", { level: 1, name: "Page not found" }));
+    expect(screen.getByRole("link", { name: "Back to the Dashboard" })).toHaveAttribute("href", "/app");
+    expect(screen.getByText("/app/review-requests")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Open positions|Careers/i })).toBeNull();
+  });
+
+  it("still sends a visitor to the careers page from an unknown public address", async () => {
+    fakeServer({ "GET /api/auth/me": res(401, { detail: "Not logged in" }), "GET /api/public/jobs": [] });
+    renderAt("/no-such-page");
+    expect(await screen.findByRole("heading", { name: /Open positions|Careers/i })).toBeInTheDocument();
+    expect(screen.queryByText("Page not found")).toBeNull();
+  });
+
+  it("asks a signed-out visitor to an unknown /app address to sign in first", async () => {
+    fakeServer({ "GET /api/auth/me": res(401, { detail: "Not logged in" }) });
+    renderAt("/app/review-requests");
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
 });
 
 describe("where sign-in lands", () => {
