@@ -157,6 +157,16 @@ describe("Open jobs", () => {
     expect(within(other).getByText(/No suggested candidates/)).toBeInTheDocument();
   });
 
+  it("labels the stage counts in words and lets them wrap two by two instead of squeezing four columns", async () => {
+    renderDashboard();
+    const card = await screen.findByRole("article", { name: "Lecturer in Computing" });
+    const counts = within(card).getByTestId("counts-7");
+    expect(within(counts).getAllByRole("term").map((t) => t.textContent)).toEqual(["Applied", "Screened", "Shortlisted", "Rejected"]);
+    expect(counts.className).not.toMatch(/grid-cols-4/);
+    expect(counts.className).toMatch(/auto-fit/);
+    for (const term of within(counts).getAllByRole("term")) expect(term.className).not.toMatch(/whitespace-nowrap|truncate/);
+  });
+
   it("describes closing dates", () => {
     expect(closingText(null)).toBe("No closing date");
     expect(closingText(0)).toBe("Closes today");

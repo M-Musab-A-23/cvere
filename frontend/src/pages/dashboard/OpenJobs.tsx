@@ -23,10 +23,12 @@ function JobTile({ job }: { job: DashboardJob }) {
         {closingText(job.days_until_closing)}
         {job.closes_at && ` (${formatDate(job.closes_at)})`}
       </p>
-      <dl className="grid grid-cols-4 gap-2 text-center">
+      {/* Four counts in a row when the tile is wide enough, two by two when it is not: a column is
+          never narrower than its longest label ("Shortlisted"), so the labels cannot overlap. */}
+      <dl data-testid={`counts-${job.id}`} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-ds-sm gap-y-2 text-center">
         {STAGES.map((key) => (
-          <div key={key}>
-            <dt className="text-label-s text-ink-muted">{stageLabel(key)}</dt>
+          <div key={key} className="min-w-0">
+            <dt className="break-words text-label-s text-ink-muted">{stageLabel(key)}</dt>
             <dd data-testid={`count-${job.id}-${key}`} className="text-h4 text-ink">
               {job.counts[key]}
             </dd>
