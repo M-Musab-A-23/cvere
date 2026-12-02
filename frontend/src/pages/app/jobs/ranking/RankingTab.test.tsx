@@ -121,16 +121,14 @@ describe("RankingTab", () => {
     expect(within(row("CV-000001")).getByRole("img", { name: "Fit 65, plausible range 49 to 79" })).toBeInTheDocument();
   });
 
-  it("is blinded by default and shows names only after the recruiter asks", async () => {
-    const spy = vi.spyOn(api, "ranking").mockResolvedValue(ranking(FIELD) as never);
-    const user = userEvent.setup();
+  it("is always blind: it never asks for names and offers no switch to show them", async () => {
+    const spy = vi.spyOn(api, "ranking").mockResolvedValue(ranking(FIELD.map((c) => ({ ...c, name: `Person ${c.application_id}` }))) as never);
     show();
     await screen.findByRole("table", { name: "Ranking" });
-    expect(spy).toHaveBeenLastCalledWith(1, false);
-    spy.mockResolvedValue(ranking(FIELD.map((c) => ({ ...c, name: `Person ${c.application_id}` }))) as never);
-    await user.click(screen.getByRole("switch", { name: "Show candidate names" }));
-    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(1, true));
-    expect(await screen.findByRole("link", { name: "Person 1" })).toBeInTheDocument();
+    expect(spy).toHaveBeenLastCalledWith(1);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByRole("link", { name: "CV-000001" })).toBeInTheDocument();
+    expect(screen.queryByText("Person 1")).toBeNull();
   });
 
   it("shows tier, suggestion, stability and flags, with unverifiable evidence never red", async () => {
@@ -253,7 +251,7 @@ describe("RankingTab", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select CV-000002" }));
     await user.click(compare);
     const panel = await screen.findByRole("region", { name: "Compare candidates" });
-    expect(api.compare).toHaveBeenCalledWith(1, [1, 2], false);
+    expect(api.compare).toHaveBeenCalledWith(1, [1, 2]);
     expect(await within(panel).findByText("differs")).toBeInTheDocument();
     expect(within(panel).getByText("(highest)")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "CV-000002" })).toHaveAttribute("href", "/app/candidates/2");

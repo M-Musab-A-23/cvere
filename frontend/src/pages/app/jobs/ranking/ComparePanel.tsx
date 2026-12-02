@@ -14,7 +14,7 @@ import { formatWeight } from "../../../../utils/weights";
 type CompareValue = { application_id: number; level: number | null; confidence: number | null; evidence_count: number };
 
 export type CompareData = {
-  candidates: Array<{ application_id: number; label: string; name?: string | null; rank: number | null; tier: string | null }>;
+  candidates: Array<{ application_id: number; label: string; rank: number | null; tier: string | null }>;
   dimensions: Array<{
     dimension_key: string;
     name: string;
@@ -47,14 +47,14 @@ function Cell({ value, highest }: { value: CompareValue; highest: boolean }) {
 const TH = "px-ds-sm py-[10px] text-left align-bottom text-label-s font-medium text-ink-muted";
 const TD = "px-ds-sm py-ds-sm align-top text-body-s text-ink-secondary";
 
-type Props = { jobId: number; ids: number[]; reveal: boolean; onClose: () => void };
+type Props = { jobId: number; ids: number[]; onClose: () => void };
 
 /** Side-by-side levels for 2 to 4 candidates. Rows where the candidates differ are marked with a
  *  badge as well as a tint, so colour is never the only signal. */
-export function ComparePanel({ jobId, ids, reveal, onClose }: Props) {
+export function ComparePanel({ jobId, ids, onClose }: Props) {
   const { data, error, loading, retry } = useLoad<CompareData>(
-    () => api.compare(jobId, ids, reveal) as Promise<CompareData>,
-    [jobId, ids.join(","), reveal]
+    () => api.compare(jobId, ids) as Promise<CompareData>,
+    [jobId, ids.join(",")]
   );
   return (
     <Card
@@ -79,7 +79,7 @@ export function ComparePanel({ jobId, ids, reveal, onClose }: Props) {
                 {data.candidates.map((c) => (
                   <th scope="col" key={c.application_id} className={TH}>
                     <Link to={`/app/candidates/${c.application_id}`} className="focus-ring rounded-sm font-mono text-mono-s text-ink underline-offset-2 hover:underline">
-                      {c.name ?? c.label}
+                      {c.label}
                     </Link>
                     <span className="block">
                       {c.rank != null && `Rank ${c.rank}`}
