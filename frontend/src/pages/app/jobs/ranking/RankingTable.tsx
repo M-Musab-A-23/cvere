@@ -26,13 +26,11 @@ type Props = {
   expanded: ReadonlySet<number>;
   onToggleSelect: (id: number) => void;
   onToggleExpand: (id: number) => void;
-  /** The revealed names by application, when a person asked to see them. */
-  names?: Record<number, string | null | undefined>;
 };
 
 /** The ranked candidates grouped by tier, each with its fit and plausible range, coverage,
  *  stability, flags and stage, and a "Why" row that explains the place. */
-export function RankingTable({ items, visible, selected, expanded, onToggleSelect, onToggleExpand, names = {} }: Props) {
+export function RankingTable({ items, visible, selected, expanded, onToggleSelect, onToggleExpand }: Props) {
   return (
     <div className="glass-card overflow-hidden p-0">
       <ScrollArea label="Ranking, scrolls sideways">
@@ -74,7 +72,6 @@ export function RankingTable({ items, visible, selected, expanded, onToggleSelec
                 const index = items.indexOf(item);
                 const open = expanded.has(item.application_id);
                 const above = index > 0 ? items[index - 1].rank : null;
-                const name = names[item.application_id];
                 return (
                   <Fragment key={item.application_id}>
                     <tr data-rank-row className={cn("border-b border-line-subtle transition-colors duration-fast hover:bg-overlay", display.tied && "bg-glass")}>
@@ -98,9 +95,8 @@ export function RankingTable({ items, visible, selected, expanded, onToggleSelec
                       </td>
                       <td className={TD}>
                         <Link to={`/app/candidates/${item.application_id}`} className="focus-ring rounded-sm font-mono text-mono-s text-ink underline-offset-2 hover:underline">
-                          {name ?? item.label}
+                          {item.label}
                         </Link>
-                        {name && <span className="block font-mono text-label-s text-ink-muted">{item.label}</span>}
                         {item.suggested && (
                           <Badge tone="accent" className="mt-1">
                             Suggested

@@ -7,7 +7,6 @@ import { Checkbox } from "../../../../components/ui/Checkbox";
 import { EmptyState } from "../../../../components/ui/EmptyState";
 import { Select } from "../../../../components/ui/Select";
 import { Skeleton } from "../../../../components/ui/Skeleton";
-import { Toggle } from "../../../../components/ui/Toggle";
 import { useToast } from "../../../../components/ui/Toast";
 import { formatDate } from "../../../../utils/format.js";
 import useLoad from "../../../../utils/useLoad.js";
@@ -25,7 +24,7 @@ type RankingData = {
   rubric_version: number;
   mode?: string | null;
   shortlist_target: number;
-  candidates: Array<RankItem & { name?: string | null; consider_with_gaps?: boolean; gaps?: string[] }>;
+  candidates: Array<RankItem & { consider_with_gaps?: boolean; gaps?: string[] }>;
 };
 
 const ACTIONS: Array<[Decision, string]> = [
@@ -49,11 +48,11 @@ function toggled(set: ReadonlySet<number>, id: number): Set<number> {
   return next;
 }
 
-/** The job's ranking, blinded by default. A person selects candidates and confirms every decision;
- *  nothing is decided on its own. */
+/** The job's ranking, always blind: candidates are listed by code only. A name is shown on the
+ *  candidate page, one person at a time, through the recorded identity request. A person selects
+ *  candidates and confirms every decision; nothing is decided on its own. */
 export function RankingTab({ jobId }: { jobId: number }) {
-  const [reveal, setReveal] = useState(false);
-  const { data, error, loading, reload, retry } = useLoad<RankingData>(() => api.ranking(jobId, reveal) as Promise<RankingData>, [jobId, reveal]);
+  const { data, error, loading, reload, retry } = useLoad<RankingData>(() => api.ranking(jobId) as Promise<RankingData>, [jobId]);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
@@ -66,7 +65,6 @@ export function RankingTab({ jobId }: { jobId: number }) {
   const items = useMemo(() => data?.candidates ?? [], [data]);
   const visible = useMemo(() => applyFilters(items, filters), [items, filters]);
   const chosen = useMemo(() => items.filter((i) => selected.has(i.application_id)), [items, selected]);
-  const names = useMemo(() => Object.fromEntries(items.map((i) => [i.application_id, i.name])), [items]);
   const missing = error?.status === 404;
 
   useEffect(() => setSelected(new Set()), [filters]);
@@ -113,7 +111,6 @@ export function RankingTab({ jobId }: { jobId: number }) {
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-ds-sm">
-        <Toggle label="Show candidate names" checked={reveal} onChange={setReveal} />
         <ButtonLink to={`/app/jobs/${jobId}/board`} variant="secondary" icon="board">
           Pipeline board
         </ButtonLink>
@@ -190,7 +187,7 @@ export function RankingTab({ jobId }: { jobId: number }) {
               {chosen.length} selected{!canCompare(chosen.length) && " · select 2 to 4 to compare"}
             </span>
           </div>
-          {comparing && <ComparePanel jobId={jobId} ids={comparing} reveal={reveal} onClose={() => setComparing(null)} />}
+          {comparing && <ComparePanel jobId={jobId} ids={comparing} onClose={() => setComparing(null)} />}
           {visible.length === 0 ? (
             <EmptyState title="No candidates match these filters" icon="filter">
               Clear a filter to see more candidates.
@@ -201,13 +198,12 @@ export function RankingTab({ jobId }: { jobId: number }) {
               visible={visible}
               selected={selected}
               expanded={expanded}
-              names={reveal ? names : {}}
               onToggleSelect={(id) => setSelected((s) => toggled(s, id))}
               onToggleExpand={(id) => setExpanded((s) => toggled(s, id))}
             />
           )}
           <ConsiderWithGaps
-            cards={items.map((i) => ({ ...i, label: names[i.application_id] && reveal ? (names[i.application_id] as string) : i.label, gaps: i.gaps ?? [] })) as never}
+            cards={items.map((i) => ({ ...i, gaps: i.gaps ?? [] })) as never}
           />
         </>
       )}
