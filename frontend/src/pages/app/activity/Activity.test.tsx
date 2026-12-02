@@ -76,6 +76,14 @@ describe("Activity", () => {
     expect(document.querySelector("time")?.getAttribute("title")).not.toBe("");
   });
 
+  it("gives every filter a visible label and keeps the date fields wide enough for a whole date", async () => {
+    show();
+    const form = await screen.findByRole("form", { name: "Filter the activity log" });
+    for (const name of ["Who", "Action", "Job", "From", "To"]) expect(screen.getByLabelText(name)).toBeInTheDocument();
+    expect(screen.getByLabelText("From")).toHaveAttribute("type", "date");
+    expect(form.className).toMatch(/repeat\(2,minmax\(9\.5rem,1fr\)\)/);
+  });
+
   it("marks an identity reveal so it is clearly visible", async () => {
     activity.mockResolvedValue(page([row(9, { action: "identity_revealed", text: "Identity shown to Sara Khan" })]) as never);
     show();

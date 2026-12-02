@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../../../api.js";
 import { PageError } from "../../../components/app/PageError";
 import { PageHeader } from "../../../components/app/PageHeader";
+import { Disclosure } from "../../../components/ui/Disclosure";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { Select } from "../../../components/ui/Select";
 import { Skeleton } from "../../../components/ui/Skeleton";
@@ -12,9 +13,8 @@ import type { JobSummary } from "./fairnessFormat";
 
 function HowToRead() {
   return (
-    <details className="glass-card p-ds-md">
-      <summary className="focus-ring cursor-pointer rounded-sm text-label-m text-ink">How to read this page</summary>
-      <ul className="m-0 list-disc mt-ds-xs flex flex-col gap-1 pl-5 text-body-s text-ink-secondary">
+    <Disclosure summary="How to read this page">
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-body-s text-ink-secondary">
         <li>Only candidates who chose to answer are included, and only in totals. No one here can see any candidate&apos;s answers.</li>
         <li>
           <strong className="text-ink">Rate</strong> is selected divided by considered. Candidates still waiting at a step are not counted.
@@ -33,7 +33,7 @@ function HowToRead() {
           explains from one between candidates of similar fit.
         </li>
       </ul>
-    </details>
+    </Disclosure>
   );
 }
 
