@@ -111,6 +111,7 @@ class Annotation:
     uri: str
     anchor: str = ""
     page: int = 1
+    bbox: tuple[float, float, float, float] | None = None
 
 
 @dataclass
@@ -397,3 +398,33 @@ def assemble(lines: list[Line]) -> tuple[str, list[Line]]:
             positioned.append(replace(line, char_start=offset))
         offset += len(part) + 1
     return text, positioned
+
+
+# A token this long, made only of letters, is almost always several words the PDF extractor
+# failed to separate (e.g. "ComputerScienceundergraduate"). URLs, emails and code keep
+# punctuation, so they are deliberately not counted.
+_GLUED_MIN_LENGTH = 25
+
+
+def glued_word_ratio(text: str) -> float:
+    """Share of tokens that look like several words glued together by a too-wide x_tolerance."""
+    tokens = [token for token in text.split() if token]
+    if not tokens:
+        return 0.0
+    glued = sum(1 for token in tokens if len(token) >= _GLUED_MIN_LENGTH and token.isalpha())
+    return glued / len(tokens)
+
+
+def extraction_problems(text: str) -> list[str]:
+    """Reasons the extracted text is not plausible CV text, for status rows and reports."""
+    problems: list[str] = []
+    ratio = glued_word_ratio(text)
+    if ratio >= 0.05:
+        problems.append(
+            f"{ratio:.0%} of words are unbroken runs of 25+ letters; spaces are probably missing"
+        )
+    if len(text.split()) < 20:
+        problems.append("fewer than 20 words were extracted")
+    if not any(character in text for character in " \n"):
+        problems.append("the extracted text has no whitespace")
+    return problems

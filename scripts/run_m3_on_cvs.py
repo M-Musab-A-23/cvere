@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from agents.parsing.extract import extract_document  # noqa: E402
 from agents.parsing.security import build_clean_text, spans_from_lines  # noqa: E402
 from agents.parsing.structure import structure_profile_detailed  # noqa: E402
+from agents.parsing.text import extraction_problems  # noqa: E402
 from backend.app import llm  # noqa: E402
 from backend.app.config import settings  # noqa: E402
 
@@ -157,9 +158,12 @@ def process_one(path: Path, out_dir: Path) -> dict:
     # text extraction quality
     if document is not None:
         txt = document.text
+        problems = extraction_problems(txt)
         garbled = "\ufffd" in txt or txt.count("\n") == 0
         if len(txt.strip()) < 50:
             add("Text extraction quality", "FAIL", "too little text")
+        elif problems:
+            add("Text extraction quality", "FAIL", "; ".join(problems))
         elif garbled:
             add("Text extraction quality", "WARN", "possible garbled text")
         else:
@@ -180,35 +184,56 @@ def process_one(path: Path, out_dir: Path) -> dict:
     else:
         add("No HIGH security flag", "PASS", "no HIGH flags")
 
-    # clean_text keeps nearly all words
+    # clean_text keeps nearly all words (words the security layer deliberately removed are
+    # expected to be absent; only unexplained loss is a warning)
     if document is not None and clean_text:
+        removed_words: set[str] = set()
+        for item in quarantine:
+            if isinstance(item, dict):
+                removed_words.update((item.get("text") or "").lower().split())
         raw_words = set(document.text.lower().split())
         clean_words = set(clean_text.lower().split())
-        ratio = len(clean_words & raw_words) / max(1, len(raw_words))
-        if ratio >= 0.8:
-            add("clean_text keeps nearly all words", "PASS", f"{ratio:.0%} of raw words retained")
+        unexplained = raw_words - clean_words - removed_words
+        ratio = 1 - len(unexplained) / max(1, len(raw_words))
+        if ratio >= 0.95:
+            add(
+                "clean_text keeps nearly all words",
+                "PASS",
+                f"{ratio:.0%} of raw words retained"
+                + (" (security-removed text excluded)" if removed_words else ""),
+            )
         else:
             add(
                 "clean_text keeps nearly all words",
                 "WARN",
-                f"only {ratio:.0%} of raw words retained",
+                f"only {ratio:.0%} of unexplained raw words retained",
             )
     else:
         add("clean_text keeps nearly all words", "FAIL", "no clean_text")
 
     # all URLs and annotation links found
     if document is not None and profile is not None:
+        from urllib.parse import urlsplit
+
         ann_uris = [a.uri for a in document.annotations]
         profile_urls = [lnk.url for lnk in profile.links if lnk.url]
         from agents.parsing.links import normalise_url
 
+        def reserved(url: str) -> bool:
+            host = (urlsplit(url).hostname or "").lower()
+            return any(
+                host == name or host.endswith("." + name)
+                for name in ("example.com", "example.net", "example.org", "localhost", "invalid")
+            )
+
         norm_ann = {normalise_url(u) for u in ann_uris if normalise_url(u)}
+        norm_ann = {u for u in norm_ann if u and not reserved(u)}
         norm_prof = {normalise_url(u) for u in profile_urls if normalise_url(u)}
         missing = norm_ann - norm_prof
-        if not ann_uris:
-            add("Annotation links found", "PASS", "no annotation links in PDF")
+        if not norm_ann:
+            add("Annotation links found", "PASS", "no usable annotation links in PDF")
         elif not missing:
-            add("Annotation links found", "PASS", f"all {len(ann_uris)} annotation link(s) present")
+            add("Annotation links found", "PASS", f"all {len(norm_ann)} annotation link(s) present")
         else:
             add("Annotation links found", "WARN", f"{len(missing)} missing: {sorted(missing)[:3]}")
     else:
@@ -486,11 +511,7 @@ def process_one(path: Path, out_dir: Path) -> dict:
                     lnk.kind,
                     getattr(lnk, "status", "ok"),
                     lnk.source,
-                    ", ".join(
-                        f"{_flag_get(f, 'type')}:"
-                        f"{_flag_get(f, 'severity')}"
-                        for f in lflags
-                    )
+                    ", ".join(f"{_flag_get(f, 'type')}:{_flag_get(f, 'severity')}" for f in lflags)
                     or "none",
                 ]
             )
