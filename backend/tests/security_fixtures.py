@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fpdf import FPDF
 from PIL import Image
+
+# Bundled so the fixtures build on every platform, including CI. DejaVu Sans is free to
+# redistribute and covers the zero-width character the security fixtures need.
+FONT_PATH = Path(__file__).parent / "fixtures" / "DejaVuSans.ttf"
 
 
 def _pdf() -> FPDF:
     pdf = FPDF()
-    pdf.add_font("Uni", "", "C:/Windows/Fonts/arial.ttf")
+    pdf.add_font("Uni", "", FONT_PATH)
     pdf.add_page()
     pdf.set_font("Uni", size=11)
     pdf.set_text_color(0, 0, 0)
