@@ -317,11 +317,20 @@ test.describe("page transitions", () => {
           duration: Number(timing.duration),
           delay: Number(timing.delay || 0),
           cancelled: false,
+          finished: false,
         };
         window.__animations.push(record);
         const animation = animate.call(this, keyframes, options);
-        // The development build mounts effects twice, so the first enter is cancelled and run again.
-        animation.addEventListener("cancel", () => (record.cancelled = true));
+        // The development build mounts effects twice, so the first enter is cancelled before it ends
+        // and run again. The page enter also cancels each animation once it has finished, to leave no
+        // style behind; that cancel comes after it finished and does not count, or a runner slow
+        // enough to finish the enter before the heading is checked would see no enter at all. This
+        // handler is attached before the page's own, so it runs first.
+        animation.finished.then(
+          () => (record.finished = true),
+          () => undefined
+        );
+        animation.addEventListener("cancel", () => (record.cancelled = !record.finished));
         return animation;
       };
     });
