@@ -29,6 +29,28 @@ def _anchor_text(page, hyperlink: dict) -> str:
         return ""
 
 
+def _glued_score(words: list[dict]) -> int:
+    """How many words look like several words joined by a too-wide x_tolerance."""
+    return sum(
+        1 for word in words if len(word.get("text", "")) >= 25 and word.get("text", "").isalpha()
+    )
+
+
+def _extract_words(page) -> list[dict]:
+    """Read words with a gap tolerance that keeps real spaces.
+
+    pdfplumber's default (3pt) merges adjacent words in CVs that use a small font or tight
+    kerning, producing text like "ComputerScienceundergraduate". A 2pt tolerance fixes most
+    of them; for unusually small fonts we also try 1pt and keep whichever joins fewer words.
+    """
+    attributes = ["fontname", "size", "non_stroking_color", "stroking_color"]
+    default = page.extract_words(x_tolerance=2.0, extra_attrs=attributes)
+    tighter = page.extract_words(x_tolerance=1.0, extra_attrs=attributes)
+    if _glued_score(tighter) < _glued_score(default):
+        return tighter
+    return default
+
+
 def extract_document(pdf_path: str) -> Document:
     """Read the PDF into reading-order text, with page, column and offset provenance."""
     pages: list[list[Line]] = []
@@ -57,13 +79,7 @@ def extract_document(pdf_path: str) -> Document:
         for number, page in enumerate(pdf.pages, 1):
             height = float(page.height)
             width = float(page.width)
-            words = [
-                Word.from_pdfplumber(item)
-                for item in page.extract_words(
-                    x_tolerance=2.0,
-                    extra_attrs=["fontname", "size", "non_stroking_color", "stroking_color"],
-                )
-            ]
+            words = [Word.from_pdfplumber(item) for item in _extract_words(page)]
             pages.append(group_lines(words, number, height))
             heights.append(height)
             widths.append(width)
@@ -75,11 +91,18 @@ def extract_document(pdf_path: str) -> Document:
                 if not uri:
                     continue
                 anchor = _anchor_text(page, hyperlink)
+                bbox = (
+                    float(hyperlink.get("x0", 0)),
+                    float(hyperlink.get("top", 0)),
+                    float(hyperlink.get("x1", 0)),
+                    float(hyperlink.get("bottom", 0)),
+                )
                 annotations.append(
                     Annotation(
                         uri=str(uri),
                         anchor=anchor,
                         page=number,
+                        bbox=bbox,
                     )
                 )
                 extra_texts.append(
@@ -87,12 +110,7 @@ def extract_document(pdf_path: str) -> Document:
                         "source": "link_annotation",
                         "text": f"{anchor} {uri}".strip(),
                         "page": number,
-                        "bbox": (
-                            float(hyperlink.get("x0", 0)),
-                            float(hyperlink.get("top", 0)),
-                            float(hyperlink.get("x1", 0)),
-                            float(hyperlink.get("bottom", 0)),
-                        ),
+                        "bbox": bbox,
                     }
                 )
             for annot in page.annots or []:

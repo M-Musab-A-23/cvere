@@ -127,6 +127,9 @@ def heading_of(line: str) -> tuple[str, str | None] | None:
     value = line.strip()
     if not value:
         return None
+    # "technologies." at the end of a wrapped sentence is prose, not a heading.
+    if value.endswith(".") and value[:1].islower():
+        return None
     normalised = _normalise_heading(value)
     if normalised in _ALIAS_TO_SECTION:
         return _ALIAS_TO_SECTION[normalised], None
@@ -185,7 +188,7 @@ _BULLET = re.compile(r"^[\s\-–—*·>»\u2022\u25cf\u25aa\d.)]+\s*")
 _BULLET_START = re.compile(r"^\s*[\-–—*·>»\u2022\u25cf\u25aa]")
 _URL_ONLY = re.compile(r"(?i)^(?:https?://|www\.)\S+$")
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
-_DATE = rf"(?:{_MONTH}\s+)?(?:19|20)\d{{2}}"
+_DATE = rf"(?:(?:\d{{1,2}}\s+)?{_MONTH}\s+)?(?:19|20)\d{{2}}"
 _DATE_RANGE = re.compile(
     rf"(?P<start>{_DATE})\s*(?:-|–|—|to|until|through)\s*"
     rf"(?P<end>{_DATE}|present|current|now|ongoing)",
@@ -197,6 +200,7 @@ _GRADE = re.compile(
     r"(?i)\b(?:cgpa|gpa|percentage|marks?)\s*[:=]?\s*"
     r"(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?"
 )
+_LETTER_GRADE = re.compile(r"(?i)\s*[\[(]?\s*[A-F][+-]?\s*(?:grade|gpa)\s*[\])]?\s*")
 _SEGMENT = re.compile(r"\s*[|\u2022·;]\s*|\s+[—–]\s+|,\s+")
 
 
@@ -237,7 +241,12 @@ def _dedupe(values: list[str]) -> list[str]:
     return kept
 
 
-def _blocks(lines: list[str], starts_new: Callable[[str, list[str]], bool]) -> list[list[str]]:
+def _blocks(
+    lines: list[str],
+    starts_new: Callable[[str, list[str]], bool],
+    *,
+    bullets_start_entries: bool = False,
+) -> list[list[str]]:
     """Group lines into entry blocks, letting the section decide where a new entry begins."""
     blocks: list[list[str]] = []
     current: list[str] = []
@@ -245,7 +254,10 @@ def _blocks(lines: list[str], starts_new: Callable[[str, list[str]], bool]) -> l
         text = clean_line(line)
         if not text:
             continue
-        if current and starts_new(text, current):
+        # In most sections a bullet is part of the entry above it, even after clean_line
+        # removed the marker. A certifications list is the exception: one bullet, one entry.
+        is_bullet = bool(_BULLET_START.match(line.strip()))
+        if current and (bullets_start_entries or not is_bullet) and starts_new(text, current):
             blocks.append(current)
             current = []
         current.append(text)
@@ -315,7 +327,7 @@ def _institution_position(text: str) -> int | None:
 
 
 def _degree_and_institution(text: str) -> tuple[str | None, str | None]:
-    text = strip_dates(_GRADE.sub(" ", text)).strip(" ,;:|-–—")
+    text = strip_dates(_LETTER_GRADE.sub(" ", _GRADE.sub(" ", text))).strip(" ,;:|-–—")
     degree = _DEGREE.search(text)
     institution = _institution_position(text)
     if degree and institution is not None:
@@ -331,22 +343,29 @@ def _degree_and_institution(text: str) -> tuple[str | None, str | None]:
     if degree:
         return text[degree.start() :].strip(" ,;:|-–—"), None
     if institution is not None:
-        return None, text[institution:].strip(" ,;:|-–—")
+        # The institution name may start before the keyword: "National University of ...".
+        return None, text.strip(" ,;:|-–—")
     return None, None
 
 
 def _field_of(degree: str | None) -> str | None:
     if not degree:
         return None
-    match = re.search(r"\bin\s+([A-Za-z][A-Za-z &/.-]{2,60})", degree)
-    return match.group(1).strip(" ,;:|-–—") if match else None
+    for marker in (" in ", " of "):
+        match = re.search(rf"\b{marker.strip()}\s+([A-Za-z][A-Za-z &/.-]{{2,60}})", degree)
+        if match:
+            return match.group(1).strip(" ,;:|-–—")
+    return None
 
 
 def _grade_value(text: str) -> str | None:
     match = _GRADE.search(text)
-    if not match:
-        return None
-    return f"{match.group(1)}/{match.group(2)}" if match.group(2) else match.group(1)
+    if match:
+        return f"{match.group(1)}/{match.group(2)}" if match.group(2) else match.group(1)
+    letter = re.search(r"(?i)\b([A-F][+-]?)\s*(?:grade|gpa)\b", text)
+    if letter:
+        return letter.group(1).upper()
+    return None
 
 
 def _education_starts(text: str, block: list[str]) -> bool:
@@ -360,14 +379,12 @@ def _education_starts(text: str, block: list[str]) -> bool:
         return True
     if text_institution and block_institution:
         return True
-    if text_degree and block_institution and not block_degree:
-        return True
     return False
 
 
 def parse_education(lines: list[str], document: Document | None = None) -> list[Education]:
     entries: list[Education] = []
-    for block in _blocks(lines, _education_starts):
+    for block in _blocks(lines, _education_starts, bullets_start_entries=True):
         text = _join(block)
         degree, institution = _degree_and_institution(text)
         if not degree and not institution:
@@ -417,6 +434,32 @@ _TITLE = re.compile(
     re.IGNORECASE,
 )
 _ORG_AT = re.compile(r"\s+(?:at|@)\s+", re.IGNORECASE)
+_DESCRIPTION_START = re.compile(
+    r"(?i)^(?:built|developed|created|implemented|designed|led|managed|wrote|written|"
+    r"contributed|applied|organized|organised|coordinated|studied|analy[sz]ed|maintained|"
+    r"supported|delivered|improved|reduced|increased|collaborated|worked|responsible|"
+    r"assisted|conducted|performed|tested|deployed|monitored|trained|presented|published|"
+    r"researched|prepared|handled|provided|using|with)\b"
+)
+_ORG_HINT = re.compile(
+    r"(?i)\b(?:society|lab|laboratory|corp|corporation|company|co\.|ltd|limited|inc|llc|"
+    r"university|college|institute|foundation|agency|group|systems|solutions|technologies|"
+    r"services|bank|hospital|school)\b"
+)
+
+
+def _looks_like_role(text: str) -> bool:
+    """A short role line, not an email, phone, link, location or comma-separated skill list."""
+    value = text.strip()
+    if not value or "@" in value or _LINKLIKE.match(value) or re.search(r"\d{3,}", value):
+        return False
+    if not value[0].isupper() or value.endswith("."):
+        return False
+    if len(value.split()) > 6:
+        return False
+    if value.count(",") >= 1 and len(segments(value)) >= 3:
+        return False
+    return True
 
 
 def _title_and_organization(text: str) -> tuple[str | None, str | None]:
@@ -441,10 +484,24 @@ def _title_and_organization_block(block: list[str]) -> tuple[str | None, str | N
     organization: str | None = None
     title_index: int | None = None
     for index, line in enumerate(block):
-        if date_range(line):
+        candidate_line = strip_dates(line).strip(" ,;:|-–—") if date_range(line) else line
+        if not candidate_line:
             continue
-        candidate_title, candidate_org = _title_and_organization(line)
-        if candidate_title and _TITLE.search(candidate_title):
+        candidate_title, candidate_org = _title_and_organization(candidate_line)
+        if not candidate_title:
+            continue
+        # A role on the line after the organisation ("Chadar Society" / "Community Service")
+        # has no title keyword but is still the title: it is short, complete and not a bullet.
+        follows_organisation = (
+            index > 0
+            and _looks_like_role(candidate_line)
+            and (
+                bool(date_range(block[index - 1]))
+                or bool(_ORG_HINT.search(block[index - 1]))
+                or bool(_TITLE.search(block[index - 1]))
+            )
+        )
+        if _TITLE.search(candidate_title) or follows_organisation:
             title, title_index = candidate_title, index
             organization = organization or candidate_org
             break
@@ -457,15 +514,14 @@ def _title_and_organization_block(block: list[str]) -> tuple[str | None, str | N
             if before and len(before.split()) <= 10:
                 organization = organization or before
             continue
-        if (
-            organization is None
-            and len(line.split()) <= 10
-            and not line.endswith(".")
-            and not _BULLET_START.match(line)
-        ):
+        if _DESCRIPTION_START.search(line) or line.endswith("."):
+            continue
+        if len(segments(line)) >= 3 or re.search(r"@|https?://", line, re.IGNORECASE):
+            continue
+        if organization is None and len(line.split()) <= 10 and not _BULLET_START.match(line):
             organization = line.strip(" ,;:|-–—")
 
-    if title is None and block:
+    if title is None and block and _TITLE.search(block[0]) and _looks_like_role(block[0]):
         title, organization = _title_and_organization(block[0])
     return title, organization
 
@@ -473,9 +529,11 @@ def _title_and_organization_block(block: list[str]) -> tuple[str | None, str | N
 def _experience_starts(text: str, block: list[str]) -> bool:
     block_has_date = any(date_range(line) for line in block)
     block_has_title = any(_TITLE.search(line) for line in block)
-    if date_range(text) and block_has_date:
-        return True
-    if _TITLE.search(text) and block_has_date:
+    if date_range(text):
+        before = strip_dates(text).strip(" ,;:|-–—")
+        if block_has_date or (block_has_title and before and len(block) >= 2):
+            return True
+    if _TITLE.search(text) and block_has_date and block_has_title:
         return True
     if _TITLE.search(text) and block_has_title and len(block) >= 2:
         return True
@@ -488,14 +546,12 @@ def parse_experience(lines: list[str], document: Document | None = None) -> list
         text = _join(block)
         dates = date_range(text)
         title, organization = _title_and_organization_block(block)
-        if not title or not _TITLE.search(title):
+        if not title:
+            continue
+        if not _TITLE.search(title) and not dates:
             continue
         description_lines = [
-            line
-            for line in block
-            if line not in {title, organization}
-            and not date_range(line)
-            and not _TITLE.search(line)
+            line for line in block if line not in {title, organization} and not date_range(line)
         ]
         description = " ".join(description_lines).strip()
         entry = Experience(
@@ -540,11 +596,25 @@ _TECH_SPLIT = re.compile(r"\s*[,;/|]\s*")
 def _project_starts(text: str, block: list[str]) -> bool:
     if _TECH_LABEL.search(text) or _BULLET_START.match(text) or _URL_ONLY.match(text):
         return False
-    if len(text.split()) > 10:
+    if not text or text[0].islower():
         return False
-    if len(block) >= 2 and not _TECH_LABEL.search(block[-1]):
+    if block and _TECH_LABEL.search(block[-1]):
         return True
-    return bool(_TECH_LABEL.search(block[-1])) if block else False
+    # A dated line or "Ongoing" is a new project even when the title is long.
+    if date_range(text) or re.search(r"(?i)\b(?:ongoing|present|current)\b", text):
+        return True
+    if len(text.split()) > 12:
+        return False
+    # A short, complete line after at least one description line is a new title.
+    if len(block) >= 2 and len(text.split()) <= 10:
+        return True
+    return False
+
+
+_PROJECT_LABEL = re.compile(
+    r"(?i)^(?:fyp|fydp|final\s+year\s+(?:project|design\s+project)|project|capstone)\s*[:\-]\s*"
+)
+_PROJECT_STATUS = re.compile(r"(?i)\s*\b(?:ongoing|present|current)\b\s*$")
 
 
 def parse_projects(lines: list[str], document: Document | None = None) -> list[Project]:
@@ -564,11 +634,13 @@ def parse_projects(lines: list[str], document: Document | None = None) -> list[P
                 prose.append(line)
         if not prose:
             continue
-        head = prose[0]
-        parts = re.split(r"\s*[—–:]\s+|\s+-\s+", head, maxsplit=1)
+        head = strip_dates(_PROJECT_STATUS.sub("", prose[0])).strip(" ,;:|-–—")
+        head = _PROJECT_LABEL.sub("", head)
+        parts = re.split(r"\s*[—–]\s+|\s+-\s+|\s*:\s+", head, maxsplit=1)
         name = parts[0].strip(" ,;:|-–—")
         inline = parts[1].strip() if len(parts) > 1 else ""
         description = " ".join([inline, *prose[1:]]).strip()
+        description = strip_dates(description).strip(" ,;:|-–—")
         if not name:
             continue
         entry = Project(
@@ -601,27 +673,64 @@ _SKILL_LABEL = re.compile(
     r"^(?:programming(?:\s+languages?)?|languages?|frameworks?|libraries|tools|databases|platforms|cloud|"
     r"methodologies|soft\s+skills|development|technologies|tech\s+stack|core\s+competencies)\s*[:\-]\s*"
 )
+_SKILL_CATEGORY = re.compile(
+    r"(?i)^(?:technical\s+skills?|skills?|programming(?:\s+languages?)?|languages?|"
+    r"frameworks?|libraries|tools|databases?(?:\s*&\s*backend)?|platforms|cloud|"
+    r"methodologies|soft\s+skills|development|technologies|tech\s+stack|"
+    r"core\s+competencies|ai\s*&\s*machine\s+learning|data\s+analytics\s*&\s*visualization|"
+    r"developer\s+tools|areas?\s+of\s+expertise)\s*:?\s*$"
+)
+# "Framework & Development" and "AI & Machine Learning" are section headings, not skills.
+_SKILL_GROUP_LABEL = re.compile(
+    r"(?i)^[A-Za-z][A-Za-z0-9 /&+.'-]{0,40}\s*&\s*"
+    r"(?:development|learning|visualization|analytics|engineering|backend|frontend|"
+    r"tools|technologies|platforms|databases?|science|design)\s*$"
+)
+# A URL, a domain with a path, or a link label is never a skill. File-like names such as
+# Node.js are excluded by keeping the common web TLDs only.
+_SKILL_LINK_VALUE = re.compile(
+    r"(?i)(?:https?://|www\.|^//)|"
+    r"(?:^|[\s(])(?:[^\s/]+\.)+(?:com|org|io|edu|gov|pk|ai|co|dev|app|xyz|ly|me|info|biz)"
+    r"(?:/|$|\s)|"
+    r"^\d{2,5}/\S+$"
+)
+_SKILL_LINK_LABEL = re.compile(r"(?i)^(?:links?|click\s+here(?:\s+for.*)?|here)$")
+
+
+def _strip_skill_label(text: str) -> str:
+    """Remove a category label before the colon, whatever its length or ampersands."""
+    if ":" in text:
+        prefix, _, rest = text.partition(":")
+        if rest.strip() and len(prefix.split()) <= 6 and not any(c.isdigit() for c in prefix):
+            text = rest
+    return _SKILL_LABEL.sub("", text)
+
+
+def clean_skill_values(values: list[str]) -> list[str]:
+    """Flatten category labels and split multi-value strings, keeping real skills only."""
+    cleaned: list[str] = []
+    for value in values:
+        text = _strip_skill_label(value.strip())
+        for part in _SKILL_SPLIT.split(text):
+            part = part.strip(" .;:-–—")
+            if not part or len(part) > 60 or _YEAR.search(part):
+                continue
+            if _SKILL_CATEGORY.match(part) or _SKILL_GROUP_LABEL.match(part):
+                continue
+            if _SKILL_LINK_VALUE.search(part) or _SKILL_LINK_LABEL.match(part):
+                continue
+            if len(part.split()) > 6:
+                continue
+            cleaned.append(part)
+    return _dedupe(cleaned)[:100]
 
 
 def parse_skills(lines: list[str]) -> list[str]:
     values: list[str] = []
     for line in lines:
-        text = clean_line(line)
-        if ":" in text:
-            prefix, _, rest = text.partition(":")
-            if len(prefix.split()) <= 3 and not any(c.isdigit() for c in prefix) and rest.strip():
-                text = rest
-        text = _SKILL_LABEL.sub("", text)
+        text = _strip_skill_label(clean_line(line))
         values.extend(part for part in _SKILL_SPLIT.split(text) if part)
-    cleaned: list[str] = []
-    for value in values:
-        value = value.strip(" .;:-–—")
-        if not value or len(value) > 60 or _YEAR.search(value):
-            continue
-        if len(value.split()) > 6:
-            continue
-        cleaned.append(value)
-    return _dedupe(cleaned)[:100]
+    return clean_skill_values(values)
 
 
 def parse_list(lines: list[str], limit: int = 20) -> list[str]:
@@ -656,7 +765,7 @@ def _publication_starts(text: str, block: list[str]) -> bool:
 
 def parse_publications(lines: list[str], document: Document | None = None) -> list[Publication]:
     entries: list[Publication] = []
-    for block in _blocks(lines, _publication_starts):
+    for block in _blocks(lines, _publication_starts, bullets_start_entries=True):
         text = clean_line(_join(block))
         if not text or len(text.split()) < 2 or _IDENTIFIER_ONLY.match(text):
             continue
@@ -709,6 +818,17 @@ _CREDENTIAL_ID = re.compile(
 _CERT_WORD = re.compile(
     r"(?i)certif|course|licen[cs]e|credential|speciali[sz]ation|training|nanodegree"
 )
+_CERT_TAG = re.compile(
+    r"(?i)\s*[\[(]\s*(?:certificate|certification|cert|credential|verify|link|view)\s*[\])]\s*"
+)
+
+
+def _clean_cert_text(value: str | None) -> str | None:
+    if not value:
+        return None
+    value = _CERT_TAG.sub(" ", value)
+    value = re.sub(r"\s+", " ", value).strip(" ,;:|-–—")
+    return value or None
 
 
 def _credential_value(text: str) -> str | None:
@@ -749,7 +869,7 @@ def _certification_name_line(block: list[str]) -> str | None:
 
 def parse_certifications(lines: list[str], document: Document | None = None) -> list[Certification]:
     entries: list[Certification] = []
-    for block in _blocks(lines, _certification_starts):
+    for block in _blocks(lines, _certification_starts, bullets_start_entries=True):
         name_line = _certification_name_line(block)
         if not name_line:
             continue
@@ -774,8 +894,8 @@ def parse_certifications(lines: list[str], document: Document | None = None) -> 
         joined = _join(block)
         credential_id = next((value for line in block if (value := _credential_value(line))), None)
         entry = Certification(
-            name=name[:300] or None,
-            issuer=issuer,
+            name=_clean_cert_text(name)[:300] if _clean_cert_text(name) else None,
+            issuer=_clean_cert_text(issuer),
             date=single_year(joined),
             credential_id=credential_id,
             source_text=joined[:500],
@@ -855,12 +975,16 @@ def _headline(header: list[str], name: str | None, location: str | None = None) 
             continue
         if "@" in text or _YEAR.search(text) or re.search(r"\d{4,}", text):
             continue
+        if _LINKLIKE.match(text) or re.search(r"(?i)(?:https?://|www\.|linkedin|github)", text):
+            continue
+        if re.fullmatch(r"(?i)(?:curriculum\s+vitae|resume|résumé|cv|contact|profile)", text):
+            continue
         # A degree, a job line or a comma-separated skill list is not a headline.
         if _DEGREE.search(text) or _institution_position(text) is not None:
             continue
         if text.count(",") >= 2:
             continue
-        if len(text) <= 80 and 1 <= len(text.split()) <= 10:
+        if len(text) <= 120 and 1 <= len(text.split()) <= 15:
             return text
     return None
 
