@@ -425,3 +425,72 @@ def test_model_cannot_invent_an_absent_list_section(monkeypatch):
     assert profile.awards == []
     assert profile.languages == []
     assert profile.interests == []
+
+
+def test_one_certificate_link_is_not_reused_for_another_certificate(monkeypatch):
+    uris = ["https://www.coursera.org/account/accomplishments/verify/X1"]
+    # The model gives both certificates the same issuer, which used to tie both to the link.
+    reply(
+        monkeypatch,
+        {
+            "certifications": [
+                {"name": "DL", "issuer": "Coursera"},
+                {"name": "ML", "issuer": "Coursera"},
+            ]
+        },
+    )
+    profile = structure.structure_profile("Jane Doe", uris)
+
+    assert [certification.link for certification in profile.certifications] == [uris[0], None]
+
+
+def test_a_copied_certificate_link_is_kept_by_one_certificate(monkeypatch):
+    uris = ["https://www.coursera.org/account/accomplishments/verify/X1"]
+    # The model copies the first certificate's link onto the second.
+    reply(
+        monkeypatch,
+        {
+            "certifications": [
+                {"name": "DL", "link": uris[0]},
+                {"name": "ML", "link": uris[0]},
+            ]
+        },
+    )
+    profile = structure.structure_profile("Jane Doe", uris)
+
+    assert [certification.link for certification in profile.certifications] == [uris[0], None]
+
+
+def test_a_link_annotation_goes_to_the_certificate_on_its_own_line(tmp_path, monkeypatch):
+    path = write_pdf(
+        tmp_path / "certs.pdf",
+        [
+            [
+                (10, 20, "Jane Doe"),
+                (10, 30, "Certifications"),
+                (10, 40, "Cloud Fundamentals", "https://coursera.org/verify/AAA111"),
+                (10, 50, "[Certificate]", "https://coursera.org/verify/AAA111"),
+                (10, 60, "Network Basics"),
+            ]
+        ],
+    )
+    document = extract_document(path)
+    reply(
+        monkeypatch,
+        {
+            "name": "Jane Doe",
+            "certifications": [
+                {"name": "Cloud Fundamentals", "link": "https://coursera.org/verify/AAA111"},
+                {"name": "Network Basics", "link": "https://coursera.org/verify/AAA111"},
+            ],
+        },
+    )
+    profile = structure.structure_profile(
+        document.text, [annotation.uri for annotation in document.annotations], document
+    )
+
+    links = {certification.name: certification.link for certification in profile.certifications}
+    assert links == {
+        "Cloud Fundamentals": "https://coursera.org/verify/AAA111",
+        "Network Basics": None,
+    }

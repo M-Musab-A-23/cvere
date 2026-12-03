@@ -357,6 +357,18 @@ def reconcile_links(profile: Profile) -> None:
     for entry in (*profile.projects, *profile.publications, *profile.certifications):
         entry.link = _reconcile(entry.link, by_key)
 
+    # One link belongs to one certificate. The model often copies the first certificate's
+    # link onto every certificate; keep the first claim and clear the copies.
+    claimed: set[str] = set()
+    for certification in profile.certifications:
+        if not certification.link:
+            continue
+        key = dedupe_key(certification.link)
+        if key in claimed:
+            certification.link = None
+        else:
+            claimed.add(key)
+
     for entries, kind in (
         (profile.certifications, "certificate"),
         (profile.publications, "publication"),
@@ -364,6 +376,8 @@ def reconcile_links(profile: Profile) -> None:
         candidates = [link for link in profile.links if link.kind == kind]
         if len(entries) == 1 and len(candidates) == 1 and not entries[0].link:
             entries[0].link = candidates[0].url
+            if kind == "certificate":
+                claimed.add(dedupe_key(candidates[0].url))
 
     for project in profile.projects:
         if project.link or _blank(project.name):
@@ -391,8 +405,14 @@ def reconcile_links(profile: Profile) -> None:
             continue
         credential = _squash(certification.credential_id)
         for link in profile.links:
-            if link.kind == "certificate" and credential in _squash(link.url or ""):
+            if link.kind != "certificate" or not link.url:
+                continue
+            key = dedupe_key(link.url)
+            if key in claimed:
+                continue
+            if credential in _squash(link.url):
                 certification.link = link.url
+                claimed.add(key)
                 break
 
     # Without a credential id, an issuer written between the certificate name and its link is
@@ -407,11 +427,15 @@ def reconcile_links(profile: Profile) -> None:
             if len(_squash(part)) >= 4
         ]
         for link in profile.links:
-            if link.kind != "certificate":
+            if link.kind != "certificate" or not link.url:
+                continue
+            key = dedupe_key(link.url)
+            if key in claimed:
                 continue
             haystack = _squash((link.anchor or "") + (link.label or "") + (link.url or ""))
             if any(part in haystack for part in issuer_parts):
                 certification.link = link.url
+                claimed.add(key)
                 break
 
 
@@ -516,23 +540,37 @@ def _attach_certificate_links(profile: Profile, document: Document | None) -> No
         annotations_by_key.setdefault(dedupe_key(annotation.uri), []).append(annotation)
     certificate_links = [link for link in profile.links if link.kind == "certificate"]
     known_keys = {dedupe_key(link.url) for link in certificate_links if link.url}
-    used: set[int] = set()
+    # Each link belongs to one certificate. A key leaves the pool once claimed, so the model
+    # copying the first certificate's link onto the others cannot give them the same link.
+    used: set[str] = set()
     for certification in profile.certifications:
-        # Trust a deterministic text-only link, but never let an unknown model link (or the
-        # first certificate's link copied onto the others) stop the annotation search.
         if certification.link:
             key = dedupe_key(normalise_url(certification.link) or certification.link)
-            if key not in annotations_by_key and key in known_keys:
-                continue
+            if key in annotations_by_key:
+                # The model link is drawn as an annotation, so the nearest annotation decides.
+                if key in used:
+                    certification.link = None
+            elif key in known_keys:
+                if key in used:
+                    certification.link = None
+                else:
+                    # A deterministic text-only link: trust it and take it out of the pool.
+                    used.add(key)
+                    continue
+            else:
+                certification.link = None
         top = _certificate_top(document, certification)
         if top is None:
             continue
         best = None
         best_distance = None
         for link in certificate_links:
-            if id(link) in used or not link.url:
+            if not link.url:
                 continue
-            for annotation in annotations_by_key.get(dedupe_key(link.url), []):
+            link_key = dedupe_key(link.url)
+            if link_key in used:
+                continue
+            for annotation in annotations_by_key.get(link_key, []):
                 if certification.page is not None and annotation.page != certification.page:
                     continue
                 distance = abs(annotation.bbox[1] - top)
@@ -540,7 +578,7 @@ def _attach_certificate_links(profile: Profile, document: Document | None) -> No
                     best, best_distance = link, distance
         if best is not None and best_distance is not None and best_distance <= 20:
             certification.link = best.url
-            used.add(id(best))
+            used.add(dedupe_key(best.url))
 
 
 def attach_document(profile: Profile, document: Document | None) -> None:
