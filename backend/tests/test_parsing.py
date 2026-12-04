@@ -462,3 +462,12 @@ def test_reparse_failed_application_with_unreadable_pdf(job_client):
     response = client.post(f"/api/applications/{app_id}/reparse")
     assert response.status_code == 202
     assert client.get(f"/api/applications/{app_id}").json()["parse_status"] == "failed"
+
+
+def test_a_model_grade_is_written_as_the_number_alone():
+    from agents.parsing.structure import _normalize_grade
+
+    assert _normalize_grade("CGPA 3.41/4.00") == "3.41/4.00"
+    assert _normalize_grade("GPA: 3.8") == "3.8"
+    assert _normalize_grade("A+ Grade") == "A+"
+    assert _normalize_grade("Percentage 85") == "Percentage 85"
