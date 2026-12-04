@@ -7,6 +7,8 @@ certificate or publication to a page.
 ```text
 evaluation/m3/
   make_parse_set.py   generates the labelled PDFs and labels.json
+  make_stress_set.py  generates 15 harder layouts (data/eval/m3_stress)
+  consented.py        prepares and checks the real-CV set (data/eval/m3_consented)
   metrics.py          pure scoring functions, no model or database
   run_parse_eval.py   parses every CV, scores it, writes metrics.json and metrics.md
 ```
@@ -86,3 +88,76 @@ which path ran, the chunks read, the fields the grounding check removed and any 
 
 `backend/tests/test_parse_eval.py` unit tests every metric function and the generated set, so
 the harness cannot silently drift from the report format.
+
+## The stress set
+
+`make_stress_set.py` builds 15 harder CVs, again invented, from the layouts real applicants
+send and the earlier parser got wrong: a right-hand name beside a dark sidebar, an education
+table with no separators, `MM/YYYY`, `Sept'14` and `Summer 2018` dates, Urdu mixed with English,
+Unicode bullets and check marks, one-line `Role at Employer (dates)` entries, numbered
+publications with author lists, certificates with levels and `issued` lines, a career break,
+dates written before each entry with a stated break between jobs, a four-page senior CV and a CV with no links at all.
+
+```powershell
+python -m evaluation.m3.make_stress_set                  # data/eval/m3_stress
+python -m evaluation.m3.run_parse_eval --data data/eval/m3_stress --out data/eval/m3_stress_run
+```
+
+Rule-based fallback (model unreachable), before and after the layout and entry work:
+
+| Metric | Before | After |
+|---|---|---|
+| Contact accuracy | 0.75 | 1.00 |
+| Location accuracy | 0.07 | 1.00 |
+| Entry F1 (mean) | 0.53 | 1.00 |
+| Link precision / kind accuracy | 0.95 / 0.85 | 1.00 / 1.00 |
+
+With the model (`qwen2.5:3b` on CPU) the same 14 CVs score 1.00 on every metric. 13 were
+structured by the model and reconciled with the rules; one (`academic_lecturer`) hit the
+model timeout after about three minutes and fell back to the rules, still scoring 1.00. The
+mean is about 106 seconds per CV on this machine, almost all of it model time.
+
+After the security and coverage work (render-and-diff check, reworded-injection check, Urdu and
+right-to-left order, career breaks, the year-first case), the rule-based fallback still scores
+1.00 on every metric on all 15 stress CVs and the ten base CVs, the pixel check marks no word of
+either set as hidden, and a parse takes about 2.5 seconds per CV without the model.
+
+The ten-case set above still scores 1.00 on every metric after the change, so the new rules
+did not trade one layout for another. Both sets are synthetic and were written alongside the
+parser, so these are regression results, not an estimate of accuracy on real CVs; a labelled
+sample of real, consented CVs is the next measurement to make.
+
+## The consented set (real CVs)
+
+Both sets above are synthetic and were written alongside the parser, so they are regression
+tests. The proposal's accuracy estimate needs 20 to 50 real CVs, given with consent and labelled
+by hand. `consented.py` prepares that set and refuses to score it until it is in order; scoring
+is the usual runner.
+
+```powershell
+python -m evaluation.m3.consented init     --data data/eval/m3_consented
+python -m evaluation.m3.consented prelabel --data data/eval/m3_consented
+python -m evaluation.m3.consented check    --data data/eval/m3_consented
+python -m evaluation.m3.run_parse_eval --data data/eval/m3_consented --out data/eval/m3_consented_run
+```
+
+Protocol:
+
+1. **Consent.** Each volunteer signs the consent form (what the CV is used for, that it stays on
+   the project laptop, that they can withdraw). Record it in `consent.csv` as
+   `slug,consent_date,withdrawn`. The CV file is renamed to its slug (`cv01.pdf`, `cv02.docx`);
+   no file name, label or report contains the person's name.
+2. **Storage.** The folder is under `data/`, which git ignores. Real CVs and their labels never
+   enter the repository, a report or a screenshot. Withdrawal (`withdrawn` = `yes`) means
+   deleting the file and its label; `check` lists any that remain.
+3. **Labelling.** `prelabel` writes the parser's own reading to `labels.draft.json` to save
+   typing. A draft anchors the reviewer on what the parser found, so each case is corrected
+   field by field against the CV itself, `reviewed_by` is set, and only then is it moved into
+   `labels.json`. `check` refuses unreviewed labels.
+4. **Agreement.** A second person labels at least a fifth of the CVs from a blank form, not from
+   the draft. `check --agreement second/labels.json` reports how often the two agree, with the
+   same metrics the parser is scored on. Report it beside the results; fields where people
+   disagree are not a fair test of the parser.
+5. **Results.** Report the same table as the synthetic sets, with the number of CVs, the share
+   that were scanned or Word files, and the agreement figure. Do not tune the parser on this set
+   and then report it; keep a few CVs aside if rules are changed after the first run.

@@ -390,7 +390,12 @@ make no request. They hold the rules that decide scores, rankings and statistics
 
 | Function | File | Input to output |
 |---|---|---|
-| `extract_document(pdf_path)` | `agents/parsing/extract.py` | PDF bytes to `Document` (reading-order text, page and offset lines, annotations) |
+| `extract_document(pdf_path)` | `agents/parsing/extract.py` | PDF or Word file to `Document` (reading-order text, page and offset lines, annotations); OCR for a scanned PDF when an engine is installed |
+| `extract_docx(path)` | `agents/parsing/docx_extract.py` | Word file to the same `Document`, with hidden runs marked for the security layer |
+| `check_docx(content)`, `is_docx(content)` | `backend/app/docx_safety.py` | Refuse macros, embedded objects, remote templates, DTDs and zip bombs at upload |
+| `normalise_profile(profile)`, `canonical_skill`, `normalise_date` | `agents/parsing/normalise.py` | ISO dates, canonical skills and institutions beside the written values |
+| `identities(links)` | `agents/parsing/links.py` | The candidate's account on each platform their links name |
+| `attach_spans(profile, clean_text)` | `agents/parsing/structure.py` | Each entry's `[start, end)` in `clean_text`, for citation |
 | `find_email`, `find_phone`, `find_name`, `find_location` | `agents/parsing/contacts.py` | Text to a contact value, with identifiers refused |
 | `find_links`, `classify`, `dedupe_key`, `merge_links` | `agents/parsing/links.py` | Text and annotation URIs to normalised, classified, deduplicated `Link` records; form and CV links to one list |
 | `parse_rules(text, document)` | `agents/parsing/sections.py` | Text to a `Profile` from headings and section blocks, with entry source text and page |
@@ -782,7 +787,7 @@ sequenceDiagram
     MW->>Q: claim_next (model lane)
     MW->>MW: extract_document (pdfplumber, columns, margins, hyphenation)
     MW->>MW: parse_rules: contacts, sections and links (no model)
-    MW->>LLM: structure_profile_with_error (chunks, validated JSON, retry, grounding)
+    MW->>LLM: structure_profile_detailed (clean_text chunks, validated JSON, retry, grounding)
     MW->>DB: finish_parse: profile, links, parse_quality, parse_status
     MW->>Q: mark_done and enqueue verify (same transaction)
     OW->>Q: claim_next (other lane)
@@ -1378,12 +1383,54 @@ The parse job has four layers, in this order. The model is only used by the thir
    deterministic link with the same `dedupe_key` or set to null. A project link is attached from
    its label, path segment or source text; a lone certificate or publication link is attached to
    the lone entry; a certificate link is matched by credential id. `attach_document` adds pages
-   and source lines to a profile parsed without the document, which is how the handler keeps the
-   parser call compatible with its test doubles.
+   and source lines to a profile parsed without the document (the evaluation scripts and tests
+   that parse plain text). The parse queue job always passes the document.
 
-`profile_quality` records `used_fallback`, `model_used`, warnings, link and entry counts. The
-handler stores it as `parse_quality` in the profile JSON; `finish_parse` overwrites the link
-count after merging form links. The evaluation set and metrics are in `evaluation/m3/`.
+`ParseResult.quality()` records `used_fallback`, `model_used`, the chunk count, the fields the
+grounding check dropped, warnings, the flag count and types, and link and entry counts. The
+handler stores it as `parse_quality` in the profile JSON, beside `clean_text`, `quarantine` and
+`parse_flags` from the same `ParseResult`; `finish_parse` scans the form links, adds their flags
+and overwrites the link count after merging them. The evaluation set and metrics are in `evaluation/m3/`.
+
+**Additions to the four layers.**
+
+- *Pixel check* (`pixels.py`). After extraction each PDF page is rendered twice with pypdfium2,
+  once as it is and once with its text objects removed, and the two images are compared. A word
+  under which no pixel changes was never drawn where a reader can see it: zero opacity, the
+  invisible render mode, text the colour of its background, or text painted over by a later
+  shape. It is marked `render_diff_invisible` and quarantined like any other hidden span. A word
+  that does change pixels is marked `rendered`, which clears the weak flags the rectangle
+  heuristics raise for text over a photograph or a gradient. Rotated or cropped pages, text inside
+  form XObjects and the invisible text layer an OCR tool lays over a scan are skipped, and any
+  error leaves the words as they were. `CV_PIXEL_CHECK=off` turns it off.
+- *Reading order for right-to-left text* (`text.py`). pdfplumber returns Urdu and Arabic glyphs
+  in visual order. `logical_order` reverses the letters of right-to-left words and the order of
+  word runs on a right-to-left line, keeping Latin runs and digits as written, and presentation
+  forms are folded by NFKC. Urdu section headings, `تاحال`/`جاری` as "present" and the Urdu comma
+  as a separator are recognised by `sections.py`.
+- *Career breaks* (`sections.py`, `normalise.py`). A stated break (`Career break`, `Sabbatical`,
+  `Parental leave`, `Caring for ...`) is read as a `CareerBreak`, never as a job, and a gap of six
+  months or more between the education and experience intervals is added as an inferred break
+  (`stated: false`). `career_breaks` is program-owned. Breaks are not claims, so nothing scores
+  them; M9 reads them to compare outcomes for candidates with and without a break.
+- *Reworded injections* (`paraphrase.py`). Beside the fixed patterns, sentences are checked for
+  roles: an address to an automated reader, a reference to the candidate, a demanded outcome, an
+  override of the criteria and a directive. Combinations of roles give Tier A or B, a sentence is
+  checked alone and with its neighbour, and the rules were checked against every CV string in
+  the evaluation sets and the M4 fixtures with no false positive.
+
+**Why not Docling or Unstructured.** The proposal named a layout library (Docling or
+Unstructured) for extraction. M3 uses pdfplumber and pypdfium2 directly instead. Both libraries
+return text blocks with a reading order and a type, which is what a parser needs, but they drop
+what the security layer needs: the colour, size, render mode and position of every character,
+the filled rectangles and images under it, and the ability to render the page with and without
+its text. Without those the hidden-text checks above cannot run, and hidden text is the main
+attack on an LLM screener. The layout work the libraries would have done (columns, reading
+order, repeated margins, headings by typography, tables as rows) is done by `text.py` and
+`sections.py` and measured by `evaluation/m3/`. Docling also brings a deep-learning layout model,
+which would double the CPU cost of a parse on the reference laptop. The cost of the choice is
+that layouts the rules do not know are read less well than a trained layout model might read
+them; the consented real-CV set in `evaluation/m3/consented.py` exists to measure that.
 
 ---
 

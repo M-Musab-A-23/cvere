@@ -210,8 +210,11 @@ describe("Callout", () => {
 });
 
 describe("CvUpload", () => {
-  it("rejects a non-PDF and a file over the limit", () => {
-    expect(cvProblem(new File(["x"], "cv.docx", { type: "application/msword" }))).toMatch(/PDF/);
+  it("rejects a file that is neither PDF nor Word, and a file over the limit", () => {
+    expect(cvProblem(new File(["x"], "cv.doc", { type: "application/msword" }))).toMatch(/PDF/);
+    expect(cvProblem(new File(["x"], "cv.docx", { type: "" }))).toBeNull();
+    expect(cvProblem(new File(["x"], "scan.JPG", { type: "" }))).toBeNull();
+    expect(cvProblem(new File(["x"], "scan.png", { type: "image/png" }))).toBeNull();
     const big = new File([new Uint8Array(6 * 1024 * 1024)], "cv.pdf", { type: "application/pdf" });
     expect(cvProblem(big)).toMatch(/larger/);
     expect(cvProblem(new File(["x"], "cv.pdf", { type: "application/pdf" }))).toBeNull();
@@ -222,7 +225,7 @@ describe("CvUpload", () => {
     render(<CvUpload file={null} onChange={onChange} />);
     const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     await userEvent.upload(input, new File(["x"], "notes.txt", { type: "text/plain" }), { applyAccept: false });
-    expect(screen.getByRole("alert")).toHaveTextContent("Only PDF files are accepted.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Only PDF, Word (.docx) and image (PNG, JPEG) files are accepted.");
     expect(onChange).not.toHaveBeenCalled();
   });
 

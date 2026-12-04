@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agents.assessment.claims import extract_claims
+from agents.parsing import ocr
 from agents.parsing.extract import extract_text_and_links
 from agents.parsing.links import normalise_url
 from agents.parsing.schema import Link
@@ -22,6 +23,8 @@ from ..assessment_service import IN_PROGRESS, begin_assessment
 from ..audit import record
 from ..config import settings
 from ..db import get_db
+from ..docx_safety import UnsafeDocx, check_docx, is_docx
+from ..image_cv import UnsafeImage, image_kind, image_to_pdf
 from ..models import (
     Application,
     AuditLog,
@@ -116,6 +119,15 @@ def _blind(user: User, out: dict) -> dict:
     return out
 
 
+def _extract_message(exc: ValueError) -> str:
+    if str(exc) == "No extractable text":
+        return (
+            "No text could be read from this CV. It may be a scanned image: please upload a "
+            "text-based PDF or a Word file."
+        )
+    return str(exc)
+
+
 def _to_out(application: Application, job: dict | None = None) -> dict:
     stored = dict(application.profile.data) if application.profile else {}
     stored.pop("raw_text", None)
@@ -133,6 +145,7 @@ def _to_out(application: Application, job: dict | None = None) -> dict:
         "parse_status": parse_status,
         "parse_error": parse_error,
         "profile": None if parse_status == "pending" else stored,
+        "cv_format": "docx" if str(application.cv_path or "").lower().endswith(".docx") else "pdf",
         **_job_fields(job),
     }
 
@@ -233,23 +246,51 @@ def create_application(
     content = cv.file.read(MAX_CV_BYTES + 1)
     if len(content) > MAX_CV_BYTES:
         raise HTTPException(status_code=400, detail="CV must be 5 MB or smaller")
-    if not content.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="CV must be a PDF file")
-    try:
-        check_pdf(content)
-    except UnsafePdf as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The type is read from the bytes, never from the file name or the browser's claim.
+    if content.startswith(b"%PDF-"):
+        suffix = ".pdf"
+        try:
+            check_pdf(content)
+        except UnsafePdf as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    elif is_docx(content):
+        suffix = ".docx"
+        try:
+            check_docx(content)
+        except UnsafeDocx as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    elif image_kind(content) is not None:
+        # A photo or scan of the CV: only readable by OCR. Stored as a re-encoded one-page PDF,
+        # so OCR, the security layer and the recruiter's viewer handle it like a scanned PDF.
+        if not ocr.available():
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "This CV is an image, and images cannot be read here. Please upload a "
+                    "text-based PDF or a Word file."
+                ),
+            )
+        try:
+            content = image_to_pdf(content)
+            check_pdf(content)
+        except (UnsafeImage, UnsafePdf) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        suffix = ".pdf"
+    else:
+        raise HTTPException(status_code=400, detail="CV must be a PDF or a Word (.docx) file")
 
     # The stored name is a random UUID; the name the candidate's file had is never used.
-    cv_path = write_private_file(settings.upload_dir, content, suffix=".pdf")
+    cv_path = write_private_file(settings.upload_dir, content, suffix=suffix)
 
     # Cheap check up front so a scanned PDF can be re-uploaded; the slow model step runs later.
     raw_text, extract_error = "", None
     try:
-        raw_text, _ = extract_text_and_links(str(cv_path))
+        raw_text, _ = extract_text_and_links(str(cv_path), allow_ocr=False)
     except ValueError as exc:
-        cv_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        # A scanned CV is kept when OCR is installed: the parse job reads it, not this request.
+        if not (str(exc) == "No extractable text" and suffix == ".pdf" and ocr.available()):
+            cv_path.unlink(missing_ok=True)
+            raise HTTPException(status_code=422, detail=_extract_message(exc)) from exc
     except Exception as exc:  # unreadable PDF: keep the application
         logger.exception("CV text extraction failed")
         extract_error = f"{type(exc).__name__}: {exc}"
@@ -549,6 +590,10 @@ def get_verification(
                 "text": c.text,
                 "verdict": final.get(c.id),
                 "results": results.get(c.id, []),
+                # Where the claim sits in the CV, as numbers only: the passage itself is served
+                # by /cv/passages to staff, so this stays safe for a blinded view.
+                "page": c.meta.get("page"),
+                "located": bool(c.meta.get("span")),
             }
             for c in claims
         ],

@@ -24,6 +24,7 @@ from ..models import (
     Job,
     JobStatus,
     Offer,
+    Profile,
     Scorecard,
     ScorecardStatus,
 )
@@ -79,8 +80,54 @@ GROUP_LABELS = {
 }
 
 
-def comparison_groups(attribute: str) -> list[str]:
+# Attributes read from the parsed CV (M3) rather than asked. They need no answer, so every parsed
+# applicant is counted. They are proxies that bias in screening is known to work through: a break
+# in the career (caring, health, parental leave) and the institution studied at.
+CV_ATTRIBUTES = {
+    "career_break": "Career break in the CV",
+    "institution": "Institution (from the CV)",
+}
+MIN_BREAK_MONTHS = 6
+
+
+def comparison_groups(attribute: str, outcomes: list[dict] | None = None) -> list[str]:
+    if attribute == "career_break":
+        return ["yes", "no"]
+    if attribute == "institution":
+        return sorted({o["cv"].get("institution") for o in outcomes or []} - {None})
     return [m.value for m in QUESTIONS[attribute] if m.value != metrics.PREFER_NOT]
+
+
+def cv_attributes(data: dict | None) -> dict:
+    """The CV-derived groups of one application. None for an attribute the profile cannot tell:
+    not parsed, parsed before M3 stored breaks, or no institution the gazetteer knows."""
+    if not isinstance(data, dict):
+        return {"career_break": None, "institution": None}
+    breaks = data.get("career_breaks")
+    if isinstance(breaks, list):
+        has_break = any(
+            isinstance(b, dict)
+            and (
+                b.get("months") is None
+                and b.get("stated")
+                or (b.get("months") or 0) >= MIN_BREAK_MONTHS
+            )
+            for b in breaks
+        )
+        career_break = "yes" if has_break else "no"
+    else:
+        career_break = None
+    institution = None
+    education = [e for e in data.get("education") or [] if isinstance(e, dict)]
+    # The most recent studies: the latest end date, else the first entry listed.
+    dated = sorted(
+        (e for e in education if e.get("institution_canonical")),
+        key=lambda e: "9999" if e.get("is_current") else (e.get("end_iso") or ""),
+        reverse=True,
+    )
+    if dated:
+        institution = dated[0]["institution_canonical"]
+    return {"career_break": career_break, "institution": institution}
 
 
 # ---------- what happened to each candidate ----------
@@ -125,6 +172,11 @@ def _outcomes(db: Session, job_id: int) -> list[dict]:
             )
         )
     ) | set(db.scalars(select(Offer.application_id).where(Offer.application_id.in_(ids))))
+    profiles = dict(
+        db.execute(
+            select(Profile.application_id, Profile.data).where(Profile.application_id.in_(ids))
+        ).all()
+    )
     levels: dict[int, list[int]] = {}
     for application_id, ratings in db.execute(
         select(Scorecard.application_id, Scorecard.ratings).where(
@@ -147,6 +199,7 @@ def _outcomes(db: Session, job_id: int) -> list[dict]:
         out.append(
             {
                 "answers": {k: getattr(row, k).value for k in QUESTIONS} if row else None,
+                "cv": cv_attributes(profiles.get(a.id)),
                 "fit": fits.get(a.id),
                 "interview_level": sum(level_list) / len(level_list) if level_list else None,
                 "steps": {
@@ -185,19 +238,31 @@ def job_report(db: Session, job: Job) -> dict:
         considered = [o for o in outcomes if o["steps"][key][0]]
         pending = sum(1 for o in outcomes if o["reached"][key] and not o["steps"][key][0])
         attributes = []
-        for attribute in QUESTIONS:
+        compared = [
+            (
+                attribute,
+                ATTRIBUTE_LABELS[attribute],
+                "self_id",
+                lambda o, a: (o["answers"] or {}).get(a),
+            )
+            for attribute in QUESTIONS
+        ] + [
+            (attribute, attribute_label, "cv", lambda o, a: o["cv"].get(a))
+            for attribute, attribute_label in CV_ATTRIBUTES.items()
+        ]
+        for attribute, attribute_label, source, group_of in compared:
             records = [
                 metrics.Record(
-                    group=(o["answers"] or {}).get(attribute),
+                    group=group_of(o, attribute),
                     selected=o["steps"][key][1],
                     fit=o["fit"],
                     interview_level=o["interview_level"],
                 )
                 for o in considered
             ]
-            groups = comparison_groups(attribute)
+            groups = comparison_groups(attribute, outcomes)
             table = metrics.compare(records, groups)
-            entry = {"attribute": attribute, "label": ATTRIBUTE_LABELS[attribute], **table}
+            entry = {"attribute": attribute, "label": attribute_label, "source": source, **table}
             if key == "applied_shortlisted":
                 entry["bands"] = metrics.conditional_bands(records, groups)
             attributes.append(entry)
@@ -206,7 +271,7 @@ def job_report(db: Session, job: Job) -> dict:
                     "transition": key,
                     "transition_label": label,
                     "attribute": attribute,
-                    "attribute_label": ATTRIBUTE_LABELS[attribute],
+                    "attribute_label": attribute_label,
                     **flag,
                     "group_label": GROUP_LABELS.get(flag["group"], flag["group"]),
                     "band_verdict": entry.get("bands", {}).get("verdict"),

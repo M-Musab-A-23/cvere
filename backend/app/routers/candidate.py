@@ -7,6 +7,8 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agents.assessment.claims import extract_claims
+
 from .. import auth
 from ..audit import record
 from ..config import settings
@@ -36,19 +38,58 @@ def stored_cv(application: Application) -> Path:
 
 @router.get("/{application_id}/cv", response_class=FileResponse)
 def get_cv(application_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)):
-    """The original PDF, shown inline. Admins and recruiters only; every view is audited. The file
-    name is the reference, never the candidate's name."""
+    """The original CV: a PDF is shown inline, a Word file is downloaded (browsers cannot show
+    it). Admins and recruiters only; every view is audited. The file name is the reference,
+    never the candidate's name."""
     application = _get_application(db, application_id)
     path = stored_cv(application)
     record(db, user, "cv_viewed", "application", application_id)
     db.commit()
+    is_word = path.suffix.lower() == ".docx"
     return FileResponse(
         path,
-        media_type="application/pdf",
-        content_disposition_type="inline",
-        filename=f"{reference(application_id)}.pdf",
+        media_type=(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            if is_word
+            else "application/pdf"
+        ),
+        content_disposition_type="attachment" if is_word else "inline",
+        filename=f"{reference(application_id)}{'.docx' if is_word else '.pdf'}",
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
     )
+
+
+PASSAGE_CONTEXT = 160  # characters of CV text shown on each side of a cited passage
+
+
+@router.get("/{application_id}/cv/passages")
+def get_cv_passages(
+    application_id: int, user: User = Depends(auth.staff), db: Session = Depends(get_db)
+):
+    """The CV passage each claim was read from, with a little text around it, so a recruiter
+    can see a claim highlighted in the CV it came from. Only spans the claim builder checked
+    against the text are served. Staff only and audited like the CV itself, because a passage
+    can carry what the blinded claims leave out."""
+    application = _get_application(db, application_id)
+    profile = application.profile
+    if profile is None or not isinstance((profile.data or {}).get("clean_text"), str):
+        return {"passages": {}}
+    text = profile.data["clean_text"]
+    passages = {}
+    for claim in extract_claims(profile.data, profile.links):
+        span = claim.meta.get("span")
+        if not span:
+            continue
+        start, end = span
+        passages[claim.id] = {
+            "page": claim.meta.get("page"),
+            "before": text[max(0, start - PASSAGE_CONTEXT) : start],
+            "text": text[start:end],
+            "after": text[end : end + PASSAGE_CONTEXT],
+        }
+    record(db, user, "cv_viewed", "application", application_id, passages=len(passages))
+    db.commit()
+    return {"passages": passages}
 
 
 @router.get("/{application_id}/timeline", dependencies=[Depends(auth.staff)])

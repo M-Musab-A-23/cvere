@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from . import gazetteer
 from .text import clean_text
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
@@ -176,17 +177,59 @@ def _looks_like_name(value: str) -> bool:
     return all(_NAME_TOKEN.match(word) for word in words)
 
 
-def find_name(text: str, lines: list[str] | None = None) -> str | None:
-    """The candidate's name: a labelled name first, then the first line that looks like one."""
+def display_name(value: str) -> str:
+    """A name written in capitals ("MUHAMMAD HAMZA TARIQ") in the usual case."""
+    value = clean_text(value).strip(" ,;|")
+    letters = [ch for ch in value if ch.isalpha()]
+    if letters and all(ch.isupper() for ch in letters if ch.isascii()) and len(letters) > 3:
+        return " ".join(
+            word if len(word) <= 3 and word.endswith(".") else word.capitalize()
+            for word in value.split()
+        )
+    return value
+
+
+def name_by_typography(lines) -> str | None:
+    """The largest text near the top of page 1 that looks like a name.
+
+    A name is the biggest thing on most CVs, wherever the layout puts it: in a right-hand column
+    after a sidebar, under a photo, beside a logo. `lines` are extraction `Line`s.
+    """
+    first_page = [line for line in lines or [] if getattr(line, "page", 1) == 1]
+    if not first_page:
+        return None
+    height = max((line.page_height for line in first_page), default=0) or 842.0
+    sizes = sorted(getattr(line, "max_size", 0) or line.size for line in first_page)
+    body = sizes[len(sizes) // 2] if sizes else 0
+    candidates = [
+        line
+        for line in first_page
+        if line.top <= height * 0.45
+        and (getattr(line, "max_size", 0) or line.size) >= body + 2
+        and _looks_like_name(line.text)
+    ]
+    if not candidates:
+        return None
+    best = max(candidates, key=lambda line: (getattr(line, "max_size", 0) or line.size, -line.top))
+    return display_name(best.text)
+
+
+def find_name(text: str, lines: list[str] | None = None, layout=None) -> str | None:
+    """The candidate's name: a labelled name, then the largest name-like text on page 1 (when the
+    layout is known), then the first line that looks like a name."""
     labelled = _NAME_LABEL.search(text)
     if labelled and _looks_like_name(labelled.group(1)):
-        return clean_text(labelled.group(1)).strip(" ,;|")
+        return display_name(labelled.group(1))
+    if layout:
+        typographic = name_by_typography(layout)
+        if typographic:
+            return typographic
 
     candidates = lines if lines is not None else text.splitlines()
     for line in candidates[:15]:
         value = clean_text(line)
         if _looks_like_name(value):
-            return value.strip(" ,;|")
+            return display_name(value)
     first = next((clean_text(line) for line in candidates if clean_text(line)), None)
     if first and not re.search(r"[@\d]", first) and len(first) <= 60:
         return first
@@ -204,19 +247,76 @@ _LOCATION_STOP = re.compile(
 _LOCATION_PAIR = re.compile(r"^([A-Z][A-Za-z .'-]{1,40}),\s*([A-Z][A-Za-z .'-]{1,40})$")
 
 
-def find_location(text: str) -> str | None:
-    """A labelled location first, then a conservative "City, Country" header line."""
+# Contact items are separated by bars, dots, wide gaps, dashes, or an icon glyph standing
+# alone between two items ("✉ a@b.com ☎ +92 300 1234567 ⌂ Hyderabad, Pakistan").
+_CONTACT_SPLIT = re.compile(
+    r"\s*(?:[|•·▪◦●⋅;]|\s{2,}|\s[–—-]\s|(?:^|\s)[^\w\s.,'’()+\-/@&:#%]+(?=\s))\s*"
+)
+_ICON = re.compile(r"^[^\w+(]+")
+
+
+def _place_from_segment(segment: str) -> str | None:
+    """A listed city/country inside one contact segment, as "City, Country" or "City"."""
+    parts = [part.strip(" .") for part in segment.split(",") if part.strip(" .")]
+    for index, part in enumerate(parts):
+        name = gazetteer.city(part)
+        if name is None:
+            continue
+        following = parts[index + 1] if index + 1 < len(parts) else ""
+        country = gazetteer.country(following) or gazetteer.region(following)
+        if country:
+            # Keep the candidate's own spelling of both parts.
+            return f"{part}, {following}"
+        return part
+    if len(parts) == 1 and gazetteer.country(parts[0]):
+        return parts[0]
+    return None
+
+
+def find_location(text: str, header: list[str] | None = None) -> str | None:
+    """A labelled location first, then a listed city or country in the CV header.
+
+    Only the header is searched (the lines before the first section heading, or the first 12
+    lines), so "COMSATS University Islamabad" in the education section is never the location.
+    Within a line the contact segments are split ("email | phone | Lahore"), so an address
+    written bare ("House 12, Street 4, G-11/2, Islamabad") still gives "Islamabad".
+    """
     for match in _LOCATION_LABEL.finditer(text):
         value = clean_text(match.group(1)).strip(" ,;|")
         if value and len(value) <= 80 and not _LOCATION_STOP.search(value):
             return value
-    for line in text.splitlines()[:12]:
+    lines = header if header is not None else text.splitlines()[:12]
+    for line in lines[:15]:
+        value = clean_text(line)
+        if not value:
+            continue
+        for segment in _CONTACT_SPLIT.split(value):
+            segment = _ICON.sub("", segment).strip(" ,;|")
+            if segment and ("@" in segment or re.search(r"https?://|www\.|\d{4,}", segment)):
+                # "a@b.com, +92-300-1112223, Multan": keep the comma parts that are not
+                # contact details and read them as one place.
+                kept = [
+                    part.strip()
+                    for part in segment.split(",")
+                    if part.strip()
+                    and "@" not in part
+                    and not re.search(r"https?://|www\.|\d", part)
+                ]
+                segment = ", ".join(kept)
+            if not segment:
+                continue
+            if re.search(r"(?i)\b(?:university|college|institute|school)\b", segment):
+                continue
+            place = _place_from_segment(segment)
+            if place:
+                return place
+    # Older behaviour, for a place the gazetteer does not list: a bare "City, Country" line
+    # whose second part is a listed country.
+    for line in lines[:12]:
         value = clean_text(line).strip(" ,;|")
-        if not _LOCATION_PAIR.match(value) or len(value) > 60:
+        match = _LOCATION_PAIR.match(value)
+        if not match or len(value) > 60 or re.search(r"\d", value):
             continue
-        if re.search(r"\d", value) or _LOCATION_STOP.search(value):
-            continue
-        if value.lower().strip(" .:") in _SECTION_WORDS:
-            continue
-        return value
+        if gazetteer.country(match.group(2)) or gazetteer.region(match.group(2)):
+            return value
     return None

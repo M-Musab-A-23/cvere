@@ -10,6 +10,8 @@ export type Application = {
   created_at: string | null;
   parse_status: "parsed" | "partial" | "pending" | "failed";
   parse_error: string | null;
+  /** How the original file can be shown: a PDF inline, a Word file only as a download. */
+  cv_format?: "pdf" | "docx";
   job_status: string | null;
   job_kind: string | null;
   queue_position: number | null;
@@ -121,6 +123,17 @@ export type VerifiedClaim = {
   text: string;
   verdict: Verdict | null;
   results: VerificationResult[];
+  /** The CV page the claim was read from, and whether its passage was located and checked. */
+  page?: number | null;
+  located?: boolean;
+};
+
+/** The CV text a claim was read from, with some text on each side (staff only, audited). */
+export type CvPassage = {
+  page: number | null;
+  before: string;
+  text: string;
+  after: string;
 };
 
 export type VerificationData = {

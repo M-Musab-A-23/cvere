@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agents.parsing.links import merge_links
+from agents.parsing.links import identities, merge_links, scan_links
 from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
 
@@ -27,7 +27,22 @@ def finish_parse(
 ) -> None:
     row = db.scalars(select(Profile).where(Profile.application_id == application_id)).one()
     form_links = [Link(**link) for link in db.get(Application, application_id).form_links]
+    # Links typed into the application form never passed through the parser's link scan, so
+    # they are scanned here: a blocked form link is marked so M5 never fetches it, and its flag
+    # joins the parser's. CV links were scanned by the parser and keep their status in the merge.
+    flags = list(flags or [])
+    seen = {
+        (flag.get("type"), flag.get("method"), flag.get("snippet"))
+        for flag in flags
+        if isinstance(flag, dict)
+    }
+    for flag in scan_links(form_links):
+        key = (flag.type, flag.method, flag.snippet)
+        if key not in seen:
+            seen.add(key)
+            flags.append(flag.model_dump())
     profile.links = merge_links(form_links, profile.links)
+    profile.identities = identities(profile.links)
     quality = {**(quality or {}), "links": len(profile.links)}
     flag_types = sorted(
         {

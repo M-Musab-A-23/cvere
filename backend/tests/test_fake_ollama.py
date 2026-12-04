@@ -8,7 +8,9 @@ from agents import llm as agents_llm
 from agents.assessment.assess import assess_profile
 from agents.interview.kit import KitDimension, KitInput, generate_kit
 from agents.parsing.structure import structure_profile_with_error
+from agents.ranking.rank import CandidateInput, DimInput, rank_candidates
 from agents.rubric.generate import generate_rubric
+from agents.rubric.schema import RubricDraft
 from backend.app import llm
 from tests.fake_ollama.server import app, fixture, kind_of
 
@@ -71,6 +73,82 @@ def test_assessment_separates_the_two_candidates(fake_model, mode):
     assert {s.source for s in strong.sections} == {"llm"}
     assert {s.source for s in weak.sections} == {"llm"}
     assert strong.aggregate.fit_adjusted > weak.aggregate.fit_adjusted
+
+
+# The two CVs the end-to-end suite uploads (frontend/e2e/support/helpers.js). They are repeated
+# here so the fake model's answer can be checked against the text it claims to have read.
+E2E_STRONG_CV = "\n".join(
+    [
+        "Ayesha Raza",
+        "ayesha.raza@example.com",
+        "Senior Backend Engineer, Northwind Pay, Jan 2020 to Present",
+        "Built the payments platform in Python with FastAPI and PostgreSQL, deployed with Docker.",
+        "Backend Engineer, Blue Harbor, Jul 2018 to Dec 2019",
+        "Project: Ledger API, an open source REST API in Python with tests.",
+        "BS Software Engineering, City Engineering College, 2014 to 2018",
+        "Skills: Python, FastAPI, PostgreSQL, Docker, Git",
+    ]
+)
+
+E2E_WEAK_CV = "\n".join(
+    [
+        "Bilal Khan",
+        "bilal.khan@example.com",
+        "BS Computer Science, Valley Institute, 2021 to 2025",
+        "Project: Notes app, a small notes app made in a course.",
+        "Skills: Python, Excel",
+    ]
+)
+
+
+def parse_cv(text):
+    result, error = structure_profile_with_error(text)
+    assert error is None
+    return result
+
+
+def test_fake_cv_answer_is_grounded_in_the_e2e_cv_text(fake_model):
+    """Grounding must not throw away the answer's descriptions: the fixture says exactly what the
+    E2E CV says, so a strong candidate keeps the evidence that makes them strong."""
+    result = parse_cv(E2E_STRONG_CV)
+    assert result.name == "Ayesha Raza"
+    assert result.experience[0].description == (
+        "Built the payments platform in Python with FastAPI and PostgreSQL, deployed with Docker."
+    )
+    assert result.experience[1].description is None
+    assert result.projects[0].description == "Open source REST API in Python with tests."
+
+
+def test_e2e_cv_text_keeps_the_strong_and_weak_split(fake_model):
+    dims = rubric_dimensions()
+    dims[0]["weight"] = 0.5  # the end-to-end suite edits the first weight
+    dims = [d.model_dump() for d in RubricDraft.model_validate({"dimensions": dims}).dimensions]
+
+    def candidate(application_id, text):
+        result = parse_cv(text)
+        assessment = assess_profile(
+            result.model_dump(),
+            dims,
+            links=[link.model_dump() for link in result.links],
+        )
+        return CandidateInput(
+            application_id,
+            assessment.aggregate.fit_adjusted,
+            assessment.aggregate.coverage,
+            [
+                DimInput(o.dimension_key, o.name, o.weight, o.level, o.confidence, o.must_have)
+                for o in assessment.aggregate.outcomes
+            ],
+            assessment.aggregate.flags,
+            assessment.aggregate.overall_fit,
+        )
+
+    ranked = rank_candidates(
+        [candidate(1, E2E_STRONG_CV), candidate(2, E2E_WEAK_CV)], shortlist_target=2
+    )
+    assert ranked[0]["tier"] == "strong_match"
+    assert ranked[0]["suggested"] is True
+    assert ranked[1]["tier"] != "strong_match"
 
 
 def test_interview_kit_has_questions_for_every_dimension(fake_model):

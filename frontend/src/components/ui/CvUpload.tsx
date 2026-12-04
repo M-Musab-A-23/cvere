@@ -3,11 +3,15 @@ import { cn } from "../../utils/cn";
 import { Icon } from "./Icon";
 
 export const CV_MAX_BYTES = 5 * 1024 * 1024;
+const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /** Why a file cannot be used, or null when it can. Exported so forms can reuse the same rule. */
 export function cvProblem(file: File, maxBytes = CV_MAX_BYTES): string | null {
-  const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-  if (!isPdf) return "Only PDF files are accepted.";
+  const name = file.name.toLowerCase();
+  const isPdf = file.type === "application/pdf" || name.endsWith(".pdf");
+  const isDocx = file.type === DOCX_TYPE || name.endsWith(".docx");
+  const isImage = ["image/png", "image/jpeg"].includes(file.type) || /\.(png|jpe?g)$/.test(name);
+  if (!isPdf && !isDocx && !isImage) return "Only PDF, Word (.docx) and image (PNG, JPEG) files are accepted.";
   if (file.size > maxBytes) return `The file is larger than ${Math.round(maxBytes / (1024 * 1024))} MB.`;
   if (file.size === 0) return "The file is empty.";
   return null;
@@ -29,7 +33,7 @@ function size(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-/** The dashed CV drop zone: click, press Enter or drop a PDF. */
+/** The dashed CV drop zone: click, press Enter or drop a PDF or Word file. */
 export function CvUpload({ file, onChange, progress, error, disabled, maxBytes = CV_MAX_BYTES, className }: Props) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -75,7 +79,7 @@ export function CvUpload({ file, onChange, progress, error, disabled, maxBytes =
           ref={input}
           id={inputId}
           type="file"
-          accept="application/pdf,.pdf"
+          accept={`application/pdf,.pdf,${DOCX_TYPE},.docx,image/png,.png,image/jpeg,.jpg,.jpeg`}
           disabled={disabled}
           aria-describedby={`${inputId}-note`}
           aria-invalid={shown ? true : undefined}
@@ -96,7 +100,7 @@ export function CvUpload({ file, onChange, progress, error, disabled, maxBytes =
         ) : (
           <>
             <span className="text-label-m text-ink">Drop your CV here or browse</span>
-            <span className="text-label-s text-ink-muted">PDF only, up to {Math.round(maxBytes / (1024 * 1024))} MB. Text-based PDFs work best.</span>
+            <span className="text-label-s text-ink-muted">PDF or Word (.docx), up to {Math.round(maxBytes / (1024 * 1024))} MB. Text-based files work best; a photo of a CV (PNG or JPEG) is read by text recognition where the site supports it.</span>
           </>
         )}
         {progress !== undefined && (

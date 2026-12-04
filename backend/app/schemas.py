@@ -73,6 +73,7 @@ class ApplicationOut(QueueFields):
     parse_status: str  # parsed | partial | failed
     parse_error: str | None = None
     profile: dict | None = None  # parsed profile, without the raw CV text
+    cv_format: str = "pdf"  # pdf | docx: how the original file can be shown
 
 
 class ApplicationRow(QueueFields):

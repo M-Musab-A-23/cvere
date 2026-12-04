@@ -24,8 +24,17 @@ from urllib.parse import urlsplit
 from backend.app import llm
 
 from .contacts import find_email, find_location, find_name, find_phone
-from .links import dedupe_key, find_credential_ids, find_links, normalise_url, scan_links
-from .schema import Link, ParseFlag, Profile
+from .links import (
+    dedupe_key,
+    find_credential_ids,
+    find_links,
+    identities,
+    link_is_blocked,
+    normalise_url,
+    scan_links,
+)
+from .normalise import normalise_profile
+from .schema import PROGRAM_FIELDS, Link, ParseFlag, Profile
 from .sections import clean_skill_values, heading_of, parse_rules
 from .security import build_clean_text, spans_from_lines
 from .text import Document
@@ -55,8 +64,9 @@ MAX_DESCRIPTION = 1000
 # and writes its own warnings. Leaving them in the schema lets one bad enum value (for
 # example kind="short_link") fail validation and throw away an otherwise good answer.
 MODEL_SCHEMA = Profile.model_json_schema()
-for _owned_field in ("links", "warnings"):
-    MODEL_SCHEMA.get("properties", {}).pop(_owned_field, None)
+for _definition in [MODEL_SCHEMA, *MODEL_SCHEMA.get("$defs", {}).values()]:
+    for _owned_field in PROGRAM_FIELDS:
+        _definition.get("properties", {}).pop(_owned_field, None)
 
 SYSTEM_PROMPT = f"""You extract structured data from a CV.
 Rules:
@@ -92,12 +102,14 @@ class ParseResult:
     clean_text: str = ""
     quarantine: list[dict] = field(default_factory=list)
     flags: list[ParseFlag] = field(default_factory=list)
+    ocr: bool = False
 
     def quality(self) -> dict:
         profile = self.profile
         return {
             "used_fallback": self.used_fallback,
             "model_used": self.model_used,
+            "ocr": self.ocr,
             "chunks": self.chunks,
             "dropped_fields": list(self.dropped_fields),
             "warnings": list(self.warnings),
@@ -266,9 +278,42 @@ def _profile_from_model(raw: str) -> Profile:
     payload = json.loads(raw)
     if not isinstance(payload, dict):
         raise ValueError("Model answer is not a JSON object")
-    for owned_field in ("links", "warnings"):
-        payload.pop(owned_field, None)
-    return Profile.model_validate(payload)
+    return Profile.model_validate(_tidy_model_payload(payload))
+
+
+_LIST_OF_STRINGS = {"skills", "awards", "languages", "interests", "technologies"}
+
+
+def _tidy_model_payload(value, key: str | None = None):
+    """Repair the shape mistakes a small model makes, without changing any value it gave.
+
+    `null` for a list or a field becomes the field's default, a number where text belongs becomes
+    text ("year": 2021), a single string where a list belongs becomes a one-item list, and
+    non-object items inside an entry list are dropped. One such slip used to fail validation and
+    discard every field the model got right.
+    """
+    if isinstance(value, dict):
+        tidy = {}
+        for field, item in value.items():
+            if item is None or field in PROGRAM_FIELDS:
+                continue  # every Profile field has a default; program fields are not the model's
+            tidy[field] = _tidy_model_payload(item, field)
+        return tidy
+    if isinstance(value, list):
+        if key in _LIST_OF_STRINGS:
+            return [
+                str(item).strip()
+                for item in value
+                if isinstance(item, (str, int, float)) and str(item).strip()
+            ]
+        return [_tidy_model_payload(item) for item in value if isinstance(item, dict)]
+    if key in _LIST_OF_STRINGS and isinstance(value, str):
+        return [part.strip() for part in re.split(r"[,;\n]", value) if part.strip()]
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return str(value)
+    return value
 
 
 def _structure_chunk(chunk: str) -> tuple[Profile | None, str | None, bool]:
@@ -353,7 +398,9 @@ def _link_matches_text(link: Link, text: str | None) -> bool:
 
 def reconcile_links(profile: Profile) -> None:
     """The model may not invent links: keep only those that deterministic extraction also found."""
-    by_key = {dedupe_key(link.url): link for link in profile.links if link.url}
+    # A link the scanner will block is a warning for the recruiter, never an entry's link.
+    links = [link for link in profile.links if link.url and not link_is_blocked(link.url)]
+    by_key = {dedupe_key(link.url): link for link in links}
     for entry in (*profile.projects, *profile.publications, *profile.certifications):
         entry.link = _reconcile(entry.link, by_key)
 
@@ -373,7 +420,7 @@ def reconcile_links(profile: Profile) -> None:
         (profile.certifications, "certificate"),
         (profile.publications, "publication"),
     ):
-        candidates = [link for link in profile.links if link.kind == kind]
+        candidates = [link for link in links if link.kind == kind]
         if len(entries) == 1 and len(candidates) == 1 and not entries[0].link:
             entries[0].link = candidates[0].url
             if kind == "certificate":
@@ -385,7 +432,7 @@ def reconcile_links(profile: Profile) -> None:
         name = _squash(project.name)
         if len(name) < MIN_PROJECT_NAME_CHARS:
             continue
-        for link in profile.links:
+        for link in links:
             segments = urlsplit(link.url).path.split("/") if link.url else []
             label = _squash(link.label or link.anchor or "")
             if name in {_squash(segment) for segment in segments if segment} or (
@@ -395,7 +442,7 @@ def reconcile_links(profile: Profile) -> None:
                 break
         if not project.link:
             match = next(
-                (link for link in profile.links if _link_matches_text(link, project.source_text)),
+                (link for link in links if _link_matches_text(link, project.source_text)),
                 None,
             )
             project.link = match.url if match else None
@@ -404,7 +451,7 @@ def reconcile_links(profile: Profile) -> None:
         if certification.link or not certification.credential_id:
             continue
         credential = _squash(certification.credential_id)
-        for link in profile.links:
+        for link in links:
             if link.kind != "certificate" or not link.url:
                 continue
             key = dedupe_key(link.url)
@@ -426,7 +473,7 @@ def reconcile_links(profile: Profile) -> None:
             for part in re.split(r"[,;/|]", certification.issuer)
             if len(_squash(part)) >= 4
         ]
-        for link in profile.links:
+        for link in links:
             if link.kind != "certificate" or not link.url:
                 continue
             key = dedupe_key(link.url)
@@ -704,6 +751,7 @@ def _merge_rules(
             )
             if match is not None:
                 _copy_entry_metadata(field_name, model_entry, match, dropped)
+            model_entry.origin = "both" if match is not None else "model"
         # The model can stop early or skip a section item. Add deterministic entries it missed.
         added = False
         for rule_entry in rule_entries:
@@ -712,6 +760,8 @@ def _merge_rules(
                 added = True
         if added:
             filled.append(field_name)
+    profile.extra_sections = {key: list(lines) for key, lines in rules.extra_sections.items()}
+    profile.career_breaks = [entry.model_copy(deep=True) for entry in rules.career_breaks]
     if rules.skills:
         merged = _merge_skills(profile.skills, rules.skills)
         if merged != profile.skills:
@@ -736,6 +786,51 @@ _VALID_GRADE = re.compile(
 )
 
 
+def _span_of(text: str, value: str | None, from_index: int = 0) -> list[int] | None:
+    """[start, end) of `value` in `text`, ignoring differences in whitespace. None if absent."""
+    if not value or not value.strip():
+        return None
+    words = value.split()[:40]
+    pattern = r"\s+".join(re.escape(word) for word in words)
+    match = re.compile(pattern).search(text, from_index) or re.compile(pattern).search(text)
+    if match is None and len(words) > 6:
+        # The rule parser joins wrapped lines, the model trims them: anchor on the opening words.
+        head = r"\s+".join(re.escape(word) for word in words[:6])
+        match = re.compile(head).search(text, from_index) or re.compile(head).search(text)
+    return [match.start(), match.end()] if match else None
+
+
+_SPAN_KEYS = {
+    "education": ("degree", "institution"),
+    "experience": ("title", "organization"),
+    "projects": ("name",),
+    "publications": ("title",),
+    "certifications": ("name",),
+    "career_breaks": (),
+}
+
+
+def attach_spans(profile: Profile, clean_text: str) -> None:
+    """Point every entry at the text it was read from, so it can be cited and highlighted.
+
+    The source text is tried first; an entry the model found alone has none, so its identifying
+    value (degree, title, name) is the anchor instead. Entries are searched in order, so two
+    jobs with the same title point at their own lines.
+    """
+    for field_name, keys in _SPAN_KEYS.items():
+        cursor = 0
+        for entry in getattr(profile, field_name):
+            span = _span_of(clean_text, entry.source_text, cursor)
+            if span is None:
+                for key in keys:
+                    span = _span_of(clean_text, getattr(entry, key, None), cursor)
+                    if span:
+                        break
+            entry.span = span
+            if span:
+                cursor = span[0] + 1
+
+
 def _valid_grade(value: str | None) -> bool:
     if _blank(value):
         return False
@@ -751,7 +846,11 @@ def _normalize_grade(value: str | None) -> str | None:
         return None
     text = value.strip()
     letter = re.fullmatch(r"(?i)([A-F][+-]?)\s*grade", text)
-    return letter.group(1).upper() if letter else text
+    if letter:
+        return letter.group(1).upper()
+    # "CGPA 3.41/4.00" and "GPA: 3.8" are written as the rules write them: the number alone.
+    labelled = re.fullmatch(r"(?i)c?gpa\s*[:\-]?\s*(\d+(?:\.\d+)?(?:\s*/\s*\d+(?:\.\d+)?)?)", text)
+    return re.sub(r"\s+", "", labelled.group(1)) if labelled else text
 
 
 # Words a model copies from a status column or a link tag into fields that need real data.
@@ -992,6 +1091,12 @@ def structure_profile_detailed(
             flags=list(sec_flags),
         )
 
+    if document is not None and document.ocr:
+        result.ocr = True
+        result.warnings.append(
+            "This CV is a scanned image and was read by OCR; names, dates and numbers may be "
+            "misread."
+        )
     if truncated:
         result.warnings.append(
             f"The CV was longer than {MAX_CHUNKS} chunks; text after that point was not read."
@@ -1014,10 +1119,13 @@ def structure_profile_detailed(
     _apply_contacts(result.profile, clean_text, rules)
     _merge_education_details(result.profile, rules)
     _sanitize_project_technologies(result.profile, rules)
+    normalise_profile(result.profile)
+    attach_spans(result.profile, clean_text)
     result.profile.warnings = _dedupe_strings([*result.profile.warnings, *result.warnings])
     # link scanning flags
     link_flags = scan_links(result.profile.links)
     result.flags = list(result.flags) + list(link_flags)
+    result.profile.identities = identities(result.profile.links)
     return result
 
 

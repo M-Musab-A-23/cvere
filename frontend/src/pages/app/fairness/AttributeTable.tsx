@@ -64,6 +64,11 @@ export function AttributeTable({ entry, labels }: { entry: AttributeEntry; label
   return (
     <Card
       title={entry.label}
+      subtitle={
+        entry.source === "cv"
+          ? "Read from the parsed CV, not asked: every parsed applicant is counted. A gap here is a prompt to look at how the CV was judged."
+          : undefined
+      }
       aside={entry.flags.length > 0 ? <Badge tone="warning">{`${entry.flags.length} flag${entry.flags.length > 1 ? "s" : ""}`}</Badge> : undefined}
     >
       {entry.status !== "ok" && (

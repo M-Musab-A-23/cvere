@@ -23,8 +23,28 @@ LINK_KINDS: dict[str, list[str]] = {
         "bitbucket.org",
         "codeberg.org",
         "sourceforge.net",
+        # Models, datasets, notebooks and live code are code evidence too.
+        "huggingface.co",
+        "kaggle.com",
+        "replit.com",
+        "codepen.io",
+        "codesandbox.io",
+        "stackblitz.com",
+        "observablehq.com",
+        "colab.research.google.com",
+        "pub.dev",
     ],
-    "portfolio": ["behance.net", "dribbble.com", "artstation.com"],
+    "portfolio": [
+        "behance.net",
+        "dribbble.com",
+        "artstation.com",
+        "medium.com",
+        "dev.to",
+        "hashnode.dev",
+        "substack.com",
+        "notion.site",
+        "carrd.co",
+    ],
     "publication": [
         "scholar.google.com",
         "orcid.org",
@@ -45,6 +65,14 @@ LINK_KINDS: dict[str, list[str]] = {
         "frontiersin.org",
         "biorxiv.org",
         "medrxiv.org",
+        "dblp.org",
+        "aclanthology.org",
+        "paperswithcode.com",
+        "papers.nips.cc",
+        "proceedings.mlr.press",
+        "openaccess.thecvf.com",
+        "hal.science",
+        "zenodo.org",
     ],
     "certificate": [
         "credly.com",
@@ -56,6 +84,20 @@ LINK_KINDS: dict[str, list[str]] = {
         "accredible.com",
         "certificates.dev",
         "deeplearning.ai",
+        "learn.deeplearning.ai/accomplishments",
+        "coursera.org/share",
+        "edx.org/certificates",
+        "courses.edx.org/certificates",
+        "freecodecamp.org/certification",
+        "hackerrank.com/certificates",
+        "datacamp.com/statement-of-accomplishment",
+        "datacamp.com/completed",
+        "learn.microsoft.com/api/credentials",
+        "cloudskillsboost.google/public_profiles",
+        "badgr.com",
+        "youracclaim.com",
+        "verify.skilljar.com",
+        "certmetrics.com",
     ],
     "linkedin": ["linkedin.com/in", "linkedin.com/pub"],
 }
@@ -166,6 +208,9 @@ _URL_RE = re.compile(
     re.IGNORECASE | re.UNICODE | re.VERBOSE,
 )
 _TRAILING = ".,;:!?)]}>'\""
+# A URL written with its scheme whose host _URL_RE cannot match (localhost, a bare or decimal IP,
+# userinfo). These are attacks on the verifier, so they are kept to be blocked and flagged.
+_EXPLICIT_URL = re.compile(r"""(?<![\w@.])(?:https?|ftp|file)://[^\s<>"')\]]+""", re.IGNORECASE)
 _TRACKING_PARAM = re.compile(
     r"(?i)^(utm_|gclid$|dclid$|fbclid$|msclkid$|mc_cid$|mc_eid$|igshid$|si$|"
     r"ref_src$|ref_url$|trk$|source$|campaign$|medium$)"
@@ -184,7 +229,22 @@ _CREDENTIAL_RE = re.compile(
 
 _LABEL_KINDS: list[tuple[str, tuple[str, ...]]] = [
     ("certificate", ("certificat", "credential", "badge", "cert ")),
-    ("code_repository", ("github", "gitlab", "bitbucket", "repository", "repo", "source code")),
+    (
+        "code_repository",
+        (
+            "github",
+            "gitlab",
+            "bitbucket",
+            "repository",
+            "repo",
+            "source code",
+            "kaggle",
+            "hugging face",
+            "huggingface",
+            "notebook",
+            "colab",
+        ),
+    ),
     ("publication", ("publication", "paper", "research", "doi", "arxiv", "scholar", "journal")),
     ("linkedin", ("linkedin",)),
     (
@@ -254,6 +314,10 @@ def _accept_bare(raw: str, label: str | None) -> bool:
     host, _, path = candidate.partition("/")
     host = host.lower().removeprefix("www.")
     if _is_reserved(host) or _is_tech_host(host):
+        return False
+    if _is_known_host(host) and not path.strip("/"):
+        # A platform written bare ("GitHub.com", "DeepLearning.AI on Coursera") is the name of a
+        # company or a product, not a page of the candidate's: it proves nothing.
         return False
     if _is_known_host(host) or _is_personal_platform(host):
         return True
@@ -361,6 +425,111 @@ def classify(url: str, label: str | None = None) -> str:
     return "other"
 
 
+# Account names on the platforms that identify a person, read from the path of a link.
+_IDENTITY_PATHS: dict[str, tuple[str, int]] = {
+    # host: (platform name, index of the path part that is the account)
+    "github.com": ("github", 0),
+    "gitlab.com": ("gitlab", 0),
+    "huggingface.co": ("huggingface", 0),
+    "kaggle.com": ("kaggle", 0),
+    "linkedin.com": ("linkedin", 1),  # /in/<slug>
+    "orcid.org": ("orcid", 0),
+    "behance.net": ("behance", 0),
+    "dribbble.com": ("dribbble", 0),
+    "medium.com": ("medium", 0),
+}
+# First path parts that are pages of the platform, not accounts.
+_PLATFORM_PAGES = {
+    "orgs",
+    "organizations",
+    "sponsors",
+    "features",
+    "topics",
+    "collections",
+    "marketplace",
+    "settings",
+    "login",
+    "signup",
+    "explore",
+    "trending",
+    "about",
+    "pricing",
+    "enterprise",
+    "datasets",
+    "models",
+    "spaces",
+    "docs",
+    "blog",
+    "competitions",
+    "code",
+    "learn",
+    "jobs",
+    "company",
+    "school",
+    "groups",
+    "feed",
+    "search",
+    "pulse",
+    "posts",
+    "events",
+    "tag",
+}
+
+
+def identities(links: list[Link]) -> dict[str, str]:
+    """The candidate's account name on each platform their links point to.
+
+    A profile link ("github.com/hamza") is the strongest sign; failing that, an account that
+    every repository link shares. A link typed into the application form wins over one in the
+    CV. When the links name two different accounts on one platform, the platform is left out:
+    guessing which one is the candidate's would let the wrong person's work be credited.
+    """
+    found: dict[str, list[tuple[int, int, str]]] = {}
+    for link in links:
+        if not link.url or link.status != "ok":
+            continue
+        parts = urlsplit(link.url)
+        host = (parts.hostname or "").lower().removeprefix("www.")
+        path = [part for part in parts.path.split("/") if part]
+        if host.endswith(".github.io") and host.count(".") == 2:
+            found.setdefault("github", []).append(
+                (0 if link.source == "form" else 1, 1, host.split(".")[0])
+            )
+            continue
+        platform = _IDENTITY_PATHS.get(host)
+        if platform is None:
+            continue
+        name, index = platform
+        if name == "linkedin" and (len(path) < 2 or path[0] not in {"in", "pub"}):
+            continue
+        if name == "medium" and not (path and path[0].startswith("@")):
+            continue
+        if len(path) <= index or path[0].lower() in _PLATFORM_PAGES:
+            continue
+        account = path[index].lstrip("@")
+        if not re.fullmatch(r"[A-Za-z0-9][\w.\-]{0,99}", account):
+            continue
+        is_profile = len(path) == index + 1
+        found.setdefault(name, []).append(
+            (0 if link.source == "form" else 1, 0 if is_profile else 2, account)
+        )
+    result: dict[str, str] = {}
+    for name, candidates in found.items():
+        best_rank = min((source, strength) for source, strength, _ in candidates)
+        accounts = {
+            account.lower()
+            for source, strength, account in candidates
+            if (source, strength) == best_rank
+        }
+        if len(accounts) == 1:
+            result[name] = next(
+                account
+                for source, strength, account in candidates
+                if (source, strength) == best_rank
+            )
+    return result
+
+
 def dedupe_key(url: str) -> str:
     parts = urlsplit(url if "://" in url else "https://" + url)
     host = (parts.hostname or "").lower().removeprefix("www.")
@@ -461,6 +630,11 @@ def find_links(
             continue
         candidates.append(_Candidate(raw, label=label if _label_kind(label) else None))
 
+    for match in _EXPLICIT_URL.finditer(text):
+        if normalise_url(match.group(0)) is None:
+            label = _label_before(text, match.start())
+            candidates.append(_Candidate(match.group(0), label=label or None))
+
     for identifier in find_identifiers(text):
         candidates.append(_Candidate(identifier.url, label=identifier.label))
 
@@ -471,9 +645,11 @@ def find_links(
             continue
         url = normalise_url(candidate.raw)
         if url is None:
-            continue
-        host = (urlsplit(url).hostname or "").lower()
-        if _is_reserved(host):
+            # Kept only when the scanner will block it, so the recruiter sees the attempt.
+            url = _unsafe_url(candidate.raw)
+            if url is None:
+                continue
+        elif _is_reserved((urlsplit(url).hostname or "").lower()):
             continue
         kind = classify(url, candidate.label or candidate.anchor)
         key = dedupe_key(url)
@@ -502,6 +678,33 @@ def find_links(
             )
         )
     return links
+
+
+def link_is_blocked(url: str | None) -> bool:
+    """Whether scan_links will block this URL; for code that runs before the scan."""
+    if not url:
+        return False
+    probe = [Link(url=url, kind="other")]
+    scan_links(probe)
+    return probe[0].status == "blocked"
+
+
+def _unsafe_url(raw: str) -> str | None:
+    """The URL as written when it is one the link scanner blocks (a private or local host, a
+    scheme other than http(s), userinfo); None for anything else normalise_url refused."""
+    url = raw.strip().strip("<>")
+    # Strip trailing punctuation, but keep a ")" that closes a "(" inside the URL.
+    while (
+        url and url[-1] in _TRAILING and not (url[-1] == ")" and url.count("(") >= url.count(")"))
+    ):
+        url = url[:-1]
+    if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.\-]*:", url):
+        return None
+    if re.match(r"(?i)^(?:tel|sms|mailto|callto):", url):
+        return None  # a phone or email hyperlink, read by contacts.py
+    probe = [Link(url=url, kind="other")]
+    scan_links(probe)
+    return url if probe[0].status == "blocked" else None
 
 
 def merge_links(form_links: list[Link], parsed_links: list[Link]) -> list[Link]:

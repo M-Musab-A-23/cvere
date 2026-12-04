@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from agents.parsing.schema import Link
 from agents.parsing.schema import Profile as ProfileSchema
+from agents.parsing.structure import ParseResult
 from backend.app.config import settings
 from backend.app.db import SessionLocal
 from backend.app.handlers import recover
@@ -46,12 +47,13 @@ def live(client, monkeypatch, real_background_tasks, real_assessment):
     monkeypatch.setattr("backend.app.llm.generate_json", fake_model(profile=PROFILE))
     # The parser only keeps links found in the PDF, so hand it the parsed profile directly.
     monkeypatch.setattr(
-        "backend.app.handlers.structure_profile_with_error",
-        lambda text, uris: (
-            ProfileSchema(
+        "backend.app.handlers.structure_profile_detailed",
+        lambda text, uris, document: ParseResult(
+            profile=ProfileSchema(
                 **PROFILE, links=[Link(url="https://github.com/jane/shop", kind="code_repository")]
             ),
-            None,
+            model_used=True,
+            clean_text=text,
         ),
     )
     return client

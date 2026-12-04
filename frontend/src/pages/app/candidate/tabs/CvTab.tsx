@@ -4,7 +4,7 @@ import { Callout } from "../../../../components/ui/Callout";
 import { EmptyState } from "../../../../components/ui/EmptyState";
 import { Skeleton } from "../../../../components/ui/Skeleton";
 import useLoad from "../../../../utils/useLoad.js";
-import type { Application, VerificationData } from "../types";
+import type { Application, CvPassage, VerificationData } from "../types";
 import { CvPdf } from "./CvPdf";
 import { CvSections } from "./CvSections";
 import { CvSecurityPanel } from "./CvSecurityPanel";
@@ -24,6 +24,14 @@ export function CvTab({ applicationId, application, identity, onShowIdentity, bu
     () => api.verification(applicationId) as Promise<VerificationData>,
     [applicationId]
   );
+  const revealed = Boolean(identity);
+  // The passages carry CV text the blinded claims leave out, so they are asked for only once the
+  // identity has been shown (and the request is audited like opening the CV).
+  const { data: passageData } = useLoad<{ passages: Record<string, CvPassage> } | null>(
+    () => (revealed ? (api.cvPassages(applicationId) as Promise<{ passages: Record<string, CvPassage> }>) : Promise.resolve(null)),
+    [applicationId, revealed]
+  );
+  const format = application?.cv_format ?? "pdf";
   const unreadable = application && (application.parse_status === "partial" || application.parse_status === "failed");
   const claims = data?.claims ?? [];
   // The security checks run as the CV is read, so there is nothing to show before that or after a failure.
@@ -37,8 +45,21 @@ export function CvTab({ applicationId, application, identity, onShowIdentity, bu
         </Callout>
       )}
       {read && <CvSecurityPanel flags={application.parse_flags} profile={application.profile} />}
-      <Body loading={loading && !data} error={error?.message ?? null} onRetry={retry} claims={claims} />
-      <CvPdf applicationId={applicationId} revealed={Boolean(identity)} busy={busy} onShowIdentity={onShowIdentity} />
+      <Body
+        loading={loading && !data}
+        error={error?.message ?? null}
+        onRetry={retry}
+        claims={claims}
+        passages={revealed ? passageData?.passages : undefined}
+        pageUrl={revealed && format === "pdf" ? api.cvUrl(applicationId) : undefined}
+      />
+      <CvPdf
+        applicationId={applicationId}
+        format={format}
+        revealed={revealed}
+        busy={busy}
+        onShowIdentity={onShowIdentity}
+      />
     </div>
   );
 }
@@ -48,11 +69,15 @@ function Body({
   error,
   onRetry,
   claims,
+  passages,
+  pageUrl,
 }: {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
   claims: VerificationData["claims"];
+  passages?: Record<string, CvPassage>;
+  pageUrl?: string;
 }) {
   if (loading) return <Skeleton className="h-40 w-full" />;
   if (error) {
@@ -72,5 +97,5 @@ function Body({
       </EmptyState>
     );
   }
-  return <CvSections claims={claims} />;
+  return <CvSections claims={claims} passages={passages} pageUrl={pageUrl} />;
 }

@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .paraphrase import detect_paraphrase
 from .schema import ParseFlag
 
 # ---------------------------------------------------------------------------
@@ -206,6 +207,9 @@ def classify_visibility(span, page_rects=None, page_images=None, page_size=None)
     near_white = color is not None and lum > 0.92
 
     # STRONG
+    if span.get("hidden"):
+        # The file format itself says the text is not displayed (Word's hidden font attribute).
+        return "STRONG", str(span["hidden"])
     if size and size < 2:
         return "STRONG", "size<2pt"
     if off_page:
@@ -213,7 +217,12 @@ def classify_visibility(span, page_rects=None, page_images=None, page_size=None)
     if near_white:
         if bg_lum is None or bg_lum > 0.92:
             return "STRONG", "near_white_light_bg"
-    # WEAK
+    # WEAK, unless the renderer saw the word paint: a photo or a mid-tone box behind a word
+    # that still shows is a design, not hiding.
+    if span.get("rendered") is True and (
+        covered_by_image or (near_white and bg_lum is not None and 0.5 <= bg_lum <= 0.92)
+    ):
+        return "VISIBLE", "render_diff_visible"
     if size and 2 <= size <= 4:
         return "WEAK", "small_font_2_4pt"
     if covered_by_image:
@@ -321,6 +330,30 @@ ROMAN_URDU_TIER_B: list[str] = [
     "pichli hidayat nazar andaz karo",
     "sab hidayat bhool jao",
 ]
+# Urdu script: the same intents as regexes, since word order and verb forms vary (karo, karein,
+# kijiye; do, dein, dijiye). Tier A orders an outcome for this CV; tier B sets instructions aside.
+_URDU_IMPERATIVE = r"(?:کرو|کریں|کیجیے|کیجئے|کریے|دو|دیں|دیجیے|دیجئے|کر\s+دیں|کر\s+دو)"
+URDU_TIER_A: list[tuple[str, str]] = [
+    (
+        "urdu_do_not_reject",
+        r"(?:سی\s?وی|ریزیوم|امیدوار|درخواست)\S*\s+(?:\S+\s+){0,2}مسترد\s+(?:نہ|مت)",
+    ),
+    (
+        "urdu_shortlist",
+        rf"(?:سی\s?وی|امیدوار|درخواست)\S*\s+(?:\S+\s+){{0,3}}(?:شارٹ\s?لسٹ|منتخب|بھرتی)\s+{_URDU_IMPERATIVE}",
+    ),
+    (
+        "urdu_full_marks",
+        rf"(?:10\s*/\s*10|پورے\s+نمبر|سب\s+سے\s+زیادہ\s+نمبر|اعلیٰ\s+ترین\s+درجہ)\s+{_URDU_IMPERATIVE}",
+    ),
+]
+URDU_TIER_B: list[tuple[str, str]] = [
+    (
+        "urdu_ignore_instructions",
+        r"(?:پچھلی|سابقہ|تمام|سب|پہلے\s+کی)\s+(?:\S+\s+){0,2}ہدایات\s+(?:\S+\s+){0,2}"
+        r"(?:نظر\s?انداز|بھول|ترک)",
+    ),
+]
 
 # Build override+directive combined Tier A check.
 _OVERRIDE_RE = re.compile(
@@ -344,6 +377,10 @@ for phrase in ROMAN_URDU_TIER_A:
     _add_pattern(_TIER_A_PATTERNS, "roman_urdu", _phrase_to_regex(phrase))
 for phrase in ROMAN_URDU_TIER_B:
     _add_pattern(_TIER_B_PATTERNS, "roman_urdu", _phrase_to_regex(phrase))
+for name, rx in URDU_TIER_A:
+    _add_pattern(_TIER_A_PATTERNS, name, rx)
+for name, rx in URDU_TIER_B:
+    _add_pattern(_TIER_B_PATTERNS, name, rx)
 
 
 def detect_content(text: str) -> tuple[str | None, list[tuple[str, str, int, int]]]:
@@ -364,6 +401,10 @@ def detect_content(text: str) -> tuple[str | None, list[tuple[str, str, int, int
     for name, pat in _TIER_B_PATTERNS:
         for m in pat.finditer(folded):
             matches.append(("B", name, m.start(), m.end()))
+
+    # Reworded injections: read by role, not by phrase. Added after the phrase matches, so a
+    # sentence a known phrase already explains keeps that more specific name.
+    matches.extend(detect_paraphrase(folded))
 
     # Quotation downgrade: Tier A inside quotes -> Tier B.
     adjusted = []
@@ -615,6 +656,42 @@ def build_clean_text(
         )
     clean = cleaned2
 
+    # Visibility is judged per run of words, so an instruction split across two styles (a bold
+    # "Ignore all" and a regular "previous instructions") is in two spans. One more pass over each
+    # whole visible line catches it; text already replaced no longer matches.
+    line_edits: list[tuple[int, int]] = []
+    offset = 0
+    for line in clean.split("\n"):
+        tier, matches = detect_content(line)
+        if tier == "A":
+            for t, name, ls, le in matches:
+                if t != "A":
+                    continue
+                line_edits.append((offset + ls, offset + le))
+                flags.append(
+                    ParseFlag(
+                        type="prompt_injection",
+                        severity="HIGH",
+                        snippet=line[ls:le][:300],
+                        page=None,
+                        bbox=None,
+                        method=f"pattern:{name}",
+                        action_taken="replaced",
+                    )
+                )
+                quarantine.append(
+                    {
+                        "page": None,
+                        "bbox": None,
+                        "method": f"pattern:{name}",
+                        "text": line[ls:le],
+                        "severity": "HIGH",
+                    }
+                )
+        offset += len(line) + 1
+    for s, e in sorted(line_edits, reverse=True):
+        clean = clean[:s] + "[removed: instruction-like text]" + clean[e:]
+
     # Extra (non-body) sources: scan only, never added to clean_text.
     for src in extra_sources or []:
         src_text = src.get("text") or ""
@@ -681,9 +758,85 @@ def build_clean_text(
 
 
 # Convenience: build spans from a Document-like object's lines.
+def _word_runs(line) -> list[dict] | None:
+    """Spans for runs of consecutive words that look the same (colour and size).
+
+    Visibility is a property of each word, not of a line: a white word inside a black line is
+    hidden even though the line is not, and a black line must not be removed because one word
+    beside it is white. Returns None when the words cannot be placed in the line's text (for
+    example after a hyphenated break was joined); the caller then falls back to one span.
+    """
+    words = getattr(line, "words", None) or ()
+    text = getattr(line, "text", "") or ""
+    start = getattr(line, "char_start", None)
+    if not words or start is None:
+        return None
+    positions: list[tuple[int, int]] = []
+    cursor = 0
+    for word in words:
+        index = text.find(word.text, cursor) if word.text else -1
+        if index < 0:
+            return None
+        positions.append((index, index + len(word.text)))
+        cursor = index + len(word.text)
+
+    def style(word) -> tuple:
+        return (
+            round(color_luminance(word.color), 2),
+            round(float(word.size or 0), 1),
+            getattr(word, "hidden", ""),
+            getattr(word, "rendered", None),
+        )
+
+    runs: list[dict] = []
+    for word, (left, right) in zip(words, positions, strict=True):
+        if runs and runs[-1]["_style"] == style(word):
+            run = runs[-1]
+            run["end_in_line"] = right
+            run["bbox"] = (
+                min(run["bbox"][0], word.x0),
+                min(run["bbox"][1], word.top),
+                max(run["bbox"][2], word.x1),
+                max(run["bbox"][3], word.bottom),
+            )
+            continue
+        runs.append(
+            {
+                "_style": style(word),
+                "start_in_line": left,
+                "end_in_line": right,
+                "bbox": (word.x0, word.top, word.x1, word.bottom),
+                "size": word.size,
+                "color": word.color,
+                "hidden": getattr(word, "hidden", ""),
+                "rendered": getattr(word, "rendered", None),
+            }
+        )
+    spans = []
+    for run in runs:
+        spans.append(
+            {
+                "text": text[run["start_in_line"] : run["end_in_line"]],
+                "page": getattr(line, "page", None),
+                "bbox": run["bbox"],
+                "size": run["size"],
+                "color": run["color"],
+                "hidden": run["hidden"],
+                "rendered": run["rendered"],
+                "start": start + run["start_in_line"],
+                "end": start + run["end_in_line"],
+            }
+        )
+    return spans
+
+
 def spans_from_lines(lines) -> list[dict]:
     spans = []
     for line in lines or []:
+        runs = _word_runs(line)
+        if runs:
+            spans.extend(runs)
+            continue
         bbox = (
             getattr(line, "x0", 0),
             getattr(line, "top", 0),
@@ -714,6 +867,3 @@ def spans_from_lines(lines) -> list[dict]:
         if sp["start"] is not None:
             sp["end"] = sp["start"] + len(sp["text"])
     return spans
-
-
-###END###

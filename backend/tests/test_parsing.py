@@ -99,7 +99,7 @@ def test_structure_uses_model_but_overrides_links(monkeypatch):
 
 
 def test_structure_retries_then_succeeds(monkeypatch):
-    replies = iter(['{"skills": "not a list"}', json.dumps({"name": "Jane"})])
+    replies = iter(['{"education": "not a list"}', json.dumps({"name": "Jane"})])
     prompts = []
 
     def fake(prompt, system=None, **k):
@@ -255,7 +255,7 @@ def test_unexpected_parser_error_keeps_application_as_failed(job_client, monkeyp
     def boom(*args):
         raise RuntimeError("parser exploded")
 
-    monkeypatch.setattr("backend.app.handlers.structure_profile_with_error", boom)
+    monkeypatch.setattr("backend.app.handlers.structure_profile_detailed", boom)
     pdf = open(make_pdf(tmp_path / "cv.pdf"), "rb").read()
     response = apply(client, job_id, pdf)
     assert response.status_code == 202
@@ -265,14 +265,15 @@ def test_unexpected_parser_error_keeps_application_as_failed(job_client, monkeyp
     assert [a for a, _ in audit_actions(body["id"])] == ["application_created", "cv_parse_failed"]
 
 
-def test_scanned_pdf_is_rejected_with_422(job_client):
+def test_scanned_pdf_is_rejected_with_422(job_client, monkeypatch):
+    monkeypatch.setenv("CV_OCR", "off")
     client, job_id, tmp_path = job_client
     blank = FPDF()
     blank.add_page()
     blank.output(str(tmp_path / "blank.pdf"))
     response = apply(client, job_id, open(tmp_path / "blank.pdf", "rb").read())
     assert response.status_code == 422
-    assert "No extractable text" in response.json()["detail"]
+    assert "scanned image" in response.json()["detail"]
     assert not list((tmp_path / "uploads").iterdir())
 
 

@@ -123,6 +123,16 @@ def reset_verification(application_id: int) -> None:
             db.commit()
 
 
+def _identities(application: Application) -> dict[str, str] | None:
+    """The accounts M3 resolved from the candidate's links, or None for a profile parsed before
+    M3 stored them (the verifiers then read the link claims themselves)."""
+    data = application.profile.data if application.profile else None
+    found = data.get("identities") if isinstance(data, dict) else None
+    if not isinstance(found, dict):
+        return None
+    return {str(k): str(v) for k, v in found.items() if isinstance(v, str) and v}
+
+
 def _verify(db: Session, application: Application, verification: Verification, mode: str) -> None:
     claims = extract_claims(application.profile.data, application.profile.links)
     requests = 0
@@ -154,6 +164,7 @@ def _verify(db: Session, application: Application, verification: Verification, m
         candidate_name=application.candidate.name,
         fetch=fetch,
         github_token=settings.github_token,
+        identities=_identities(application),
     )
 
     def progress(*_) -> None:
