@@ -26,7 +26,7 @@ DEFAULT_DATA = Path("data/eval/parse")
 
 
 def evaluate_cv(path: Path) -> dict:
-    """Parse one PDF and return the profile, quality record, timing and model usage."""
+    """Parse one CV (PDF or Word) and return the profile, quality record, timing and model usage."""
     before = llm.stats.since(llm.CallStats())
     started = time.perf_counter()
     record: dict = {"slug": path.stem}
@@ -57,6 +57,18 @@ def evaluate_cv(path: Path) -> dict:
         seconds=round(elapsed - delta.real_seconds + delta.recorded_seconds, 2),
     )
     return record
+
+
+CV_SUFFIXES = (".pdf", ".docx")
+
+
+def cv_path(data: Path, slug: str) -> Path:
+    """The CV file of a labelled case: a PDF, or a Word file in the consented set."""
+    for suffix in CV_SUFFIXES:
+        path = data / f"{slug}{suffix}"
+        if path.exists():
+            return path
+    return data / f"{slug}.pdf"  # reported as a missing file by evaluate_cv
 
 
 def score(records: list[dict], labels: dict) -> dict:
@@ -189,7 +201,7 @@ def main(argv: list[str] | None = None) -> None:
     }
     records = []
     for slug in slugs:
-        record = evaluate_cv(args.data / f"{slug}.pdf")
+        record = evaluate_cv(cv_path(args.data, slug))
         (args.out / f"{slug}.json").write_text(
             json.dumps(record, indent=2, default=str), encoding="utf-8"
         )

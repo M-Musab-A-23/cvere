@@ -96,6 +96,9 @@ class VerifyContext:
     today: date
     candidate_name: str = ""  # used for matching inside a verifier; never sent anywhere
     github_username: str | None = None  # taken from the candidate's own profile link
+    # The candidate's account on each platform, as M3 resolved it from all their links
+    # ("github": "hamzatariq"). A platform whose links disagree is absent.
+    identities: dict[str, str] = field(default_factory=dict)
     # (url, headers) -> HttpResponse; raises FetchError. None when the mode allows no network.
     fetch: Callable | None = None
     github_token: str = ""

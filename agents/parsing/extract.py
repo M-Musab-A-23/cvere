@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pdfplumber
 
+from .pixels import PixelCheck
 from .text import (
     MAX_PAGES,
     Annotation,
@@ -51,8 +52,18 @@ def _extract_words(page) -> list[dict]:
     return default
 
 
-def extract_document(pdf_path: str) -> Document:
-    """Read the PDF into reading-order text, with page, column and offset provenance."""
+def extract_document(pdf_path: str, allow_ocr: bool = True) -> Document:
+    """Read the CV into reading-order text, with page, column and offset provenance.
+
+    A Word (.docx) file is recognised by its zip signature and read by `docx_extract`, which
+    returns the same Document, so everything after extraction has one code path.
+    """
+    with open(pdf_path, "rb") as handle:
+        signature = handle.read(4)
+    if signature == b"PK\x03\x04":
+        from .docx_extract import extract_docx
+
+        return extract_docx(pdf_path)
     pages: list[list[Line]] = []
     heights: list[float] = []
     widths: list[float] = []
@@ -63,7 +74,7 @@ def extract_document(pdf_path: str) -> Document:
     page_sizes: dict[int, tuple[float, float]] = {}
     extra_texts: list[dict] = []
 
-    with pdfplumber.open(pdf_path) as pdf:
+    with pdfplumber.open(pdf_path) as pdf, PixelCheck(pdf_path) as pixels:
         if len(pdf.pages) > MAX_PAGES:
             raise ValueError(f"CV must be {MAX_PAGES} pages or fewer")
 
@@ -80,12 +91,13 @@ def extract_document(pdf_path: str) -> Document:
             height = float(page.height)
             width = float(page.width)
             words = [Word.from_pdfplumber(item) for item in _extract_words(page)]
+            page_images[number] = list(page.images or [])
+            words = pixels.mark(number, words, width, height, page_images[number])
             pages.append(group_lines(words, number, height))
             heights.append(height)
             widths.append(width)
             page_sizes[number] = (width, height)
             page_rects[number] = list(page.rects or [])
-            page_images[number] = list(page.images or [])
             for hyperlink in page.hyperlinks:
                 uri = hyperlink.get("uri")
                 if not uri:
@@ -136,6 +148,25 @@ def extract_document(pdf_path: str) -> Document:
                         }
                     )
 
+    used_ocr = False
+    if allow_ocr and not any(line.text.strip() for page_lines in pages for line in page_lines):
+        # A scanned CV: no text layer. Read the page images when an OCR engine is installed.
+        from . import ocr
+
+        if ocr.available():
+            scanned = ocr.ocr_pages(pdf_path)
+            if scanned:
+                used_ocr = True
+                pages = [
+                    group_lines(words, number, height, visual_rtl=False)
+                    for number, _, height, words in scanned
+                ]
+                heights = [height for _, _, height, _ in scanned]
+                widths = [width for _, width, _, _ in scanned]
+                page_sizes = {number: (width, height) for number, width, height, _ in scanned}
+                # The page image is the text here, so "text covered by an image" means nothing.
+                page_rects, page_images = {}, {}
+
     pages, removed = strip_repeated_margins(pages, heights)
     ordered_pages = []
     for page_lines, width in zip(pages, widths, strict=True):
@@ -159,12 +190,13 @@ def extract_document(pdf_path: str) -> Document:
         page_sizes=page_sizes,
         metadata=meta if isinstance(meta, dict) else {},
         extra_texts=extra_texts,
+        ocr=used_ocr,
     )
 
 
-def extract_text_and_links(pdf_path: str) -> tuple[str, list[str]]:
+def extract_text_and_links(pdf_path: str, allow_ocr: bool = True) -> tuple[str, list[str]]:
     """Return the page text joined with blank lines, and the URIs found in link annotations."""
-    document = extract_document(pdf_path)
+    document = extract_document(pdf_path, allow_ocr=allow_ocr)
     return document.text, [annotation.uri for annotation in document.annotations]
 
 

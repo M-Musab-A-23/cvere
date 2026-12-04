@@ -66,6 +66,9 @@ def _mentions(skill: str, text: str) -> bool:
 
 def _skill(claim: Claim, ctx: Context) -> Corroboration:
     skill = claim.meta["skill"]
+    # "JS" in the skills list is mentioned by a project that says "JavaScript": the parser's
+    # canonical name is searched too.
+    names = [name for name in (skill, claim.meta.get("canonical")) if name]
     where = []
     for other in ctx.claims:
         if other.kind == "experience":
@@ -75,7 +78,7 @@ def _skill(claim: Claim, ctx: Context) -> Corroboration:
             haystack = f"{other.meta.get('description', '')} {techs}"
         else:
             continue
-        if _mentions(skill, haystack):
+        if any(_mentions(name, haystack) for name in names):
             where.append(other.id)
     if where:
         key = "skill_mentioned_often" if len(where) > 1 else "skill_mentioned"

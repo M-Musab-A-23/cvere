@@ -101,7 +101,7 @@ def job(client, tmp_path, monkeypatch):
 def test_an_error_detail_never_carries_a_path(client, job, monkeypatch):
     job_id, pdf = job
 
-    def unreadable(path):
+    def unreadable(path, **_):
         raise ValueError(f"No extractable text in {path}")
 
     monkeypatch.setattr("backend.app.routers.applications.extract_text_and_links", unreadable)
@@ -114,7 +114,7 @@ def test_an_error_detail_never_carries_a_path(client, job, monkeypatch):
 def test_a_stored_parse_error_never_carries_a_path(client, job, monkeypatch):
     job_id, pdf = job
 
-    def unreadable(path):
+    def unreadable(path, **_):
         raise OSError(f"[Errno 5] Input/output error: '{path}'")
 
     monkeypatch.setattr("backend.app.routers.applications.extract_text_and_links", unreadable)

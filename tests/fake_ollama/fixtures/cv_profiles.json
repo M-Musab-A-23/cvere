@@ -12,11 +12,11 @@
           {"institution": "City Engineering College", "degree": "BS", "field": "Software Engineering", "start": "2014", "end": "2018", "grade": null}
         ],
         "experience": [
-          {"title": "Senior Backend Engineer", "organization": "Northwind Pay", "start": "Jan 2020", "end": "Present", "description": "Built the payments platform in Python with FastAPI and PostgreSQL, deployed with Docker Compose. Wrote design documents and presented the API to the team."},
-          {"title": "Backend Engineer", "organization": "Blue Harbor", "start": "Jul 2018", "end": "Dec 2019", "description": "Maintained REST APIs in Python and Flask with PostgreSQL; 200 unit tests."}
+          {"title": "Senior Backend Engineer", "organization": "Northwind Pay", "start": "Jan 2020", "end": "Present", "description": "Built the payments platform in Python with FastAPI and PostgreSQL, deployed with Docker."},
+          {"title": "Backend Engineer", "organization": "Blue Harbor", "start": "Jul 2018", "end": "Dec 2019", "description": null}
         ],
         "projects": [
-          {"name": "Ledger API", "description": "Open source REST API in Python for double-entry ledgers, with tests, deployed on Docker.", "technologies": ["Python", "FastAPI", "PostgreSQL", "Docker"], "link": null}
+          {"name": "Ledger API", "description": "Open source REST API in Python with tests.", "technologies": ["Python"], "link": null}
         ],
         "skills": ["Python", "FastAPI", "PostgreSQL", "Docker", "Git"],
         "publications": [],

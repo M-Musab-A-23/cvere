@@ -20,14 +20,8 @@ that follows it; the worker adds it when it marks the job done (see `worker.py`)
 """
 
 from agents.parsing.extract import extract_document
-from agents.parsing.links import scan_links
 from agents.parsing.schema import Profile as ProfileSchema
-from agents.parsing.security import build_clean_text, spans_from_lines
-from agents.parsing.structure import (
-    attach_document,
-    profile_quality,
-    structure_profile_with_error,
-)
+from agents.parsing.structure import structure_profile_detailed
 from agents.rubric.generate import generate_rubric
 
 from . import (
@@ -86,34 +80,24 @@ def _parse(ctx: JobContext):
         return None
     check_deadline()
     uris = [annotation.uri for annotation in document.annotations]
-    # Two positional arguments keep the call compatible with the parser doubles the tests use.
-    profile, model_error = structure_profile_with_error(document.text, uris)
-    attach_document(profile, document)
-    status, error = ("partial", model_error) if model_error else ("parsed", None)
-    # Security outputs (deterministic, recomputed for storage; structure.py computes the same).
-    spans = spans_from_lines(document.lines)
-    clean_text, quarantine, sec_flags = build_clean_text(
-        document.text,
-        spans if spans else None,
-        document.extra_texts,
-        document.rects,
-        document.images,
-        document.page_sizes,
-    )
-    link_flags = scan_links(profile.links)
-    all_flags = [f.model_dump() for f in (sec_flags + link_flags)]
+    # The whole document goes in, not only its text: the security layer needs the layout (span
+    # colours, sizes, background rectangles, images, page sizes) to tell hidden text from visible
+    # text, and only the resulting clean_text may reach the model. The same result carries the
+    # quarantine and the flags, so they are stored exactly as the model step saw them.
+    result = structure_profile_detailed(document.text, uris, document)
+    status, error = ("partial", result.error) if result.error else ("parsed", None)
     with SessionLocal() as db:
         parse_service.finish_parse(
             db,
             ctx.target_id,
-            profile,
+            result.profile,
             document.text,
             status,
             error,
-            quality=profile_quality(profile, model_error),
-            clean_text=clean_text,
-            quarantine=quarantine,
-            flags=all_flags,
+            quality=result.quality(),
+            clean_text=result.clean_text,
+            quarantine=result.quarantine,
+            flags=[flag.model_dump() for flag in result.flags],
         )
     return Followup(QueueKind.verify, ctx.target_id)
 

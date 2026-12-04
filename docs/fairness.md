@@ -110,6 +110,27 @@ candidate's interview level is the mean of the levels (1 to 5) in their submitte
 **Response rate** of a job: the share of its applicants who answered at least one question with
 something other than *Prefer not to say*.
 
+## Groups read from the CV
+
+Two groups come from the parsed CV rather than from the candidate's answers, because the
+proposal names them as risks a screener can carry without anyone asking:
+
+| Attribute | Groups | Read from |
+|---|---|---|
+| Career break in the CV | `yes`, `no` | `career_breaks` in the profile: a stated break of any length, or a gap of six months or more between education and jobs |
+| Institution (from the CV) | each `institution_canonical` the gazetteer knows | the most recent education entry with a known institution |
+
+- They are reported beside the self-ID questions at every step, with `"source": "cv"` and the
+  label *from the CV*, and follow the same rules: groups under 10 are suppressed, the
+  four-fifths rule and Fisher's test are applied, and a flag names the attribute.
+- A candidate whose profile cannot tell (parsed before breaks were stored, or no institution the
+  gazetteer knows) is in no group, not in `no`.
+- These groups are not isolated from scoring the way the self-ID answers are: they are in the
+  CV that M4 reads. The point is the opposite check. A break is never a claim and nothing scores
+  it, and the institution name is kept for the model (education needs it) with an instruction
+  not to judge by prestige and a check for prestige wording in its rationale; if candidates
+  with a break or from a less known institution still fare worse, the report shows it.
+
 ## Suppression, prefer not to say, and "not enough data"
 
 - A group with fewer than 10 people considered at a step is *insufficient sample*: no counts or

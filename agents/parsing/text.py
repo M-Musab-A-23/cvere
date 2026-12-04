@@ -9,6 +9,7 @@ later stages can point back at the page a claim came from.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field, replace
 
 MAX_PAGES = 30
@@ -33,6 +34,15 @@ _LIGATURES = str.maketrans(
     }
 )
 _SPACES = re.compile(r"[ \u2000-\u200a\u202f]{2,}")
+# Arabic-script letters (Urdu, Arabic, Persian, Sindhi, Pashto) and Hebrew, including the
+# presentation forms some PDF producers emit for shaped glyphs.
+_RTL_LETTER = re.compile(
+    r"[\u05d0-\u05ea\u0621-\u065f\u066e-\u06d3\u06d5\u06ee\u06ef\u06fa-\u06ff\u0750-\u077f"
+    r"\u08a0-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]"
+)  # letters only: Arabic punctuation ("\u060c") and digits belong to no direction of their own
+_LATIN_LETTER = re.compile(r"[A-Za-z\u00c0-\u024f]")
+_PRESENTATION_FORM = re.compile(r"[\ufb50-\ufdff\ufe70-\ufefc]")
+_DIGITS_OR_CHAR = re.compile(r"\d+|\D")
 _PAGE_NUMBER = re.compile(
     r"(?i)^[\s\-–—|]*(?:page\s*)?\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?[\s\-–—|]*$"
 )
@@ -42,6 +52,8 @@ _SYMBOLS_ONLY = re.compile(r"^[\W_]+$", re.UNICODE)
 def clean_text(value: str) -> str:
     """Repair ligatures and invisible characters, and collapse runs of spaces."""
     value = value.translate(_LIGATURES)
+    # Shaped Arabic-script glyphs back to letters ("\ufee3" is MEEM in its initial form).
+    value = _PRESENTATION_FORM.sub(lambda m: unicodedata.normalize("NFKC", m.group()), value)
     value = value.replace("\u00ad", "").replace("\u00a0", " ").replace("\t", " ")
     return _SPACES.sub(" ", value).strip()
 
@@ -65,6 +77,12 @@ class Word:
     size: float = 0.0
     fontname: str = ""
     color: object = None
+    # Set when the source format itself marks the word hidden (a Word run with the "hidden"
+    # font attribute): the reason, used as the visibility method. Empty for visible words.
+    hidden: str = ""
+    # True when the render-and-diff check (pixels.py) saw the word paint visible pixels; None
+    # when it was not checked.
+    rendered: bool | None = None
 
     @classmethod
     def from_pdfplumber(cls, item: dict) -> Word:
@@ -93,14 +111,21 @@ class Line:
     size: float = 0.0
     fontname: str = ""
     color: object = None
+    max_size: float = 0.0
+    bold: bool = False
 
     def moved_to(self, column: int, words: tuple[Word, ...], text: str | None = None) -> Line:
+        # Size, font and colour are recomputed from the words that stay on this line: a row that
+        # straddles a white-on-dark sidebar and a black main column must not give the main
+        # column's text the sidebar's white colour (it would be quarantined as hidden text).
+        style = _line_style(words) if words else {}
         return replace(
             self,
             text=self.text if text is None else text,
             column=column,
             words=words,
             x0=min((word.x0 for word in words), default=self.x0),
+            **style,
         )
 
 
@@ -127,6 +152,8 @@ class Document:
     page_sizes: dict[int, tuple[float, float]] = field(default_factory=dict)
     metadata: dict = field(default_factory=dict)
     extra_texts: list[dict] = field(default_factory=list)
+    # True when the text was read by OCR from page images (a scanned CV), not a text layer.
+    ocr: bool = False
 
     def page_of(self, char_index: int) -> int | None:
         """The 1-based page that contains this character offset in `text`."""
@@ -146,8 +173,53 @@ class Document:
         return (page, index) if page is not None else None
 
 
-def group_lines(words: list[Word], page: int, page_height: float) -> list[Line]:
-    """Group words into visual lines, left to right, top to bottom."""
+def _is_rtl_line(words: list[Word]) -> bool:
+    """A line written mostly in a right-to-left script."""
+    rtl = sum(len(_RTL_LETTER.findall(word.text)) for word in words)
+    latin = sum(len(_LATIN_LETTER.findall(word.text)) for word in words)
+    return rtl > latin
+
+
+def _reverse_rtl_word(text: str) -> str:
+    """A right-to-left word read in drawing order, back in reading order. Digits stay as
+    they are: numbers run left to right even inside Urdu ("2016" is never "6102")."""
+    if not _RTL_LETTER.search(text):
+        return text
+    return "".join(reversed(_DIGITS_OR_CHAR.findall(text)))
+
+
+def logical_order(words: list[Word]) -> list[Word]:
+    """The words of a right-to-left line, given left to right as drawn, in reading order.
+
+    PDFs store text in drawing order, so an Urdu line comes out of extraction mirrored:
+    "تعلیم" is read as "میلعت" and the last word first. Reading order is restored the way the
+    Unicode bidirectional algorithm lays it out: the line's runs are taken from right to left,
+    each right-to-left word has its letters reversed, and a run of Latin words ("Systems
+    Limited") keeps its own left-to-right order. Numbers and punctuation are runs of their own,
+    so "2020 - 2016" as drawn reads "2016 - 2020".
+    """
+    runs: list[tuple[bool, list[Word]]] = []
+    for word in words:
+        latin = bool(_LATIN_LETTER.search(word.text)) and not _RTL_LETTER.search(word.text)
+        if latin and runs and runs[-1][0]:
+            runs[-1][1].append(word)
+        else:
+            runs.append((latin, [word]))
+    ordered: list[Word] = []
+    for latin, run in reversed(runs):
+        if latin:
+            ordered.extend(run)
+        else:
+            ordered.extend(replace(word, text=_reverse_rtl_word(word.text)) for word in run)
+    return ordered
+
+
+def group_lines(
+    words: list[Word], page: int, page_height: float, *, visual_rtl: bool = True
+) -> list[Line]:
+    """Group words into visual lines, left to right, top to bottom. A right-to-left line is
+    put in reading order when the words are in drawing order (`visual_rtl`, true for PDFs;
+    a Word file stores text in reading order already)."""
     usable = [word for word in words if word.text]
     ordered = sorted(usable, key=lambda word: (round(word.top, 1), word.x0))
     groups: list[list[Word]] = []
@@ -160,35 +232,11 @@ def group_lines(words: list[Word], page: int, page_height: float) -> list[Line]:
     lines: list[Line] = []
     for group in groups:
         group.sort(key=lambda word: word.x0)
+        if visual_rtl and _is_rtl_line(group):
+            group = logical_order(group)
         text = " ".join(word.text for word in group)
         if not text.strip() or _SYMBOLS_ONLY.match(text):
             continue
-        sizes = [w.size for w in group if w.size]
-        # lightest color (highest luminance) is the most "hidden" candidate
-        colors = [w.color for w in group]
-        lightest = None
-        best_lum = -1.0
-
-        def _lum(c):
-            if c is None:
-                return 1.0
-            if isinstance(c, (list, tuple)):
-                vals = [float(v) for v in c]
-                if any(v > 1 for v in vals):
-                    vals = [v / 255.0 for v in vals]
-                return sum(vals) / len(vals) if vals else 1.0
-            if isinstance(c, (int, float)):
-                v = float(c)
-                if v > 1:
-                    v /= 255.0
-                return v
-            return 1.0
-
-        for c in colors:
-            lum = _lum(c)
-            if lum > best_lum:
-                best_lum = lum
-                lightest = c
         lines.append(
             Line(
                 text=text,
@@ -197,12 +245,56 @@ def group_lines(words: list[Word], page: int, page_height: float) -> list[Line]:
                 x0=min(word.x0 for word in group),
                 page_height=page_height,
                 words=tuple(group),
-                size=min(sizes) if sizes else 0.0,
-                fontname=group[0].fontname if group else "",
-                color=lightest,
+                **_line_style(group),
             )
         )
     return lines
+
+
+def luminance(color) -> float:
+    """Luminance in 0..1 of a pdfplumber colour (grey, RGB or CMYK-like tuple). Unknown is 1."""
+    if color is None:
+        return 1.0
+    if isinstance(color, (list, tuple)):
+        values = [float(v) for v in color if isinstance(v, (int, float))]
+        if not values:
+            return 1.0
+        if any(v > 1 for v in values):
+            values = [v / 255.0 for v in values]
+        if len(values) == 4:  # CMYK: ink darkens
+            c, m, y, k = values
+            return max(0.0, 1.0 - min(1.0, (c + m + y) / 3 + k))
+        return sum(values) / len(values)
+    if isinstance(color, (int, float)):
+        value = float(color)
+        return value / 255.0 if value > 1 else value
+    return 1.0
+
+
+def is_bold(fontname: str) -> bool:
+    return bool(re.search(r"(?i)bold|black|heavy|semibold|demi", fontname or ""))
+
+
+def _line_style(words) -> dict:
+    """Size, font and colour of a line taken from its own words.
+
+    `size` is the smallest (the most hidden-looking) and `color` the lightest, which is what the
+    line-level security fallback needs; `max_size` and `bold` describe how the line looks to a
+    reader, which is what heading and name detection need.
+    """
+    sizes = [w.size for w in words if w.size]
+    lightest = max((w.color for w in words), key=luminance, default=None)
+    weights = {}
+    for word in words:
+        weights[word.fontname] = weights.get(word.fontname, 0) + len(word.text)
+    main_font = max(weights, key=weights.get) if weights else ""
+    return {
+        "size": min(sizes) if sizes else 0.0,
+        "max_size": max(sizes) if sizes else 0.0,
+        "fontname": main_font,
+        "bold": bool(words) and all(is_bold(w.fontname) for w in words),
+        "color": lightest,
+    }
 
 
 def _gutter_candidates(lines: list[Line], page_width: float) -> list[tuple[float, float]]:
@@ -268,7 +360,10 @@ def detect_gutter(lines: list[Line], page_width: float) -> float | None:
 
 
 def _split_at_gutter(line: Line, gutter: float) -> tuple[Line, Line] | None:
-    """Split one visual row into its left and right column parts, if it straddles the gutter."""
+    """Split one visual row into its left and right column parts, if it straddles the gutter.
+    A right-to-left row, already in reading order, is left whole."""
+    if any(b.x0 < a.x0 for a, b in zip(line.words, line.words[1:], strict=False)):
+        return None
     index = next((position for position, word in enumerate(line.words) if word.x0 >= gutter), None)
     if index is None or index == 0:
         return None

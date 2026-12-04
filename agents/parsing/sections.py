@@ -14,13 +14,28 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from .contacts import find_email, find_location, find_name, find_phone
-from .schema import Certification, Education, Experience, Profile, Project, Publication
+from . import gazetteer
+from .contacts import find_email, find_location, find_name, find_phone, name_by_typography
+from .schema import (
+    CareerBreak,
+    Certification,
+    Education,
+    Experience,
+    Profile,
+    Project,
+    Publication,
+)
 from .text import Document
 
 # ---------- headings ----------
 SECTION_ALIASES: dict[str, tuple[str, ...]] = {
     "summary": (
+        "objective statement",
+        "career profile",
+        "professional profile",
+        "overview",
+        "introduction",
+        "bio",
         "summary",
         "profile",
         "professional summary",
@@ -33,6 +48,12 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "personal statement",
     ),
     "education": (
+        "education and qualifications",
+        "academic profile",
+        "academic record",
+        "educational qualifications",
+        "academic credentials",
+        "studies",
         "education",
         "education and training",
         "academic background",
@@ -43,6 +64,18 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "educational background",
     ),
     "experience": (
+        "teaching experience",
+        "research experience",
+        "industry experience",
+        "industrial experience",
+        "internships",
+        "internship",
+        "internship experience",
+        "work and experience",
+        "positions held",
+        "employment record",
+        "professional history",
+        "career",
         "experience",
         "work experience",
         "professional experience",
@@ -54,6 +87,15 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "relevant experience",
     ),
     "projects": (
+        "final year project",
+        "final year projects",
+        "fyp",
+        "fydp",
+        "capstone project",
+        "major projects",
+        "notable projects",
+        "academic and personal projects",
+        "projects and research",
         "projects",
         "personal projects",
         "academic projects",
@@ -63,6 +105,22 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "portfolio",
     ),
     "skills": (
+        "tools",
+        "software",
+        "tools and software",
+        "technical stack",
+        "tech stack",
+        "skills and tools",
+        "skills and expertise",
+        "key skills",
+        "technical expertise",
+        "professional skills",
+        "soft skills",
+        "programming skills",
+        "computer skills",
+        "it skills",
+        "skill set",
+        "skillset",
         "skills",
         "technical skills",
         "core competencies",
@@ -74,6 +132,11 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "tools and technologies",
     ),
     "publications": (
+        "selected publications",
+        "journal publications",
+        "conference publications",
+        "peer reviewed publications",
+        "research papers",
         "publications",
         "research",
         "research publications",
@@ -83,6 +146,14 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "research interests",
     ),
     "certifications": (
+        "licenses and certifications",
+        "licences and certifications",
+        "certifications and courses",
+        "courses and certifications",
+        "online courses",
+        "trainings",
+        "professional development",
+        "certifications and training",
         "certifications",
         "certificates",
         "licenses",
@@ -94,6 +165,16 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "training",
     ),
     "awards": (
+        "honors and awards",
+        "honours and awards",
+        "awards and honors",
+        "awards and achievements",
+        "achievements and awards",
+        "grants",
+        "research grants",
+        "funding",
+        "recognition",
+        "scholarships and awards",
         "awards",
         "honours",
         "honors",
@@ -102,12 +183,100 @@ SECTION_ALIASES: dict[str, tuple[str, ...]] = {
         "scholarships",
         "distinctions",
     ),
-    "languages": ("languages", "language proficiency", "language skills"),
-    "interests": ("interests", "hobbies", "activities", "extracurricular activities"),
+    "languages": ("spoken languages", "languages", "language proficiency", "language skills"),
+    "interests": (
+        "hobbies and interests",
+        "interests and hobbies",
+        "personal interests",
+        "interests",
+        "hobbies",
+        "activities",
+        "extracurricular activities",
+    ),
     "references": ("references", "referees"),
+    # Read but not part of the structured profile: kept in `extra_sections` so nothing the
+    # candidate wrote is silently dropped, and so they never bleed into the section above.
+    "contact": (
+        "contact",
+        "contact details",
+        "contact information",
+        "contact info",
+        "personal details",
+        "personal information",
+        "personal info",
+        "personal data",
+    ),
+    "extra": (
+        "volunteering",
+        "volunteer experience",
+        "volunteer work",
+        "leadership",
+        "leadership and activities",
+        "leadership experience",
+        "extracurricular",
+        "co curricular activities",
+        "affiliations",
+        "professional affiliations",
+        "memberships",
+        "professional memberships",
+        "relevant coursework",
+        "coursework",
+        "talks",
+        "presentations",
+        "conferences and talks",
+        "patents",
+        "workshops",
+        "declaration",
+        # Breaks are read out of this section into Profile.career_breaks (parse_rules).
+        "career break",
+        "career breaks",
+        "career gap",
+        "career gaps",
+        "employment gap",
+        "employment gaps",
+    ),
 }
 _ALIAS_TO_SECTION = {
     alias: section for section, aliases in SECTION_ALIASES.items() for alias in aliases
+}
+# Headings of CVs written in Urdu. Matched as written (after decoration and a trailing colon
+# are removed), since the Latin normalisation above keeps only a to z.
+URDU_HEADINGS: dict[str, str] = {
+    **dict.fromkeys(
+        ("خلاصہ", "تعارف", "مقصد", "پروفائل", "ذاتی خلاصہ", "پیشہ ورانہ خلاصہ", "میرے بارے میں"),
+        "summary",
+    ),
+    **dict.fromkeys(
+        ("تعلیم", "تعلیمی قابلیت", "تعلیمی پس منظر", "تعلیمی ریکارڈ", "قابلیت", "تعلیمی اسناد"),
+        "education",
+    ),
+    **dict.fromkeys(
+        (
+            "تجربہ",
+            "پیشہ ورانہ تجربہ",
+            "کام کا تجربہ",
+            "ملازمت",
+            "ملازمت کا تجربہ",
+            "ملازمت کی تاریخ",
+            "تدریسی تجربہ",
+        ),
+        "experience",
+    ),
+    **dict.fromkeys(("منصوبے", "پراجیکٹس", "پروجیکٹس", "منصوبہ جات"), "projects"),
+    **dict.fromkeys(
+        ("مہارتیں", "مہارت", "ہنر", "تکنیکی مہارتیں", "کمپیوٹر مہارتیں", "صلاحیتیں"), "skills"
+    ),
+    **dict.fromkeys(("اشاعتیں", "تحقیقی مقالے", "تحقیق", "مطبوعات"), "publications"),
+    **dict.fromkeys(
+        ("سرٹیفیکیشنز", "سرٹیفکیٹس", "سرٹیفیکیٹس", "اسناد", "کورسز", "تربیت", "تربیتی کورسز"),
+        "certifications",
+    ),
+    **dict.fromkeys(("اعزازات", "کامیابیاں", "انعامات", "وظائف"), "awards"),
+    **dict.fromkeys(("زبانیں", "زبان"), "languages"),
+    **dict.fromkeys(("دلچسپیاں", "مشاغل", "شوق"), "interests"),
+    **dict.fromkeys(("حوالہ جات", "حوالے"), "references"),
+    **dict.fromkeys(("رابطہ", "رابطے کی تفصیلات", "ذاتی معلومات", "ذاتی تفصیلات"), "contact"),
+    **dict.fromkeys(("رضاکارانہ کام", "قیادت", "رکنیت"), "extra"),
 }
 _HEADING_INLINE = re.compile(
     r"^(?P<label>[a-z][a-z &/.'-]{1,40}?)\s*[:\-–—]\s*(?P<rest>\S.*)$", re.IGNORECASE
@@ -122,40 +291,235 @@ def _normalise_heading(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
-def heading_of(line: str) -> tuple[str, str | None] | None:
-    """The section a line starts, with any content written on the same line."""
-    value = line.strip()
+# The last word of a heading names its section: "Teaching Experience", "Research Grants",
+# "Final Year Project". Used only for a line that is shaped like a heading (below).
+_HEADING_NOUNS: dict[str, str] = {
+    **dict.fromkeys(
+        (
+            "experience",
+            "experiences",
+            "employment",
+            "history",
+            "internships",
+            "internship",
+            "positions",
+            "appointments",
+        ),
+        "experience",
+    ),
+    **dict.fromkeys(("education", "qualifications", "qualification", "academics"), "education"),
+    **dict.fromkeys(("projects", "project", "capstone"), "projects"),
+    **dict.fromkeys(
+        (
+            "skills",
+            "competencies",
+            "proficiencies",
+            "expertise",
+            "technologies",
+            "toolkit",
+            "tools",
+            "stack",
+        ),
+        "skills",
+    ),
+    **dict.fromkeys(("publications", "papers", "articles"), "publications"),
+    **dict.fromkeys(
+        (
+            "certifications",
+            "certificates",
+            "licenses",
+            "licences",
+            "credentials",
+            "courses",
+            "trainings",
+        ),
+        "certifications",
+    ),
+    **dict.fromkeys(
+        (
+            "awards",
+            "honors",
+            "honours",
+            "achievements",
+            "accomplishments",
+            "scholarships",
+            "grants",
+            "distinctions",
+        ),
+        "awards",
+    ),
+    "languages": "languages",
+    **dict.fromkeys(("interests", "hobbies"), "interests"),
+    **dict.fromkeys(("references", "referees"), "references"),
+    **dict.fromkeys(("summary", "objective", "profile"), "summary"),
+    **dict.fromkeys(
+        (
+            "volunteering",
+            "activities",
+            "affiliations",
+            "memberships",
+            "coursework",
+            "talks",
+            "presentations",
+            "patents",
+            "workshops",
+            "leadership",
+            "extracurriculars",
+        ),
+        "extra",
+    ),
+}
+_HEADING_SHAPE = re.compile(r"^[^\W\d_][^\d@:/\\|,;()]{1,48}$", re.UNICODE)
+# Decorations designers put in front of a heading: bars, icons, numbering.
+_HEADING_DECORATION = re.compile(r"^[\W_\d.]+(?=[^\W\d_])", re.UNICODE)
+# A list bullet, a space, a short label and content after its colon. Block glyphs such as
+# "▌" decorate headings and are left out.
+_LIST_ITEM_LABEL = re.compile(
+    r"^\s*[•◦‣▪·∙*\-➤▸►✓]\s+"
+    r"[^\W\d_][^:\n]{0,40}:\s*\S"
+)
+
+
+def _heading_shaped(value: str, strong: bool) -> bool:
+    """Short, no digits, no sentence punctuation, and written like a heading: all capitals,
+    every word capitalised, or set in bold/larger type (`strong`, from the layout)."""
+    if not _HEADING_SHAPE.match(value) or value.endswith((".", ",")):
+        return False
+    words = value.split()
+    if not 1 <= len(words) <= 5:
+        return False
+    letters = [ch for ch in value if ch.isalpha()]
+    caps = bool(letters) and all(ch.isupper() for ch in letters)
+    title_case = all(
+        word[:1].isupper() or word.lower() in {"and", "of", "&", "in"} for word in words
+    )
+    return caps or strong or (title_case and len(words) <= 3)
+
+
+# Nouns that also end ordinary entry titles ("Data Engineering Internship", "Final Year
+# Project"): a title-case line ending in one counts as a heading only in capitals or bold type.
+_AMBIGUOUS_NOUNS = {
+    "internship",
+    "internships",
+    "project",
+    "projects",
+    "capstone",
+    "positions",
+    "history",
+    "courses",
+    "papers",
+    "articles",
+    "tools",
+    "stack",
+    "service",
+    "profile",
+    "leadership",
+    "technologies",
+    "talks",
+    "presentations",
+    "workshops",
+    "trainings",
+    "activities",
+}
+
+
+def classify_heading(line: str, strong: bool = False) -> tuple[str, str | None, bool] | None:
+    """(section, content on the same line, exact) for a heading line, else None.
+
+    `exact` is True when the heading is a listed alias; False when it was recognised only by
+    its last word ("Teaching Experience"), which the caller treats more cautiously.
+    `strong` says the layout set this line in bold or larger type than the body text.
+    """
+    value = _HEADING_DECORATION.sub("", line.strip()).strip()
     if not value:
+        return None
+    # "• Coursework: OOP, Circuits" under a degree is a detail of that entry: a bullet with
+    # content after its label is a list item. A bare bulleted heading ("• SKILLS") still counts.
+    if _LIST_ITEM_LABEL.match(line):
         return None
     # "technologies." at the end of a wrapped sentence is prose, not a heading.
     if value.endswith(".") and value[:1].islower():
         return None
+    urdu = re.sub(r"\s+", " ", value).strip(" :：؛،")
+    if urdu in URDU_HEADINGS:
+        return URDU_HEADINGS[urdu], None, True
+    label, colon, rest = urdu.partition(":")
+    if colon and label.strip() in URDU_HEADINGS and rest.strip():
+        return URDU_HEADINGS[label.strip()], rest.strip(), True
     normalised = _normalise_heading(value)
     if normalised in _ALIAS_TO_SECTION:
-        return _ALIAS_TO_SECTION[normalised], None
+        return _ALIAS_TO_SECTION[normalised], None, True
     match = _HEADING_INLINE.match(value)
     if match and len(match.group("label").split()) <= _HEADING_WORDS:
         label = _normalise_heading(match.group("label"))
         rest = match.group("rest").strip()
         # "Portfolio: janedoe.dev" is a labelled link, not a section heading.
         if label in _ALIAS_TO_SECTION and not _LINKLIKE.match(rest):
-            return _ALIAS_TO_SECTION[label], rest
+            return _ALIAS_TO_SECTION[label], rest, True
+    if _heading_shaped(value, strong):
+        words = normalised.split()
+        letters = [ch for ch in value if ch.isalpha()]
+        emphatic = strong or (bool(letters) and all(ch.isupper() for ch in letters))
+        if (
+            words
+            and words[-1] in _HEADING_NOUNS
+            and (emphatic or words[-1] not in _AMBIGUOUS_NOUNS)
+        ):
+            return _HEADING_NOUNS[words[-1]], None, False
     return None
 
 
-def split_sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    """Header lines before the first heading, and the lines of each section."""
+def heading_of(line: str, strong: bool = False) -> tuple[str, str | None] | None:
+    """The section a line starts, with any content written on the same line."""
+    found = classify_heading(line, strong)
+    return (found[0], found[1]) if found else None
+
+
+def split_sections(
+    text: str,
+    strong_lines: set[str] | None = None,
+    name: str | None = None,
+) -> tuple[list[str], dict[str, list[str]]]:
+    """Header lines before the first heading, and the lines of each section.
+
+    `strong_lines` are the texts of lines the layout set in bold or larger type (headings are);
+    `name` is the candidate's name: in a sidebar layout it comes after the sidebar's sections,
+    and the lines from it to the next heading belong to the header, not to the sidebar section.
+    Lines of the "contact" section are header lines too.
+    """
     header: list[str] = []
     sections: dict[str, list[str]] = {}
     current: str | None = None
+    strong_lines = strong_lines or set()
+    name_key = _normalise_heading(name) if name else None
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
-        heading = heading_of(line)
+        if name_key and current is not None and _normalise_heading(line) == name_key:
+            current = None
+            header.append(line)
+            continue
+        found = classify_heading(line, strong=line in strong_lines)
+        if found is not None and not found[2]:
+            letters = [ch for ch in line if ch.isalpha()]
+            caps = bool(letters) and all(ch.isupper() for ch in letters)
+            # A title recognised only by its last word, inside the section it would start, is an
+            # entry ("Research Experience" under EXPERIENCE), not a new heading.
+            if found[0] == (current or "").split(":")[0] and not caps:
+                found = None
+        if found is not None and found[0] == "contact":
+            current = None
+            if found[1]:
+                header.append(found[1])
+            continue
+        heading = (found[0], found[1]) if found else None
         if heading is not None:
             previous = current
             section, inline = heading
+            if section == "extra":
+                # Each unlisted section keeps its own title so it can be shown and cited.
+                section = "extra:" + _HEADING_DECORATION.sub("", line).strip()
             # Inside a skills block, "Languages: Python, SQL" is a category, not a heading.
             if (
                 inline
@@ -184,24 +548,47 @@ def split_sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
 
 
 # ---------- small helpers ----------
-_BULLET = re.compile(r"^[\s\-–—*·>»\u2022\u25cf\u25aa\d.)]+\s*")
-_BULLET_START = re.compile(r"^\s*[\-–—*·>»\u2022\u25cf\u25aa]")
+# Bullet glyphs seen in real CV templates: ASCII dashes and stars, the bullet and middle dots,
+# triangles and arrows, squares, circles, diamonds and check marks.
+_BULLET_GLYPHS = (
+    r"\-–—*·>»\u2022\u2023\u2043\u2219\u25aa\u25ab\u25a0\u25a1\u25b6\u25b8\u25ba\u25c6\u25c7"
+    r"\u25cb\u25cf\u25e6\u2192\u21d2\u2713\u2714\u2716\u2794\u27a2\u27a4\u2756\u276f\u258c\uf0b7"
+)
+# Bullet glyphs and list numbers ("1.", "2)", "(3)"). A number counts only with its "." or ")"
+# and a space after it, so a year ("2019 - 2020 Engineer") or a grade ("3.5 CGPA") that opens a
+# line is kept.
+_BULLET = re.compile(rf"^(?:\s*(?:[{_BULLET_GLYPHS}]+|\(?\d{{1,2}}[.)](?=\s)))+\s*")
+_BULLET_START = re.compile(rf"^\s*[{_BULLET_GLYPHS}]")
 _URL_ONLY = re.compile(r"(?i)^(?:https?://|www\.)\S+$")
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
-_DATE = rf"(?:(?:\d{{1,2}}\s+)?{_MONTH}\s+)?(?:19|20)\d{{2}}"
+_SEASON = r"(?:spring|summer|fall|autumn|winter)"
+# 2021, Mar 2021, 12 Mar 2021, Mar'21, 03/2021, Summer 2021. "2018-19" is deliberately not read
+# as a year and a month: Pakistani CVs write academic sessions that way.
+_DATE = (
+    rf"(?:(?:\d{{1,2}}\s+)?{_MONTH}\s*,?\s*(?:19|20)\d{{2}}"
+    rf"|{_MONTH}\s*['’]\s?\d{{2}}"
+    rf"|(?:0?[1-9]|1[0-2])\s*[/.]\s*(?:19|20)\d{{2}}"
+    rf"|{_SEASON}\s+(?:19|20)\d{{2}}"
+    rf"|(?:19|20)\d{{2}})"
+)
+_DATE_END = (
+    r"present|current(?:ly)?|now|ongoing|till\s+(?:date|now)|to\s+date|date|"
+    r"تاحال|حال|اب\s+تک|جاری"
+)
 _DATE_RANGE = re.compile(
-    rf"(?P<start>{_DATE})\s*(?:-|–|—|to|until|through)\s*"
-    rf"(?P<end>{_DATE}|present|current|now|ongoing)",
+    rf"(?<![\d/])(?P<start>{_DATE})\s*(?:-|–|—|to|until|through|till)\s*"
+    rf"(?P<end>{_DATE}|{_DATE_END}|(?<=(?:19|20)\d{{2}}-)\d{{2}}|(?<=(?:19|20)\d{{2}}–)\d{{2}})"
+    r"(?![\d/%])",
     re.IGNORECASE,
 )
-_SINGLE_DATE = re.compile(rf"\b(?:{_MONTH}\s+)?(?:19|20)\d{{2}}\b", re.IGNORECASE)
+_SINGLE_DATE = re.compile(rf"(?<![\w/])(?:{_DATE})(?![\w/])", re.IGNORECASE)
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 _GRADE = re.compile(
     r"(?i)\b(?:cgpa|gpa|percentage|marks?)\s*[:=]?\s*"
     r"(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?"
 )
 _LETTER_GRADE = re.compile(r"(?i)\s*[\[(]?\s*[A-F][+-]?\s*(?:grade|gpa)\s*[\])]?\s*")
-_SEGMENT = re.compile(r"\s*[|\u2022·;]\s*|\s+[—–]\s+|,\s+")
+_SEGMENT = re.compile(r"\s*[|\u2022·;؛]\s*|\s+[—–]\s+|,\s+|\s*،\s*")
 
 
 def clean_line(line: str) -> str:
@@ -215,7 +602,10 @@ def segments(line: str) -> list[str]:
 def date_range(text: str) -> tuple[str, str] | None:
     match = _DATE_RANGE.search(text)
     if match:
-        return match.group("start").strip(), match.group("end").strip()
+        start, end = match.group("start").strip(), match.group("end").strip()
+        if re.fullmatch(r"\d{2}", end) and re.fullmatch(r"(?:19|20)\d{2}", start):
+            end = start[:2] + end  # an academic session, "2018-19"
+        return start, end
     return None
 
 
@@ -224,10 +614,23 @@ def single_year(text: str) -> str | None:
     return years[-1] if years else None
 
 
+_EMPTY_BRACKETS = re.compile(r"[(\[]\s*[,;:|\-–—]?\s*[)\]]")
+
+
 def strip_dates(text: str) -> str:
+    """The text without its dates, and without the brackets and separators they leave behind."""
     text = _DATE_RANGE.sub(" ", text)
     text = _SINGLE_DATE.sub(" ", text)
+    text = _EMPTY_BRACKETS.sub(" ", text)
+    text = re.sub(r"\s*([|,;])(?:\s*[|,;])+", r"\1", text)
+    text = re.sub(r"\s*\|\s*", " | ", text)
     return re.sub(r"\s+", " ", text).strip(" ,;:|-–—")
+
+
+def first_date(text: str) -> str | None:
+    """The first single date in the text ("Summer 2018", "03/2021", "2020"), for undated ranges."""
+    match = _SINGLE_DATE.search(text)
+    return match.group(0).strip() if match else None
 
 
 def _dedupe(values: list[str]) -> list[str]:
@@ -257,13 +660,25 @@ def _blocks(
         # In most sections a bullet is part of the entry above it, even after clean_line
         # removed the marker. A certifications list is the exception: one bullet, one entry.
         is_bullet = bool(_BULLET_START.match(line.strip()))
-        if current and (bullets_start_entries or not is_bullet) and starts_new(text, current):
+        # A bulleted line carrying its own date range is an entry ("- Developer, X, 2020 - 2022").
+        may_start = (
+            bullets_start_entries
+            or not is_bullet
+            or (bool(date_range(text)) and not _reads_like_description(text))
+        )
+        if current and may_start and starts_new(text, current):
             blocks.append(current)
             current = []
         current.append(text)
     if current:
         blocks.append(current)
     return blocks
+
+
+def _reads_like_description(text: str) -> bool:
+    """A sentence about the work ("Led the team of engineers, 2021.") rather than an entry
+    heading: it opens with an action verb or ends with a full stop."""
+    return bool(_DESCRIPTION_START.search(text)) or text.rstrip().endswith(".")
 
 
 def _join(block: list[str]) -> str:
@@ -289,13 +704,21 @@ def _page_of(document: Document | None, source_text: str | None) -> int | None:
 
 # ---------- education ----------
 _DEGREE = re.compile(
-    r"\b(?:b\.?\s?sc|b\.?\s?s\.?|bachelor(?:'s)?|m\.?\s?sc|m\.?\s?s\.?|master(?:'s)?|"
-    r"ph\.?\s?d|doctor(?:ate)?|diploma|intermediate|f\.?\s?sc|matric|associate(?:'s)?|"
-    r"b\.?\s?tech|m\.?\s?tech|mba|bcs|mcs|llb|llm|be|b\.?e\.?)\b",
-    re.IGNORECASE,
+    r"(?i:\b(?:b\.?\s?sc|b\.?\s?s\.?|bachelor(?:'s)?|m\.?\s?sc|m\.?\s?s\.?|master(?:'s)?|"
+    r"ph\.?\s?d|doctor(?:ate)?|diploma|intermediate|f\.?\s?sc|f\.?\s?a|i\.?\s?com|ics|matric(?:ulation)?|"
+    r"associate(?:'s)?\s+degree|b\.?\s?tech|m\.?\s?tech|mba|bba|bcs|mcs|llb|llm|bcom|b\.?\s?com|"
+    r"mcom|m\.?\s?com|bfa|mfa|m\.?\s?phil|mbbs|bds|pharm\.?\s?d|dpt|hssc|ssc|"
+    r"[ao][\s-]?levels?|b\.?e\.)\b)"
+    # Short degrees that are also English words count only in capitals: "BE", "ME", "BA", "MA".
+    r"|\b(?:BE|ME|BA|MA|MS|BS)\b"
+    # Urdu: BS, BA, MS, MA, MPhil, PhD, FSc, FA, Matric, Intermediate, Bachelor, Master.
+    r"|(?:بی\s?ایس|بی\s?اے|ایم\s?ایس|ایم\s?اے|ایم\s?فل|پی\s?ایچ\s?ڈی|ایف\s?ایس\s?سی|"
+    r"ایف\s?اے|میٹرک|انٹرمیڈیٹ|بیچلر|ماسٹر|ڈپلومہ)"
 )
 _INSTITUTION = re.compile(
-    r"\b(?:university|college|institute|school|academy|polytechnic|technical university)\b",
+    r"\b(?:universit(?:y|ies)|colleges?|institutes?|schools?|academy|polytechnic|"
+    r"technical university|campus)\b"
+    r"|(?:یونیورسٹی|جامعہ|کالج|اسکول|سکول|انسٹی\s?ٹیوٹ|ادارہ|اکیڈمی)",
     re.IGNORECASE,
 )
 _INSTITUTION_NAMES = (
@@ -315,6 +738,53 @@ _INSTITUTION_NAMES = (
     "punjab university",
     "air university",
 )
+# The header row of an education table ("Degree Institution Year CGPA").
+_TABLE_HEADER_WORDS = {
+    "degree",
+    "degrees",
+    "qualification",
+    "qualifications",
+    "institution",
+    "institute",
+    "university",
+    "board",
+    "school",
+    "college",
+    "year",
+    "years",
+    "session",
+    "passing",
+    "cgpa",
+    "gpa",
+    "grade",
+    "percentage",
+    "marks",
+    "result",
+    "division",
+    "obtained",
+    "total",
+    "program",
+    "programme",
+    "subject",
+    "subjects",
+    "major",
+    "duration",
+    "from",
+    "to",
+    "/",
+    "&",
+    "and",
+}
+# A bare grade at the end of a table row: "... 2022 3.71".
+_TRAILING_GRADE = re.compile(r"(?<![\d./])([1-4]\.\d{1,2}|\d{2}(?:\.\d{1,2})?\s*%)\s*$")
+_LINK_WORDS = re.compile(r"\s+(?:from|at)\s+", re.IGNORECASE)
+
+
+def _is_table_header(text: str) -> bool:
+    if any(character.isdigit() for character in text):
+        return False
+    words = re.findall(r"[A-Za-z/&]+", text.lower())
+    return len(words) >= 2 and all(word in _TABLE_HEADER_WORDS for word in words)
 
 
 def _institution_position(text: str) -> int | None:
@@ -323,28 +793,63 @@ def _institution_position(text: str) -> int | None:
         match = re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE)
         if match:
             positions.append(match.start())
+    found = gazetteer.find_institution(text)
+    if found:
+        positions.append(found[0])
     return min(positions) if positions else None
 
 
+def _has_institution(text: str) -> bool:
+    return _institution_position(text) is not None
+
+
+def _tidy(value: str | None) -> str | None:
+    value = (value or "").strip(" ,;:|-–—")
+    return value or None
+
+
 def _degree_and_institution(text: str) -> tuple[str | None, str | None]:
-    text = strip_dates(_LETTER_GRADE.sub(" ", _GRADE.sub(" ", text))).strip(" ,;:|-–—")
+    """Split one education entry into the degree and the institution.
+
+    In order: an explicit "BS CS from GCU Lahore" / "MS at NUST"; separated segments
+    ("BS Software Engineering — Mehran UET", "Matric (Science), Islamabad Model School"); a
+    listed institution found by name inside an unseparated table row; and finally the position
+    of an institution keyword.
+    """
+    text = strip_dates(_LETTER_GRADE.sub(" ", _GRADE.sub(" ", text)))
+    text = _TRAILING_GRADE.sub("", text).strip(" ,;:|-–—")
     degree = _DEGREE.search(text)
+
+    linked = _LINK_WORDS.split(text, maxsplit=1)
+    if len(linked) == 2 and _DEGREE.search(linked[0]) and _has_institution(linked[1]):
+        return _tidy(linked[0]), _tidy(linked[1])
+
+    pieces = segments(text)
+    if len(pieces) >= 2:
+        degree_piece = next((piece for piece in pieces if _DEGREE.search(piece)), None)
+        institution_piece = next(
+            (piece for piece in pieces if piece != degree_piece and _has_institution(piece)), None
+        )
+        if degree_piece and institution_piece:
+            start = _DEGREE.search(degree_piece).start()
+            return _tidy(degree_piece[start:]), _tidy(institution_piece)
+
+    found = gazetteer.find_institution(text)
+    if degree and found and degree.start() < found[0]:
+        # A table row: the degree, then a listed institution, then the year and grade.
+        start, end, _canonical = found
+        return _tidy(text[degree.start() : start]), _tidy(text[start:end])
+
     institution = _institution_position(text)
     if degree and institution is not None:
         if degree.start() < institution:
-            return (
-                text[degree.start() : institution].strip(" ,;:|-–—"),
-                text[institution:].strip(" ,;:|-–—"),
-            )
-        return (
-            text[degree.start() :].strip(" ,;:|-–—"),
-            text[: degree.start()].strip(" ,;:|-–—"),
-        )
+            return _tidy(text[degree.start() : institution]), _tidy(text[institution:])
+        return _tidy(text[degree.start() :]), _tidy(text[: degree.start()])
     if degree:
-        return text[degree.start() :].strip(" ,;:|-–—"), None
+        return _tidy(text[degree.start() :]), None
     if institution is not None:
         # The institution name may start before the keyword: "National University of ...".
-        return None, text.strip(" ,;:|-–—")
+        return None, _tidy(text)
     return None, None
 
 
@@ -382,15 +887,36 @@ def _education_starts(text: str, block: list[str]) -> bool:
     return False
 
 
+# "CGPA: 3.35/4.0", "Coursework: OOP, Circuits": details under a degree, not part of its name.
+_EDUCATION_DETAIL = re.compile(
+    r"(?i)^\W*(?:c?gpa|grade|marks|percentage|result|coursework|relevant\s+course(?:work|s)?|"
+    r"courses|modules|subjects|thesis|dissertation|fyp|final\s+year\s+project|major|minor|"
+    r"honou?rs|achievements?|activities|societies|awards?)\s*[:\-]"
+)
+
+
+def _education_header(block: list[str]) -> list[str]:
+    """The lines of an education block before its first labelled detail line."""
+    for index, line in enumerate(block):
+        if index and _EDUCATION_DETAIL.match(line):
+            return block[:index]
+    return block
+
+
 def parse_education(lines: list[str], document: Document | None = None) -> list[Education]:
     entries: list[Education] = []
+    table = any(_is_table_header(clean_line(line)) for line in lines[:3])
+    lines = [line for line in lines if not _is_table_header(clean_line(line))]
     for block in _blocks(lines, _education_starts, bullets_start_entries=True):
         text = _join(block)
-        degree, institution = _degree_and_institution(text)
+        degree, institution = _degree_and_institution(_join(_education_header(block)))
         if not degree and not institution:
             continue
         dates = date_range(text)
         grade = _grade_value(text)
+        if grade is None and table:
+            trailing = _TRAILING_GRADE.search(text)
+            grade = trailing.group(1).replace(" ", "") if trailing else None
         entry = Education(
             institution=institution,
             degree=degree,
@@ -430,7 +956,20 @@ _TITLE = re.compile(
     r"lecturer|teacher|assistant|associate|lead|architect|scientist|officer|coordinator|"
     r"administrator|specialist|technician|supervisor|director|founder|freelancer|"
     r"programmer|tester|devops|sre|accountant|recruiter|marketer|editor|writer|"
-    r"president|secretary|volunteer|tutor)\b",
+    r"president|secretary|volunteer|tutor|generalist|executive|representative|agent|clerk|"
+    r"cashier|nurse|doctor|physician|surgeon|pharmacist|dentist|instructor|professor|trainer|"
+    r"advis[eo]r|auditor|banker|planner|strategist|producer|artist|photographer|chef|cook|"
+    r"driver|operator|mechanic|electrician|inspector|controller|head|chief|partner|owner|"
+    r"ceo|cto|cfo|coo|vp|buyer|merchandiser|apprentice|trainee|fellow|ambassador|mentor|"
+    r"coach|counsel(?:l?or)?|lawyer|attorney|advocate|paralegal|journalist|reporter|"
+    r"translator|interpreter|copywriter|illustrator|animator|receptionist|bookkeeper|"
+    r"underwriter|actuary|economist|statistician|librarian|principal|demonstrator|"
+    r"technologist|steward|superintendent|foreman|surveyor|draftsman|estimator|"
+    r"physiotherapist|therapist|psychologist|veterinarian|pilot|captain|commander|"
+    r"contractor|moderator|curator|evangelist)\b"
+    # Urdu job titles, matched as substrings (Urdu words have no case and few inflections).
+    r"|(?:انجینئر|ڈویلپر|ڈیولپر|منیجر|مینیجر|استاد|معلم|لیکچرر|پروفیسر|تجزیہ\s?کار|انٹرن|افسر|"
+    r"اسسٹنٹ|کنسلٹنٹ|ڈیزائنر|اکاؤنٹنٹ|ڈاکٹر|نرس|کلرک|سپروائزر|ڈائریکٹر|کوآرڈینیٹر|ٹرینی)",
     re.IGNORECASE,
 )
 _ORG_AT = re.compile(r"\s+(?:at|@)\s+", re.IGNORECASE)
@@ -523,35 +1062,118 @@ def _title_and_organization_block(block: list[str]) -> tuple[str | None, str | N
 
     if title is None and block and _TITLE.search(block[0]) and _looks_like_role(block[0]):
         title, organization = _title_and_organization(block[0])
+    if title is None and block and date_range(block[0]):
+        # "HR Generalist, Nestle Pakistan, 2019 - Present": a dated line of exactly a role and an
+        # employer is an entry even when the role has no word the title list knows.
+        pieces = segments(strip_dates(block[0]))
+        if len(pieces) == 2 and all(_looks_like_role(piece) for piece in pieces):
+            title, organization = pieces
     return title, organization
 
 
+# A line that names a break rather than a job: "Career Break (caring for family), 2020 - 2021",
+# "Sabbatical", "Maternity leave". Matched at the start of the line, so a description that
+# mentions leave ("Covered maternity leave for the team lead") is not a break.
+CAREER_BREAK = re.compile(
+    r"(?i)^\W*(?:career\s+(?:break|gap|pause)|sabbatical|gap\s+year|time\s+off|"
+    r"(?:parental|maternity|paternity|medical|sick|family|carer'?s?|caregiv\w*|compassionate|"
+    r"personal|study)\s+(?:leave|break)|caregiving|caring\s+for\b|"
+    r"full[- ]time\s+(?:parent|carer|caregiver|mother|father|mom|dad)|"
+    r"stay[- ]at[- ]home\s+(?:parent|mother|father|mom|dad)|break\s+from\s+work|"
+    r"planned\s+break|relocation\s+break)"
+)
+
+
+def is_career_break(text: str | None) -> bool:
+    return bool(text) and bool(CAREER_BREAK.search(strip_dates(clean_line(text))))
+
+
+def career_break_from(block: list[str], document: Document | None = None) -> CareerBreak:
+    text = _join(block)
+    entry = CareerBreak(stated=True, source_text=text[:300])
+    dates = date_range(text)
+    if dates:
+        entry.start, entry.end = dates
+    else:
+        entry.start = first_date(text) or single_year(text)
+    entry.page = _page_of(document, entry.source_text)
+    return entry
+
+
 def _experience_starts(text: str, block: list[str]) -> bool:
+    if is_career_break(text) and not _reads_like_description(text):
+        return True
+    if block and is_career_break(block[0]) and date_range(text) and len(block) >= 2:
+        return True
     block_has_date = any(date_range(line) for line in block)
     block_has_title = any(_TITLE.search(line) for line in block)
     if date_range(text):
         before = strip_dates(text).strip(" ,;:|-–—")
         if block_has_date or (block_has_title and before and len(block) >= 2):
             return True
-    if _TITLE.search(text) and block_has_date and block_has_title:
+    if (
+        _TITLE.search(text)
+        and block_has_date
+        and block_has_title
+        and not _reads_like_description(text)
+    ):
         return True
     if _TITLE.search(text) and block_has_title and len(block) >= 2:
+        return True
+    # A compact one-line entry with a single date: "Mobile Intern | Folio3 | Summer 2018".
+    if (
+        _TITLE.search(text)
+        and first_date(text)
+        and len(segments(text)) >= 2
+        and block_has_title
+        and not _reads_like_description(text)
+    ):
         return True
     return False
 
 
+def _is_heading_line(line: str, title: str | None, organization: str | None) -> bool:
+    """The entry's own heading ("Mobile Intern | Folio3 | Summer 2018", or a dates line), not a
+    description line that happens to mention a date ("Deployed Mar 2021 - Jun 2021 release")."""
+    if _reads_like_description(line):
+        return False
+    if date_range(line):
+        return True
+    return bool(title and title in line and (organization is None or organization in line))
+
+
 def parse_experience(lines: list[str], document: Document | None = None) -> list[Experience]:
+    return parse_experience_and_breaks(lines, document)[0]
+
+
+def parse_experience_and_breaks(
+    lines: list[str], document: Document | None = None
+) -> tuple[list[Experience], list[CareerBreak]]:
+    """The jobs of an experience section, and the breaks listed among them. A break is never a
+    job: it is kept apart so that M4 cannot score it and M9 can check it is not held against
+    the candidate."""
     entries: list[Experience] = []
+    breaks: list[CareerBreak] = []
     for block in _blocks(lines, _experience_starts):
+        if is_career_break(block[0]) and not _reads_like_description(block[0]):
+            text = _join(block)
+            if date_range(text) or first_date(text) or single_year(text):
+                breaks.append(career_break_from(block, document))
+            continue  # an undated "Career break" label says nothing a check could use
         text = _join(block)
         dates = date_range(text)
         title, organization = _title_and_organization_block(block)
         if not title:
-            continue
-        if not _TITLE.search(title) and not dates:
+            # "IOT Citadel June 2025 - Aug 2025" with bullets below: an employer and its dates
+            # with no role written. The job is real; drop only the missing title, not the job.
+            if not (dates and organization and date_range(block[0])):
+                continue
+        elif not _TITLE.search(title) and not dates:
             continue
         description_lines = [
-            line for line in block if line not in {title, organization} and not date_range(line)
+            line
+            for line in block
+            if line not in {title, organization} and not _is_heading_line(line, title, organization)
         ]
         description = " ".join(description_lines).strip()
         entry = Experience(
@@ -563,10 +1185,10 @@ def parse_experience(lines: list[str], document: Document | None = None) -> list
         if dates:
             entry.start, entry.end = dates
         else:
-            entry.end = single_year(text)
+            entry.end = first_date(text) or single_year(text)
         entry.page = _page_of(document, entry.source_text)
         entries.append(entry)
-    return _dedupe_experience(entries)
+    return _dedupe_experience(entries), breaks
 
 
 def _dedupe_experience(entries: list[Experience]) -> list[Experience]:
@@ -593,6 +1215,10 @@ _TECH_LABEL = re.compile(
 _TECH_SPLIT = re.compile(r"\s*[,;/|]\s*")
 
 
+# "InvoiceBot: Telegram bot that reads invoices" - a short name, then its description inline.
+_PROJECT_INLINE = re.compile(r"^[A-Z0-9][\w.+#'’-]*(?:\s[\w.+#'’-]+){0,4}\s*(?::|\s[–—-])\s+\S")
+
+
 def _project_starts(text: str, block: list[str]) -> bool:
     if _TECH_LABEL.search(text) or _BULLET_START.match(text) or _URL_ONLY.match(text):
         return False
@@ -602,6 +1228,8 @@ def _project_starts(text: str, block: list[str]) -> bool:
         return True
     # A dated line or "Ongoing" is a new project even when the title is long.
     if date_range(text) or re.search(r"(?i)\b(?:ongoing|present|current)\b", text):
+        return True
+    if block and _PROJECT_INLINE.match(text) and _PROJECT_INLINE.match(block[0]):
         return True
     if len(text.split()) > 12:
         return False
@@ -667,7 +1295,10 @@ def _dedupe_projects(entries: list[Project]) -> list[Project]:
 
 
 # ---------- skills, languages, lists ----------
-_SKILL_SPLIT = re.compile(r"\s*[,;|\u2022·]\s*")
+_SKILL_SPLIT = re.compile(
+    r"\s*[,;|\u2022·\u25aa\u25ab\u25a0\u25b8\u25ba\u25c6\u25cb\u25cf\u25e6\u2713\u2714"
+    r"\u27a2\u27a4\u2756\u276f\u060c\u061b]\s*"
+)
 _SKILL_LABEL = re.compile(
     r"(?i)^(?:technical\s+)?skills?\s*[:\-]\s*|"
     r"^(?:programming(?:\s+languages?)?|languages?|frameworks?|libraries|tools|databases|platforms|cloud|"
@@ -678,7 +1309,7 @@ _SKILL_CATEGORY = re.compile(
     r"frameworks?|libraries|tools|databases?(?:\s*&\s*backend)?|platforms|cloud|"
     r"methodologies|soft\s+skills|development|technologies|tech\s+stack|"
     r"core\s+competencies|ai\s*&\s*machine\s+learning|data\s+analytics\s*&\s*visualization|"
-    r"developer\s+tools|areas?\s+of\s+expertise)\s*:?\s*$"
+    r"developer\s+tools|areas?\s+of\s+expertise|systems?|os|operating\s+systems?)\s*:?\s*$"
 )
 # "Framework & Development" and "AI & Machine Learning" are section headings, not skills.
 _SKILL_GROUP_LABEL = re.compile(
@@ -725,11 +1356,33 @@ def clean_skill_values(values: list[str]) -> list[str]:
     return _dedupe(cleaned)[:100]
 
 
+# A known category label in the middle of a line: "System: Linux, Windows Languages: Python".
+# Only listed labels split a line, so an unknown capitalised word stays a skill.
+_INLINE_SKILL_LABEL = re.compile(
+    r"(?i)(?<=\S)\s+(?=(?:programming\s+languages?|operating\s+systems?|soft\s+skills|"
+    r"tech\s+stack|developer\s+tools|languages?|frameworks?|libraries|tools|databases?|"
+    r"platforms|cloud|devops|systems?|os|technologies|methodologies)\s*:)"
+)
+
+
+def _split_inline_labels(text: str) -> list[str]:
+    """Split before each listed label that follows an earlier label on the same line, so a
+    line that only starts with "Operating Systems:" is left whole."""
+    pieces, start = [], 0
+    for match in _INLINE_SKILL_LABEL.finditer(text):
+        if ":" in text[start : match.start()]:
+            pieces.append(text[start : match.start()])
+            start = match.end()
+    pieces.append(text[start:])
+    return pieces
+
+
 def parse_skills(lines: list[str]) -> list[str]:
     values: list[str] = []
     for line in lines:
-        text = _strip_skill_label(clean_line(line))
-        values.extend(part for part in _SKILL_SPLIT.split(text) if part)
+        for piece in _split_inline_labels(clean_line(line)):
+            text = _strip_skill_label(piece)
+            values.extend(part for part in _SKILL_SPLIT.split(text) if part)
     return clean_skill_values(values)
 
 
@@ -763,10 +1416,40 @@ def _publication_starts(text: str, block: list[str]) -> bool:
     return bool(block_has_metadata)
 
 
+_PUB_NUMBER = re.compile(r"^\s*(?:\[\s*\d+\s*\]|\(\s*\d+\s*\)|\d+\.)\s*")
+_PUB_NUMBER_START = re.compile(r"^\s*(?:\[\s*\d+\s*\]|\(\s*\d+\s*\))")
+# "S. Iqbal, A. Khan." / "Iqbal S, Khan A." / "S. Iqbal and A. Khan." before the title.
+_AUTHOR = r"(?:[A-Z]\.\s?(?:[A-Z]\.\s?)*[A-Z][\w'’-]+|[A-Z][\w'’-]+,?\s(?:[A-Z]\.?\s?){1,3})"
+_AUTHORS = re.compile(
+    rf"^(?:{_AUTHOR})(?:\s*(?:,|and|&)\s*(?:{_AUTHOR}))*\s*(?:,?\s*et\s+al\.?)?\s*[.:]\s+"
+    r"(?=[A-Z0-9\"“])"
+)
+
+
+def _publication_title(text: str) -> str:
+    text = _PUB_NUMBER.sub("", text)
+    return _AUTHORS.sub("", text, count=1)
+
+
 def parse_publications(lines: list[str], document: Document | None = None) -> list[Publication]:
     entries: list[Publication] = []
-    for block in _blocks(lines, _publication_starts, bullets_start_entries=True):
-        text = clean_line(_join(block))
+    # "[1] ..." numbering marks each entry, whatever the line after it holds.
+    numbered = sum(bool(_PUB_NUMBER_START.match(line)) for line in lines) >= 2
+    if numbered:
+        blocks: list[list[str]] = []
+        for line in lines:
+            text = line.strip()
+            if not text:
+                continue
+            if _PUB_NUMBER_START.match(text) or not blocks:
+                blocks.append([text])
+            else:
+                blocks[-1].append(text)
+    else:
+        blocks = _blocks(lines, _publication_starts, bullets_start_entries=True)
+    for block in blocks:
+        block = [line for line in block if not _IDENTIFIER_ONLY.match(clean_line(line))] or block
+        text = _publication_title(clean_line(_join(block)))
         if not text or len(text.split()) < 2 or _IDENTIFIER_ONLY.match(text):
             continue
         year = single_year(text)
@@ -785,6 +1468,12 @@ def parse_publications(lines: list[str], document: Document | None = None) -> li
         if year:
             title = re.split(rf"\b{year}\b", title, maxsplit=1)[0]
         title = title.strip(" ,;:|-–—.\"'")
+        # "Title. Venue, 2021." with a venue the keyword list does not know: the title is the
+        # first sentence when what follows it is short.
+        if not venue and ". " in title:
+            head, _, tail = title.partition(". ")
+            if len(head.split()) >= 3 and len(tail.split()) <= 8:
+                title, venue = head, tail.strip(" ,;:.") or None
         if not title or len(title.split()) < 2:
             continue
         entry = Publication(title=title[:400], venue=venue, year=year, source_text=text[:500])
@@ -819,8 +1508,15 @@ _CERT_WORD = re.compile(
     r"(?i)certif|course|licen[cs]e|credential|speciali[sz]ation|training|nanodegree"
 )
 _CERT_TAG = re.compile(
-    r"(?i)\s*[\[(]\s*(?:certificate|certification|cert|credential|verify|link|view)\s*[\])]\s*"
+    r"(?i)\s*[\[(]\s*(?:certificate|certification|cert|credential|verify|verified|link|view|"
+    r"credly|accredible|badge|coursera|udemy|edx|linkedin\s+learning)\s*[\])]\s*"
 )
+# The level is part of the certificate's name: "AWS Certified Developer - Associate".
+_CERT_LEVEL = re.compile(
+    r"(?i)\s+[-–—]\s+(associate|professional|specialty|foundational|practitioner|expert|"
+    r"fundamentals|advanced|intermediate|beginner|level\s+\w+|part\s+\w+)\b"
+)
+_ISSUED = re.compile(r"(?i)^(.*?)(?:,\s*)?\b(?:issued|earned|awarded|completed|valid)\b.*$")
 
 
 def _clean_cert_text(value: str | None) -> str | None:
@@ -847,8 +1543,20 @@ def _certification_starts(text: str, block: list[str]) -> bool:
         return False
     if not block:
         return True
+    # After an "issuer, date" line, an undated line is the next certificate's name, even when
+    # it names a vendor ("Google Cloud Professional Cloud Architect").
+    if (
+        len(block) >= 2
+        and (single_year(block[-1]) or _ISSUED.match(block[-1]))
+        and not single_year(text)
+    ):
+        return True
     # A year or issuer line with no certificate word continues the certificate above it.
     if single_year(text) and not _CERT_WORD.search(text):
+        return False
+    if _ISSUED.match(text) or re.search(
+        r"(?i)\s(?:on|via)\s+(?:coursera|udemy|edx|linkedin)", text
+    ):
         return False
     if _ISSUER.search(text) and not _CERT_WORD.search(text):
         return False
@@ -864,6 +1572,10 @@ def _certification_name_line(block: list[str]) -> str | None:
         if single_year(line) and not _CERT_WORD.search(line):
             continue
         return line
+    # "Associate Android Developer, Google, 2020": a one-line entry is its own name line.
+    for line in block:
+        if not (_CREDENTIAL_ID.search(line) or _URL_ONLY.match(line)):
+            return line
     return None
 
 
@@ -873,9 +1585,16 @@ def parse_certifications(lines: list[str], document: Document | None = None) -> 
         name_line = _certification_name_line(block)
         if not name_line:
             continue
-        parts = re.split(r"\s+(?:by|from)\s+|\s*[—–]\s+|\s+-\s+|,\s*", name_line, maxsplit=1)
-        name = parts[0].strip(" ,;:|-–—")
-        issuer = parts[1].strip(" ,;:|-–—") if len(parts) > 1 else None
+        name_text = _CERT_TAG.sub(" ", name_line).strip()
+        level = _CERT_LEVEL.search(name_text)
+        protected = name_text
+        if level:
+            protected = (
+                name_text[: level.start()] + " \x00" + level.group(1) + name_text[level.end() :]
+            )
+        parts = re.split(r"\s+(?:by|from)\s+|\s*[—–]\s+|\s+-\s+|,\s*", protected, maxsplit=1)
+        name = parts[0].replace("\x00", "- ").strip(" ,;:|-–—")
+        issuer = parts[1].replace("\x00", "- ").strip(" ,;:|-–—") if len(parts) > 1 else None
         if issuer:
             issuer = strip_dates(issuer).strip(" ,;:|-–—") or None
         for line in block:
@@ -887,7 +1606,11 @@ def parse_certifications(lines: list[str], document: Document | None = None) -> 
                 or re.match(r"(?i)^(?:credential|link|verify|verification)\b", line)
             ):
                 continue
-            issuer = strip_dates(line).strip(" ,;:|-–—") or None
+            issued = _ISSUED.match(line)
+            value = issued.group(1) if issued else line
+            # "DeepLearning.AI on Coursera": the issuer, and the platform it was taken on.
+            value = re.split(r"(?i)\s+(?:on|via|through)\s+", value, maxsplit=1)[0]
+            issuer = strip_dates(value).strip(" ,;:|-–—") or None
         if not issuer:
             match = _ISSUER.search(name_line)
             issuer = match.group(0) if match else None
@@ -917,22 +1640,52 @@ def _dedupe_certifications(entries: list[Certification]) -> list[Certification]:
     return kept
 
 
+def strong_lines(document: Document | None) -> set[str]:
+    """Texts of the lines set in bold or clearly larger type than the body: heading candidates.
+
+    The body size is the most common size weighted by text length, so a CV whose every line is
+    bold (some templates) marks nothing as strong through boldness alone.
+    """
+    if document is None or not document.lines:
+        return set()
+    weight: dict[float, int] = {}
+    bold_chars = 0
+    total = 0
+    for line in document.lines:
+        size = round(getattr(line, "max_size", 0) or line.size, 1)
+        weight[size] = weight.get(size, 0) + len(line.text)
+        total += len(line.text)
+        bold_chars += len(line.text) if getattr(line, "bold", False) else 0
+    body = max(weight, key=weight.get) if weight else 0.0
+    mostly_bold = bool(total) and bold_chars / total > 0.6
+    strong: set[str] = set()
+    for line in document.lines:
+        size = getattr(line, "max_size", 0) or line.size
+        if size >= body + 1.0 or (getattr(line, "bold", False) and not mostly_bold):
+            strong.add(line.text.strip())
+    return strong
+
+
 # ---------- whole profile ----------
 def parse_rules(text: str, document: Document | None = None) -> Profile:
     """Build a profile from headings and entries alone. Links are added by the caller."""
-    header, sections = split_sections(text)
+    layout = document.lines if document is not None else None
+    typographic_name = name_by_typography(layout) if layout else None
+    header, sections = split_sections(text, strong_lines(document), typographic_name)
     profile = Profile(
-        name=find_name("\n".join(header) if header else text),
+        name=find_name("\n".join(header) if header else text, layout=layout),
         email=find_email(text),
         phone=find_phone(text),
-        location=find_location(text),
+        location=find_location(text, header if header else None),
     )
     if "summary" in sections:
         profile.summary = " ".join(clean_line(line) for line in sections["summary"])[:1000]
     if "education" in sections:
         profile.education = parse_education(sections["education"], document)
     if "experience" in sections:
-        profile.experience = parse_experience(sections["experience"], document)
+        profile.experience, profile.career_breaks = parse_experience_and_breaks(
+            sections["experience"], document
+        )
     if "projects" in sections:
         profile.projects = parse_projects(sections["projects"], document)
     if "skills" in sections:
@@ -947,12 +1700,27 @@ def parse_rules(text: str, document: Document | None = None) -> Profile:
         profile.languages = parse_list(sections["languages"])
     if "interests" in sections:
         profile.interests = parse_list(sections["interests"])
+    for key, lines in sections.items():
+        if key.startswith("extra:"):
+            kept = [clean_line(line) for line in lines if clean_line(line)]
+            title = key.split(":", 1)[1].strip() or "Other"
+            if is_career_break(title):
+                # A section of its own ("CAREER BREAK"): its dated lines are breaks.
+                for block in _blocks(lines, lambda text, _block: bool(date_range(text))):
+                    if date_range(_join(block)) or first_date(_join(block)):
+                        profile.career_breaks.append(career_break_from(block, document))
+                continue
+            if kept:
+                profile.extra_sections[title.title() if title.isupper() else title] = kept[:60]
+    for field_name in ("education", "experience", "projects", "publications", "certifications"):
+        for entry in getattr(profile, field_name):
+            entry.origin = "rules"
 
     if not sections:
         # A CV without headings: read the whole text, but only the checks that still work.
         body = [clean_line(line) for line in text.splitlines() if line.strip()]
         profile.education = parse_education(body, document)
-        profile.experience = parse_experience(body, document)
+        profile.experience, profile.career_breaks = parse_experience_and_breaks(body, document)
         if _has_project_signal(body):
             profile.projects = parse_projects(body, document)
         skill_lines = _skill_lines(body, profile.location)

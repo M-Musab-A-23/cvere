@@ -31,6 +31,19 @@ class Education(BaseModel):
     # The CV text this entry was read from, and the page it appeared on.
     source_text: str | None = None
     page: int | None = None
+    # Program-owned provenance. `span` is [start, end) into the parse's clean_text, so a claim
+    # can be shown highlighted in the CV it came from; `origin` says which reader found the
+    # entry: the deterministic rules, the model, or both independently.
+    span: list[int] | None = None
+    origin: Literal["rules", "model", "both"] | None = None
+    # Program-owned, never filled by the model: the dates in ISO form ("2021-03" or "2021") and
+    # whether the entry is ongoing, computed from the written dates by normalise.py.
+    start_iso: str | None = None
+    end_iso: str | None = None
+    is_current: bool | None = None
+    # The listed institution's canonical name ("NUST SEECS" -> National University of Sciences
+    # and Technology), or None when the institution is not in the gazetteer.
+    institution_canonical: str | None = None
 
 
 class Experience(BaseModel):
@@ -41,6 +54,16 @@ class Experience(BaseModel):
     description: str | None = None
     source_text: str | None = None
     page: int | None = None
+    # Program-owned provenance. `span` is [start, end) into the parse's clean_text, so a claim
+    # can be shown highlighted in the CV it came from; `origin` says which reader found the
+    # entry: the deterministic rules, the model, or both independently.
+    span: list[int] | None = None
+    origin: Literal["rules", "model", "both"] | None = None
+    # Program-owned, never filled by the model: the dates in ISO form ("2021-03" or "2021") and
+    # whether the entry is ongoing, computed from the written dates by normalise.py.
+    start_iso: str | None = None
+    end_iso: str | None = None
+    is_current: bool | None = None
 
 
 class Project(BaseModel):
@@ -50,6 +73,11 @@ class Project(BaseModel):
     link: str | None = None
     source_text: str | None = None
     page: int | None = None
+    # Program-owned provenance. `span` is [start, end) into the parse's clean_text, so a claim
+    # can be shown highlighted in the CV it came from; `origin` says which reader found the
+    # entry: the deterministic rules, the model, or both independently.
+    span: list[int] | None = None
+    origin: Literal["rules", "model", "both"] | None = None
 
 
 class Publication(BaseModel):
@@ -59,6 +87,11 @@ class Publication(BaseModel):
     link: str | None = None
     source_text: str | None = None
     page: int | None = None
+    # Program-owned provenance. `span` is [start, end) into the parse's clean_text, so a claim
+    # can be shown highlighted in the CV it came from; `origin` says which reader found the
+    # entry: the deterministic rules, the model, or both independently.
+    span: list[int] | None = None
+    origin: Literal["rules", "model", "both"] | None = None
 
 
 class Certification(BaseModel):
@@ -69,6 +102,32 @@ class Certification(BaseModel):
     link: str | None = None
     source_text: str | None = None
     page: int | None = None
+    # Program-owned provenance. `span` is [start, end) into the parse's clean_text, so a claim
+    # can be shown highlighted in the CV it came from; `origin` says which reader found the
+    # entry: the deterministic rules, the model, or both independently.
+    span: list[int] | None = None
+    origin: Literal["rules", "model", "both"] | None = None
+    date_iso: str | None = None  # program-owned
+
+
+class CareerBreak(BaseModel):
+    """A period without work or study. Program-owned: never filled by the model.
+
+    `stated` is True when the CV names the break ("Career break, 2020 - 2021") and False when it
+    is inferred from the dates of the other entries. The reason the candidate gave stays only in
+    `source_text`; it is never turned into a claim, scored or shown to the section agents, so a
+    break for caring, health or parental leave cannot lower a score (M9 checks this).
+    """
+
+    start: str | None = None
+    end: str | None = None
+    start_iso: str | None = None
+    end_iso: str | None = None
+    months: int | None = None
+    stated: bool = False
+    source_text: str | None = None
+    page: int | None = None
+    span: list[int] | None = None
 
 
 class Profile(BaseModel):
@@ -88,8 +147,39 @@ class Profile(BaseModel):
     languages: list[str] = Field(default_factory=list)
     interests: list[str] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
+    # Program-owned: the skills under one canonical spelling each, in the order written.
+    skills_normalised: list[str] = Field(default_factory=list)
+    # Program-owned: sections the profile has no field for ("Volunteering", "Leadership",
+    # "Research Grants"), by their heading, line by line, so nothing the candidate wrote is lost.
+    extra_sections: dict[str, list[str]] = Field(default_factory=dict)
+    # Program-owned: the candidate's account on each platform their links name ("github":
+    # "hamzatariq"), for M5's identity checks. Left out when the links disagree.
+    identities: dict[str, str] = Field(default_factory=dict)
+    # Program-owned: stated and inferred breaks between entries, for M9's fairness checks.
+    career_breaks: list[CareerBreak] = Field(default_factory=list)
     # Human-readable notes about what the parser could not read. Never a substitute for a field.
     warnings: list[str] = Field(default_factory=list)
+
+
+# Fields the program computes. They are removed from the schema the model sees and from every
+# model answer, so the model can neither fill nor overwrite them.
+PROGRAM_FIELDS = frozenset(
+    {
+        "links",
+        "warnings",
+        "start_iso",
+        "end_iso",
+        "is_current",
+        "institution_canonical",
+        "date_iso",
+        "skills_normalised",
+        "extra_sections",
+        "identities",
+        "career_breaks",
+        "span",
+        "origin",
+    }
+)
 
 
 # ParseFlag is deliberately OUTSIDE the Profile schema the LLM fills. The model must never

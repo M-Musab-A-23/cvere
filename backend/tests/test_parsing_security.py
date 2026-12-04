@@ -526,3 +526,43 @@ def test_spans_from_lines_basic():
     assert spans[0]["text"] == "hello"
     assert spans[0]["start"] == 0
     assert spans[0]["end"] == 5
+
+
+def test_written_links_to_private_hosts_are_kept_blocked_and_flagged():
+    from agents.assessment.claims import extract_claims
+    from agents.parsing.links import find_links, scan_links
+
+    text = (
+        "Demo: http://localhost:8080/admin\nMirror: http://2130706433/\n"
+        "Repo: github.com/jane/app\nPlaceholder text mentions localhost and example.com"
+    )
+    links = find_links(text)
+    flags = scan_links(links)
+    by_url = {link.url: link.status for link in links}
+    assert by_url["http://localhost:8080/admin"] == "blocked"
+    assert by_url["http://2130706433/"] == "blocked"
+    assert by_url["https://github.com/jane/app"] == "ok"
+    # Bare placeholder words are not links.
+    assert not any("example.com" in url for url in by_url)
+    assert {f.method for f in flags} >= {"local_hostname", "disguised_private_ip"}
+    # A blocked link is a warning for the recruiter, never something M5 fetches.
+    claims = extract_claims({"links": [link.model_dump() for link in links]})
+    assert [c.meta["url"] for c in claims if c.kind == "link"] == ["https://github.com/jane/app"]
+
+
+def test_phone_and_email_hyperlinks_are_not_malicious_links():
+    from agents.parsing.links import find_links
+
+    links = find_links("", ["tel:+923001234567", "mailto:a@b.dev", "javascript:alert(1)"])
+    assert [link.url for link in links] == ["javascript:alert(1)"]
+
+
+def test_a_blocked_link_is_never_attached_to_a_project():
+    from agents.parsing.links import find_links
+    from agents.parsing.schema import Profile, Project
+    from agents.parsing.structure import reconcile_links
+
+    text = "Repo: https://github.com@evil.example/jane/cvere\nRepo: github.com/jane/cvere"
+    profile = Profile(projects=[Project(name="CVere")], links=find_links(text))
+    reconcile_links(profile)
+    assert profile.projects[0].link == "https://github.com/jane/cvere"

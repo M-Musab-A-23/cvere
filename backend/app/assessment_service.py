@@ -73,6 +73,13 @@ def begin_assessment(
     )
 
 
+def _source_ref(claim) -> str:
+    """The passage of the CV a claim was read from, as "cv:<start>-<end>" into the parse's clean
+    text, when M3 located it and the span was checked; else the claim id, as before."""
+    span = claim.meta.get("span")
+    return f"cv:{span[0]}-{span[1]}" if span else claim.id
+
+
 def _store(db: Session, application: Application, assessment: Assessment, result) -> None:
     db.execute(
         delete(EvidenceRecord).where(
@@ -89,7 +96,7 @@ def _store(db: Session, application: Application, assessment: Assessment, result
                 application_id=application.id,
                 claim=claim.text,
                 source_type=SourceType.cv_span,
-                source_ref=claim.id,
+                source_ref=_source_ref(claim),
                 verdict=Verdict(verdict.verdict),
                 confidence=verdict.confidence,
                 produced_by=PRODUCED_BY,

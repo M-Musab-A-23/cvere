@@ -88,6 +88,36 @@ describe("CvTab", () => {
     expect(screen.getByRole("link", { name: /Open in a new tab/ })).toHaveAttribute("href", "/api/applications/7/cv");
   });
 
+  it("asks for no CV passage while the candidate is blinded", async () => {
+    const spy = vi.spyOn(api, "cvPassages");
+    show();
+    await screen.findByRole("region", { name: "Experience" });
+    expect(spy).not.toHaveBeenCalled();
+    expect(screen.queryByText("Show in CV")).not.toBeInTheDocument();
+  });
+
+  it("shows each claim's passage highlighted in the CV once the identity is shown", async () => {
+    vi.spyOn(api, "cvPassages").mockResolvedValue({
+      passages: { "exp-0": { page: 2, before: "EXPERIENCE ", text: "Backend Engineer, Acme, 2020 - 2022", after: " Built APIs." } },
+    } as never);
+    show({ identity: { name: "Jane Doe", email: "j@example.com", phone: "" } });
+    const experience = await screen.findByRole("region", { name: "Experience" });
+    const passage = await within(experience).findByText("Backend Engineer, Acme, 2020 - 2022");
+    expect(passage.tagName).toBe("MARK");
+    expect(within(experience).getByText("Show in CV")).toBeInTheDocument();
+    expect(within(experience).getByRole("link", { name: "Open page 2 of the CV" })).toHaveAttribute(
+      "href",
+      "/api/applications/7/cv#page=2"
+    );
+  });
+
+  it("offers a Word CV as a download instead of embedding it", async () => {
+    show({ application: app({ cv_format: "docx" }), identity: { name: "Jane Doe", email: "j@example.com", phone: "" } });
+    const link = await screen.findByRole("link", { name: /Download the Word file/ });
+    expect(link).toHaveAttribute("href", "/api/applications/7/cv");
+    expect(screen.queryByTitle("Original CV")).not.toBeInTheDocument();
+  });
+
   it("warns when the CV could not be read in full", async () => {
     show({ application: app({ parse_status: "partial", parse_error: "The PDF has no text layer." }) });
     expect(await screen.findByText("Some of this CV could not be read")).toBeInTheDocument();

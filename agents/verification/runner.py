@@ -50,12 +50,22 @@ def make_context(
     candidate_name: str = "",
     fetch: Callable | None = None,
     github_token: str = "",
+    identities: dict[str, str] | None = None,
 ) -> VerifyContext:
+    """`identities` is the profile's own (M3). When given it decides whose account a GitHub link
+    is: it already weighs the form against the CV, reads an owner shared by every repository
+    link, and leaves a platform out when the links name two accounts, so no one else's work is
+    credited to the candidate. Older profiles have none, and the claims are read as before."""
+    if identities is not None:
+        username = identities.get("github")
+    else:
+        username = github_username(claims)
     return VerifyContext(
         claims=claims,
         today=today or date.today(),
         candidate_name=candidate_name,
-        github_username=github_username(claims),
+        github_username=username,
+        identities=dict(identities or {}),
         fetch=fetch,
         github_token=github_token,
     )

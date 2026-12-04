@@ -372,6 +372,7 @@ export const api = {
   board: (jobId) => request(`/jobs/${jobId}/board`),
   timeline: (applicationId) => request(`/applications/${applicationId}/timeline`),
   cvUrl: (applicationId) => `/api/applications/${applicationId}/cv`,
+  cvPassages: (applicationId) => request(`/applications/${applicationId}/cv/passages`),
   notes: (applicationId) => request(`/applications/${applicationId}/notes`),
   addNote: (applicationId, body) =>
     request(`/applications/${applicationId}/notes`, { method: "POST", json: { body } }),

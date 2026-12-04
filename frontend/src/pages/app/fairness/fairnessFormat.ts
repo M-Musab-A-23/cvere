@@ -57,6 +57,8 @@ export type BandCheck = {
 export type AttributeEntry = {
   attribute: string;
   label: string;
+  /** "self_id" for the voluntary answers, "cv" for groups read from the parsed CV. */
+  source?: "self_id" | "cv";
   status: string;
   flags: unknown[];
   groups: GroupRow[];
