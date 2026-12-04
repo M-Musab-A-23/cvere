@@ -375,7 +375,7 @@ _HEADING_DECORATION = re.compile(r"^[\W_\d.]+(?=[^\W\d_])", re.UNICODE)
 # A list bullet, a space, a short label and content after its colon. Block glyphs such as
 # "▌" decorate headings and are left out.
 _LIST_ITEM_LABEL = re.compile(
-    r"^\s*[•◦‣▪·∙*\-➤▸►✓]\s+"
+    r"^\s*[\u2022\u25e6\u2023\u25aa·∙*\-\u27a4\u25b8\u25ba\u2713]\s+"
     r"[^\W\d_][^:\n]{0,40}:\s*\S"
 )
 
@@ -433,8 +433,8 @@ def classify_heading(line: str, strong: bool = False) -> tuple[str, str | None, 
     value = _HEADING_DECORATION.sub("", line.strip()).strip()
     if not value:
         return None
-    # "• Coursework: OOP, Circuits" under a degree is a detail of that entry: a bullet with
-    # content after its label is a list item. A bare bulleted heading ("• SKILLS") still counts.
+    # A bulleted "Coursework: OOP, Circuits" under a degree is a detail of that entry: a bullet
+    # with content after its label is a list item. A bare bulleted heading ("SKILLS") counts.
     if _LIST_ITEM_LABEL.match(line):
         return None
     # "technologies." at the end of a wrapped sentence is prose, not a heading.
