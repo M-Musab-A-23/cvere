@@ -57,7 +57,7 @@ test("the apply form explains what is missing, then accepts a PDF", async ({ pag
   await page.getByRole("button", { name: "Submit application" }).click();
   await expect(page.getByText("Enter your full name.")).toBeVisible();
   await expect(page.getByText("Enter your email address.")).toBeVisible();
-  await expect(page.getByText("Attach your CV as a PDF.")).toBeVisible();
+  await expect(page.getByText("Attach your CV as a PDF, Word file or image.")).toBeVisible();
   await expect(page.getByText("You need to agree before you can apply.")).toBeVisible();
   await expect(page.getByLabel("Full name")).toBeFocused();
   await expect(page.getByLabel("Full name")).toHaveAttribute("aria-invalid", "true");

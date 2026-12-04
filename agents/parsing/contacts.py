@@ -248,9 +248,9 @@ _LOCATION_PAIR = re.compile(r"^([A-Z][A-Za-z .'-]{1,40}),\s*([A-Z][A-Za-z .'-]{1
 
 
 # Contact items are separated by bars, dots, wide gaps, dashes, or an icon glyph standing
-# alone between two items ("✉ a@b.com ☎ +92 300 1234567 ⌂ Hyderabad, Pakistan").
+# alone between two items ("\u2709 a@b.com \u260e +92 300 1234567 \u2302 Hyderabad, Pakistan").
 _CONTACT_SPLIT = re.compile(
-    r"\s*(?:[|•·▪◦●⋅;]|\s{2,}|\s[–—-]\s|(?:^|\s)[^\w\s.,'’()+\-/@&:#%]+(?=\s))\s*"
+    r"\s*(?:[|\u2022·\u25aa\u25e6\u25cf⋅;]|\s{2,}|\s[–—-]\s|(?:^|\s)[^\w\s.,'’()+\-/@&:#%]+(?=\s))\s*"
 )
 _ICON = re.compile(r"^[^\w+(]+")
 

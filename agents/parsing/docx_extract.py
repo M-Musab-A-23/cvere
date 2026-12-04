@@ -245,7 +245,7 @@ class _Reader:
             if shade is not None and _dark(shade.get(f"{W}fill")):
                 style = _RunStyle(**{**style.__dict__, "shaded_dark": True})
             if ppr.find(f"{W}numPr") is not None:
-                paragraph.runs.append(("• ", style))  # list item: keep it a bullet
+                paragraph.runs.append(("\u2022 ", style))  # list item: keep it a bullet
             if ppr.find(f"{W}pageBreakBefore") is not None:
                 paragraph.page_break_before = True
         boxes: list[_Paragraph] = []

@@ -265,7 +265,7 @@ CASES: list[Case] = [
                     None,
                     ("EXPERIENCE", H),
                     "Senior Product Designer — Daraz, Jan 2022 – Present",
-                    "• Redesigned the checkout flow; conversion rose 12%.",
+                    "\u2022 Redesigned the checkout flow; conversion rose 12%.",
                     "Product Designer — Careem, Jun 2019 – Dec 2021",
                     None,
                     ("TOOLS", H),
@@ -630,18 +630,20 @@ CASES: list[Case] = [
                 [
                     ("Rabia Khalid", {"bold": True, "size": 16}),
                     "Full Stack Developer",
-                    "✉ rabia.khalid@example.com  ☎ +92 334 2223334  ⌂ Hyderabad, Pakistan",
+                    "\u2709 rabia.khalid@example.com  \u260e +92 334 2223334  "
+                    "\u2302 Hyderabad, Pakistan",
                     None,
                     ("▌EXPERIENCE", H),
-                    "▸ Full Stack Developer — Venturedive (Feb 2022 – Present)",
-                    "   ◦ Built a Next.js and NestJS ofﬁce booking platform.",
-                    "▸ Junior Developer — Techlogix (Aug 2020 – Jan 2022)",
+                    "\u25b8 Full Stack Developer — Venturedive (Feb 2022 – Present)",
+                    "   \u25e6 Built a Next.js and NestJS ofﬁce booking platform.",
+                    "\u25b8 Junior Developer — Techlogix (Aug 2020 – Jan 2022)",
                     None,
                     ("▌EDUCATION", H),
-                    "▸ BS Software Engineering — Mehran UET (2016 – 2020)",
+                    "\u25b8 BS Software Engineering — Mehran UET (2016 – 2020)",
                     None,
                     ("▌SKILLS", H),
-                    "✓ TypeScript  ✓ Next.js  ✓ NestJS  ✓ PostgreSQL  ✓ Docker",
+                    "\u2713 TypeScript  \u2713 Next.js  \u2713 NestJS  "
+                    "\u2713 PostgreSQL  \u2713 Docker",
                 ]
             )
         ],

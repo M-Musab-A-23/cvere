@@ -30,7 +30,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 function Steps({ values }: { values: Values }) {
   const steps = [
     { title: "Your details", note: "Name and email", done: values.fullName.trim() !== "" && EMAIL_RE.test(values.email.trim()) },
-    { title: "Your CV", note: "PDF, up to 5 MB", done: values.cv !== null },
+    { title: "Your CV", note: "PDF, Word or image, up to 5 MB", done: values.cv !== null },
     { title: "Consent", note: "What happens to your data", done: values.consent },
   ];
   const current = steps.findIndex((s) => !s.done);

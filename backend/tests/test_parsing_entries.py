@@ -107,16 +107,20 @@ def test_roles_without_a_title_word_and_compact_entries_are_kept():
 def test_unicode_bullets_start_entries_and_split_skills():
     entries = parse_experience(
         [
-            "▸ Full Stack Developer — Venturedive (Feb 2022 – Present)",
-            "◦ Built a booking platform.",
-            "▸ Junior Developer — Techlogix (Aug 2020 – Jan 2022)",
+            "\u25b8 Full Stack Developer — Venturedive (Feb 2022 – Present)",
+            "\u25e6 Built a booking platform.",
+            "\u25b8 Junior Developer — Techlogix (Aug 2020 – Jan 2022)",
         ]
     )
     assert [(e.title, e.organization) for e in entries] == [
         ("Full Stack Developer", "Venturedive"),
         ("Junior Developer", "Techlogix"),
     ]
-    assert parse_skills(["✓ TypeScript ✓ Next.js ✓ Docker"]) == ["TypeScript", "Next.js", "Docker"]
+    assert parse_skills(["\u2713 TypeScript \u2713 Next.js \u2713 Docker"]) == [
+        "TypeScript",
+        "Next.js",
+        "Docker",
+    ]
 
 
 def test_certificates_keep_their_level_and_read_issuer_lines():
@@ -276,8 +280,8 @@ def test_a_description_that_mentions_a_date_stays_in_its_job():
     entries = parse_experience(
         [
             "Software Engineer, Acme, 2019 - Present",
-            "• Worked with the lead engineer on billing, 2020",
-            "• Deployed Mar 2021 - Jun 2021 release to production",
+            "\u2022 Worked with the lead engineer on billing, 2020",
+            "\u2022 Deployed Mar 2021 - Jun 2021 release to production",
             "Mobile Intern | Folio3 | Summer 2018",
         ]
     )
@@ -314,8 +318,8 @@ def test_a_job_with_an_employer_and_dates_but_no_title_is_kept():
 
     lines = [
         "IOT Citadel June 2025 – Aug 2025",
-        "• Implemented embedded applications on STM32 using bare-metal C.",
-        "• Developed and tested firmware using STM32CubeIDE.",
+        "\u2022 Implemented embedded applications on STM32 using bare-metal C.",
+        "\u2022 Developed and tested firmware using STM32CubeIDE.",
     ]
     [job], breaks = parse_experience_and_breaks(lines)
     assert (job.title, job.organization, job.start, job.end) == (
@@ -333,8 +337,8 @@ def test_a_job_with_an_employer_and_dates_but_no_title_is_kept():
 def test_a_bulleted_label_line_under_a_degree_is_not_a_section():
     from agents.parsing.sections import classify_heading
 
-    assert classify_heading("• Coursework: Object Oriented Programming, Circuits") is None
-    assert classify_heading("• SKILLS") == ("skills", None, True)
+    assert classify_heading("\u2022 Coursework: Object Oriented Programming, Circuits") is None
+    assert classify_heading("\u2022 SKILLS") == ("skills", None, True)
     assert classify_heading("Coursework: Object Oriented Programming")[0] == "extra"
 
 
@@ -345,8 +349,8 @@ def test_detail_lines_under_a_degree_stay_out_of_its_name():
         [
             "National University of Sciences & Technology , BS in Electrical Engineering "
             "Sept 2023 – May 2027",
-            "• CGPA: 3.35/4.0",
-            "• Coursework: Object Oriented Programming, Digital Logic",
+            "\u2022 CGPA: 3.35/4.0",
+            "\u2022 Coursework: Object Oriented Programming, Digital Logic",
         ]
     )
     assert entry.degree == "BS in Electrical Engineering"

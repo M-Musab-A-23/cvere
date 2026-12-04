@@ -72,7 +72,7 @@ describe("ApplyForm", () => {
 
     expect(screen.getByText("Enter your full name.")).toBeInTheDocument();
     expect(screen.getByText("Enter your email address.")).toBeInTheDocument();
-    expect(screen.getByText("Attach your CV as a PDF.")).toBeInTheDocument();
+    expect(screen.getByText("Attach your CV as a PDF, Word file or image.")).toBeInTheDocument();
     expect(screen.getByText("You need to agree before you can apply.")).toBeInTheDocument();
     expect(api.apply).not.toHaveBeenCalled();
   });
@@ -109,14 +109,30 @@ describe("ApplyForm", () => {
     expect(screen.getByText(/valid GitHub web address/)).toBeInTheDocument();
   });
 
-  it("rejects a file that is not a PDF", async () => {
+  it("rejects a file that is not a PDF, Word file or image", async () => {
     const user = userEvent.setup({ applyAccept: false });
     renderForm();
     await screen.findByText(/Backend Engineer/);
-    await fill(user, { file: pdf(1000, "cv.docx", "application/msword") });
+    await fill(user, { file: pdf(1000, "cv.txt", "text/plain") });
     await submit(user);
-    expect(screen.getByText("Only PDF files are accepted.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Only PDF, Word (.docx) and image (PNG, JPEG) files are accepted."),
+    ).toBeInTheDocument();
     expect(api.apply).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["cv.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    ["cv.jpg", "image/jpeg"],
+  ])("sends a %s CV, as the server accepts it", async (name, type) => {
+    api.apply.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderForm();
+    await screen.findByText(/Backend Engineer/);
+    await fill(user, { file: pdf(1000, name, type) });
+    await submit(user);
+    expect(api.apply).toHaveBeenCalledTimes(1);
+    expect(api.apply.mock.calls[0][1].get("cv").name).toBe(name);
   });
 
   it("rejects a PDF over 5 MB", async () => {
