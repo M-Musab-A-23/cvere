@@ -1,0 +1,83 @@
+[
+  {
+    "id": "nontech_healthcare_icu_rn",
+    "role": "Registered Nurse (Healthcare)",
+    "title": "Registered Nurse - Intensive Care Unit",
+    "company": "Metro General Hospital",
+    "description_text": "We are hiring a Registered Nurse for our 24-bed Intensive Care Unit. Responsibilities:\n- Perform continuous clinical patient assessment, triage critical vital signs changes, and execute bedside care plans.\n- Administer IV therapy, vasoactive infusions, and high-alert medications following sterile infection control protocols.\n- Document nursing interventions accurately in Epic EHR charting throughout 12-hour shifts.\n- Coordinate interdisciplinary care updates with physicians and families.\n\nRequirements:\n- Active state RN license and current BLS and ACLS certifications.\n- At least 2 years of acute care or ICU clinical nursing experience.\n- Demonstrated HIPAA privacy compliance and Epic EHR charting proficiency.",
+    "requirements": "",
+    "is_sparse_expected": false
+  },
+  {
+    "id": "nontech_healthcare_triage_rn",
+    "role": "Registered Nurse (Healthcare)",
+    "title": "Emergency Department Triage Nurse",
+    "company": "Valley Regional Medical Center",
+    "description_text": "Join our Emergency Department nursing team delivering high-acuity patient triage and stabilization. Responsibilities:\n- Conduct rapid emergency triage assessments, monitor vital signs, and prioritize acute care intake.\n- Deliver medication administration, IV therapy, and infection control interventions.\n- Maintain real-time clinical documentation in Cerner EHR and collaborate with emergency clinicians.\n\nRequirements:\n- Unrestricted Registered Nurse (RN) license with current BLS and ACLS credentials.\n- Minimum 3 years of emergency or critical patient care experience.\n- Strong HIPAA compliance and clear communication with stressed patients and families.",
+    "requirements": "",
+    "is_sparse_expected": false
+  },
+  {
+    "id": "nontech_logistics_coordinator",
+    "role": "Logistics Coordinator",
+    "title": "Regional Logistics Coordinator",
+    "company": "NorthStar Freight & Supply",
+    "description_text": "We seek a Logistics Coordinator to manage multi-site inventory and outbound carrier freight schedules. Responsibilities:\n- Schedule LTL and FTL freight dispatch, optimize carrier routing, and prepare bill of lading and customs manifests.\n- Audit warehouse inventory levels, run cycle counts, and resolve purchase order discrepancies inside SAP ERP and WMS.\n- Enforce OSHA dock safety and DOT hazmat compliance during loading and fulfillment inspections.\n\nRequirements:\n- 3+ years of supply chain, warehouse fulfillment, or freight dispatch coordination experience.\n- Hands-on fluency with SAP ERP, WMS barcode workflows, and Excel shipment tracking.\n- OSHA 30 or DOT hazmat safety compliance certification preferred.",
+    "requirements": "",
+    "is_sparse_expected": false
+  },
+  {
+    "id": "nontech_logistics_warehouse_ops",
+    "role": "Logistics Coordinator",
+    "title": "Warehouse Supply Chain Operations Specialist",
+    "company": "Harbor Distribution Group",
+    "description_text": "Oversee daily warehouse fulfillment, carrier routing, and procurement receiving at our distribution hub. Responsibilities:\n- Coordinate inbound vendor shipments, outbound freight carrier schedules, and customs clearance documentation.\n- Reconcile stock counts in our WMS and ERP platform to prevent fulfillment backorders.\n- Conduct routine OSHA warehouse safety inspections and verify forklift compliance logs.\n\nRequirements:\n- Minimum 2 years of logistics, procurement, or warehouse inventory operations.\n- Experience managing shipment manifests in ERP/WMS systems and Excel.\n- Knowledge of OSHA workplace safety and carrier compliance standards.",
+    "requirements": "",
+    "is_sparse_expected": false
+  },
+  {
+    "id": "nontech_reception_medical_desk",
+    "role": "Front Desk Receptionist",
+    "title": "Front Desk Receptionist",
+    "company": "Lakeside Dental & Wellness",
+    "description_text": "We are looking for a reliable Front Desk Receptionist to be the first point of contact for visitors and callers. Responsibilities:\n- Greet walk-in guests and manage visitor check-in, incoming courier deliveries, and multi-line phone switchboard calls.\n- Manage provider appointment calendars, conference room bookings, and rescheduling requests.\n- Maintain clerical filing records, patient intake data entry, and basic invoice logs in Microsoft Office and Excel.\n\nRequirements:\n- At least 1 year of front desk reception or clerical office administration experience.\n- Practical proficiency with calendar scheduling tools, Microsoft Office, and Google Workspace.\n- Courteous phone etiquette and dependable scheduling coordination skills.",
+    "requirements": "",
+    "is_sparse_expected": false
+  },
+  {
+    "id": "nontech_reception_corporate_office",
+    "role": "Front Desk Receptionist",
+    "title": "Corporate Office Reception Coordinator",
+    "company": "Crestview Legal LLP",
+    "description_text": "Support daily executive office operations and client hospitality at our headquarters front desk. Responsibilities:\n- Handle visitor greeting, badge check-in, multi-line switchboard routing, and daily mail and courier sorting.\n- Coordinate attorney appointment booking, travel calendars, and conference room reservations.\n- Perform accurate clerical data entry, digital filing, and supply ordering using Microsoft Office.\n\nRequirements:\n- 2+ years in front desk reception or corporate administrative support.\n- Demonstrated proficiency in Google Workspace, Microsoft Word/Excel, and multi-calendar scheduling.\n- Clear verbal and written communication with visiting clients and staff.",
+    "requirements": "",
+    "is_sparse_expected": false
+  },
+  {
+    "id": "sparse_office_helper",
+    "role": "Sparse Posting",
+    "title": "Office Helper",
+    "company": "Summit Trading Co",
+    "description_text": "Need someone dependable to help around the office with whatever tasks come up during the week.",
+    "requirements": "",
+    "is_sparse_expected": true
+  },
+  {
+    "id": "sparse_junior_associate",
+    "role": "Sparse Posting",
+    "title": "Team Associate",
+    "company": "BrightPath Services",
+    "description_text": "We are growing quickly and looking for a motivated self-starter to join our team and support ongoing projects.",
+    "requirements": "",
+    "is_sparse_expected": true
+  },
+  {
+    "id": "sparse_tech_coordinator",
+    "role": "Sparse Posting",
+    "title": "Operations Support Lead",
+    "company": "Nimbus Ventures",
+    "description_text": "Seeking an organized collaborator to assist leadership with special initiatives across the company.",
+    "requirements": "",
+    "is_sparse_expected": true
+  }
+]

@@ -9,7 +9,7 @@ import pytest
 
 from agents import llm as agents_llm
 from agents.rubric.schema import GENERIC_ANCHORS, Dimension, RubricDraft, ScoringAnchor
-from evaluation.m2 import eval_scraped_onet, run_eval
+from evaluation.m2 import eval_scraped_onet, run_ablation, run_eval
 from evaluation.m2.onet_esco_standards import (
     detect_jd_competencies,
     dimension_matches_competency,
@@ -17,6 +17,7 @@ from evaluation.m2.onet_esco_standards import (
     is_dimension_grounded,
     is_soft_skill_dimension,
     phrase_in_text,
+    resolve_role_standard,
 )
 
 
@@ -693,3 +694,84 @@ def test_run_eval_empty_aggregate_unmatched_jd_ids_and_markdown_escaping():
     scraped_md = eval_scraped_onet.render_markdown(scraped_agg, [scraped_res])
     assert r"Backend \| Engineer Remote" in scraped_md
     assert r"bad \| error" in scraped_md
+
+
+def test_non_tech_role_standards_and_ablation_dataset():
+    assert resolve_role_standard("healthcare").onet_code == "29-1141.00"
+    assert resolve_role_standard("logistics").onet_code == "13-1081.00"
+    assert resolve_role_standard("reception").onet_code == "43-4171.00"
+    assert resolve_role_standard("sparse").onet_code == "00-0000.00"
+
+    fixture_only = run_ablation.load_ablation_dataset(jsonl_path=None)
+    assert len(fixture_only) == 9
+    limited = run_ablation.load_ablation_dataset(jsonl_path=None, limit=4)
+    assert len(limited) == 4
+    assert len({item["role"] for item in limited}) == 4
+
+    if run_ablation.DEFAULT_JSONL_PATH.is_file():
+        full = run_ablation.load_ablation_dataset()
+        assert len(full) == 30
+        assert sum(1 for item in full if item["origin"] == "scraped") == 21
+        assert sum(1 for item in full if item["origin"] == "fixture") == 9
+
+
+def test_run_ablation_fake_ollama_checkpoint_resume(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    out_dir = tmp_path / "ablation"
+    report = run_ablation.run_ablation(
+        arms=("A", "B", "C", "D", "E"),
+        runs=2,
+        limit=4,
+        jsonl_path=None,
+        out_dir=out_dir,
+        use_fake_ollama=True,
+    )
+    assert report["n_jds"] == 4
+    assert (out_dir / "checkpoints.jsonl").is_file()
+    assert (out_dir / "metrics.json").is_file()
+    assert (out_dir / "metrics.md").is_file()
+
+    # Arm A runs 1x per JD (4), Arms B..E run 2x per JD (8 each) = 36 total trials
+    ckpt_lines = (out_dir / "checkpoints.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(ckpt_lines) == 36
+    assert report["arms"]["E"]["sparse_recall_expected"] == 1.0
+    assert report["arms"]["E"]["sparse_false_positive_rate"] == 0.0
+    assert report["arms"]["C"]["avg_llm_calls"] > 0
+
+    # --resume should skip all completed trials without making new generate_json calls
+    def fail_eval(*_a, **_kw):
+        raise AssertionError("Completed trial should have been loaded from checkpoint")
+
+    monkeypatch.setattr(run_ablation, "evaluate_single_trial", fail_eval)
+    resumed = run_ablation.run_ablation(
+        arms=("A", "B", "C", "D", "E"),
+        runs=2,
+        limit=4,
+        jsonl_path=None,
+        out_dir=out_dir,
+        resume=True,
+        use_fake_ollama=True,
+    )
+    assert resumed["arms"]["D"]["n_trials"] == 8
+
+
+def test_compute_recruiter_edit_proxy():
+    d1 = _make_dim("python_apis", "Python APIs", "Builds REST APIs.", weight=0.4).model_dump()
+    d2 = _make_dim("sql_schemas", "SQL Schemas", "Designs PostgreSQL.", weight=0.3).model_dump()
+    d3 = _make_dim("ci_testing", "CI Testing", "Writes integration tests.", weight=0.3).model_dump()
+
+    identical = run_ablation.compute_recruiter_edit_proxy([d1, d2, d3], [d1, d2, d3])
+    assert identical["edit_rate"] == 0.0
+    assert identical["unchanged_keys"] == ["ci_testing", "python_apis", "sql_schemas"]
+
+    d2_edited = {**d2, "weight": 0.4}
+    d4_added = _make_dim("docker_ops", "Docker Ops", "Runs containers.", weight=0.2).model_dump()
+    changed = run_ablation.compute_recruiter_edit_proxy([d1, d2, d3], [d1, d2_edited, d4_added])
+    assert changed["added_keys"] == ["docker_ops"]
+    assert changed["removed_keys"] == ["ci_testing"]
+    assert changed["edited_keys"] == ["sql_schemas"]
+    assert changed["unchanged_keys"] == ["python_apis"]
+    assert changed["edit_rate"] == 0.75
+
