@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from agents import llm
 
+from .critic import run_critic_loop
 from .fallback import FALLBACK_WARNING, fallback_dimension_from_skeleton, fallback_rubric
 from .grounding import extract_json_object
 from .jd_schema import ParsedJobDescription
@@ -453,8 +454,10 @@ def generate_rubric(
     mode: Literal["single", "per_dimension"] | None = None,
     time_budget_s: float | None = None,
     clock: Callable[[], float] | None = None,
+    critic_enabled: bool | None = None,
+    critic_max_iters: int | None = None,
 ) -> RubricDraft:
-    """Run Stage 1 -> 2 -> 3B -> 3A to produce a validated, linted RubricDraft."""
+    """Run Stage 1 -> 2 -> 3B -> (optional Critic) -> 3A to produce a validated RubricDraft."""
     now_fn = clock or time.monotonic
     start_time = now_fn()
     cfg = llm.get_config() if hasattr(llm, "get_config") else None
@@ -468,6 +471,16 @@ def generate_rubric(
         time_budget_s
         if time_budget_s is not None
         else float(getattr(cfg, "rubric_gen_time_budget_s", 300.0) if cfg else 300.0)
+    )
+    resolved_critic_enabled = (
+        critic_enabled
+        if critic_enabled is not None
+        else bool(getattr(cfg, "rubric_critic_enabled", False) if cfg else False)
+    )
+    resolved_critic_max_iters = (
+        max(0, int(critic_max_iters))
+        if critic_max_iters is not None
+        else max(0, int(getattr(cfg, "rubric_critic_max_iters", 2) if cfg else 2))
     )
 
     prefs: list[str] | None = (
@@ -527,6 +540,32 @@ def generate_rubric(
     )
     draft = strip_soft_skill_must_haves(draft)
     draft = enforce_must_have_cap(draft)
+
+    if resolved_critic_enabled:
+        draft = run_critic_loop(
+            draft,
+            clean_text=received.clean_text,
+            title=resolved_title,
+            requirements=requirements,
+            explicit_preferences=prefs,
+            max_iters=resolved_critic_max_iters,
+            start_time=start_time,
+            budget_s=resolved_budget_s,
+            now_fn=now_fn,
+            temperature=TEMPERATURE,
+            timeout=TIMEOUT_SECONDS,
+            guardrails_fn=lambda d: enforce_must_have_cap(strip_soft_skill_must_haves(d)),
+        )
+        draft = _propagate_explicit_notes(
+            draft,
+            title=resolved_title,
+            description=received.clean_text,
+            requirements=requirements,
+            explicit_preferences=prefs,
+        )
+        draft = strip_soft_skill_must_haves(draft)
+        draft = enforce_must_have_cap(draft)
+
     posting_warnings = lint_posting(
         resolved_title,
         received.clean_text,

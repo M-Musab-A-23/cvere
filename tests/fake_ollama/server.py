@@ -37,6 +37,8 @@ KINDS = {
     "You design hiring rubrics": "rubric",
     "You plan the high-level dimension outline for a hiring rubric": "rubric_skeleton",
     "You author one detailed hiring rubric dimension": "rubric_dimension",
+    "You critique a hiring rubric against a job description": "rubric_critic",
+    "You revise one flagged hiring rubric dimension": "rubric_revise",
     "You extract structured data from a CV": "cv",
     "You judge whether the claims": "checklist",
     "You assess one section": "holistic",
@@ -168,6 +170,87 @@ def answer_rubric_dimension(prompt: str) -> dict:
     }
 
 
+_FAKE_VAGUE_RE = re.compile(
+    r"\b(?:good|excellent|strong|proficient|familiar|knowledge of|"
+    r"understanding of|experience with)\b",
+    re.IGNORECASE,
+)
+
+
+def answer_rubric_critic(prompt: str) -> dict:
+    payload = json_after(prompt, "Current Rubric JSON:") or {}
+    dims = payload.get("dimensions") or []
+    verdicts = []
+    for dim in dims:
+        key = str(dim.get("key") or "")
+        anchor_text = " ".join(str(a.get("description") or "") for a in (dim.get("anchors") or []))
+        if _FAKE_VAGUE_RE.search(anchor_text):
+            verdicts.append(
+                {
+                    "dimension_key": key,
+                    "verdict": "revise",
+                    "issue_codes": ["vague_anchor"],
+                    "reason": "Anchors rely on vague adjectives instead of concrete deliverables.",
+                    "proposed_must_have": None,
+                }
+            )
+        else:
+            verdicts.append(
+                {
+                    "dimension_key": key,
+                    "verdict": "ok",
+                    "issue_codes": [],
+                    "reason": "Anchors are concrete and observable.",
+                    "proposed_must_have": None,
+                }
+            )
+    return {"verdicts": verdicts}
+
+
+def answer_rubric_revise(prompt: str) -> dict:
+    dim = json_after(prompt, "Target Dimension:") or {}
+    key = str(dim.get("key") or "python")
+    name = str(dim.get("name") or key.replace("_", " ").title())
+    description = str(dim.get("description") or f"Evaluates {name} deliverables.")
+    weight = float(dim.get("weight") if dim.get("weight") is not None else 0.25)
+    must_have = bool(dim.get("must_have", False))
+    evidence_sources = list(dim.get("evidence_sources") or ["cv", "code_repos"])
+    anchors = [
+        {"level": 1, "description": f"No {name} project or repository artifacts are documented."},
+        {
+            "level": 2,
+            "description": f"Built introductory coursework in {name} without automated tests.",
+        },
+        {
+            "level": 3,
+            "description": (
+                f"Built and tested at least 1 {name} project in a repository with CI/CD."
+            ),
+        },
+        {
+            "level": 4,
+            "description": (
+                f"Deployed and maintained production {name} services with automated tests."
+            ),
+        },
+        {
+            "level": 5,
+            "description": (
+                f"Architected and maintained multi-year production {name} pipelines and systems."
+            ),
+        },
+    ]
+    return {
+        "key": key,
+        "name": name,
+        "description": description,
+        "weight": weight,
+        "must_have": must_have,
+        "evidence_sources": evidence_sources,
+        "anchors": anchors,
+    }
+
+
 def answer_cv(prompt: str) -> dict:
     profiles = fixture("cv_profiles.json")
     for entry in profiles["profiles"]:
@@ -248,6 +331,8 @@ ANSWERS = {
     "rubric": answer_rubric,
     "rubric_skeleton": answer_rubric_skeleton,
     "rubric_dimension": answer_rubric_dimension,
+    "rubric_critic": answer_rubric_critic,
+    "rubric_revise": answer_rubric_revise,
     "cv": answer_cv,
     "checklist": answer_checklist,
     "holistic": answer_holistic,

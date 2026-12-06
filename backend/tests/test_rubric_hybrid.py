@@ -87,3 +87,68 @@ def test_fairness_isolation_covers_quality_module():
     quality_path = test_fairness_isolation.ROOT / "agents" / "rubric" / "quality.py"
     assert quality_path in test_fairness_isolation.SCORING_MODULES
     assert test_fairness_isolation.violations(quality_path.read_text(encoding="utf-8")) == []
+
+
+def test_fairness_isolation_covers_critic_module():
+    critic_path = test_fairness_isolation.ROOT / "agents" / "rubric" / "critic.py"
+    assert critic_path in test_fairness_isolation.SCORING_MODULES
+    assert test_fairness_isolation.violations(critic_path.read_text(encoding="utf-8")) == []
+
+
+def test_fake_ollama_supports_critic_and_revise(fake_model, monkeypatch: pytest.MonkeyPatch):
+    draft = generate_rubric(
+        "Backend engineer",
+        "Builds Python APIs and maintains relational databases.",
+        mode="single",
+        critic_enabled=True,
+        critic_max_iters=2,
+    )
+    assert draft.source == "llm"
+    summary = client.get("/_calls").json()
+    assert summary["by_kind"]["rubric"] == 1
+    assert summary["by_kind"]["rubric_critic"] == 1
+
+    # Inject a vague initial dimension via fake response so fake_ollama triggers rubric_revise
+    fake_server.calls.clear()
+    orig_answer_rubric = fake_server.ANSWERS["rubric"]
+
+    def vague_initial_rubric(prompt: str) -> dict:
+        base = orig_answer_rubric(prompt)
+        dims = [dict(d) for d in base["dimensions"]]
+        dims[0] = {
+            **dims[0],
+            "anchors": [
+                {"level": 1, "description": "None."},
+                {"level": 2, "description": "Good."},
+                {"level": 3, "description": "Good understanding and familiar skills."},
+                {"level": 4, "description": "Strong experience with APIs."},
+                {"level": 5, "description": "Excellent and proficient."},
+            ],
+        }
+        return {"dimensions": dims, "notes": base.get("notes", [])}
+
+    monkeypatch.setitem(fake_server.ANSWERS, "rubric", vague_initial_rubric)
+    revised_draft = generate_rubric(
+        "Backend engineer",
+        "Builds Python APIs and maintains relational databases.",
+        mode="single",
+        critic_enabled=True,
+        critic_max_iters=2,
+    )
+    assert revised_draft.source == "llm"
+    rev_summary = client.get("/_calls").json()
+    assert rev_summary["by_kind"]["rubric_revise"] == 1
+    assert rev_summary["by_kind"]["rubric_critic"] == 2
+    assert "good understanding" not in revised_draft.dimensions[0].anchors[2].description.lower()
+
+
+def test_offline_conftest_redirect_works_with_critic_enabled():
+    draft = generate_rubric(
+        "Backend engineer",
+        "Builds Python APIs and PostgreSQL databases.",
+        mode="single",
+        critic_enabled=True,
+        critic_max_iters=2,
+    )
+    assert draft.source == "fallback"
+    assert len(draft.dimensions) >= 3
