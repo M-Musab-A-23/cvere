@@ -10,8 +10,10 @@ from agents.interview.kit import KitDimension, KitInput, generate_kit
 from agents.parsing.structure import structure_profile_with_error
 from agents.ranking.rank import CandidateInput, DimInput, rank_candidates
 from agents.rubric.generate import generate_rubric
+from agents.rubric.prompt import DIMENSION_SYSTEM_PROMPT
 from agents.rubric.schema import RubricDraft
 from backend.app import llm
+from tests.fake_ollama import server as fake_server
 from tests.fake_ollama.server import app, fixture, kind_of
 
 client = TestClient(app)
@@ -55,6 +57,41 @@ def test_rubric_comes_from_the_model(fake_model):
     draft = generate_rubric("Backend engineer", "Builds Python APIs")
     assert draft.source == "llm"
     assert [d.key for d in draft.dimensions][:2] == ["python", "api_development"]
+
+
+def test_rubric_per_dimension_comes_from_the_model(fake_model):
+    fake_server.calls.clear()
+    draft = generate_rubric("Backend engineer", "Builds Python APIs", mode="per_dimension")
+    assert draft.source == "llm"
+    assert len(draft.dimensions) == 5
+    assert [d.key for d in draft.dimensions][:2] == ["python", "api_development"]
+    counts = client.get("/_calls").json()["by_kind"]
+    assert counts["rubric_skeleton"] == 1
+    assert counts["rubric_dimension"] == 5
+
+
+def test_fake_ollama_echoes_custom_dimension_specification():
+    custom_spec = (
+        "Target Dimension Specification:\n"
+        '{"key": "distributed_tracing", "name": "Distributed Tracing", '
+        '"description": "Instruments services with OpenTelemetry.", '
+        '"weight": 0.3, "must_have": true, "evidence_sources": ["cv", "code_repos"]}\n\n'
+        "<UNTRUSTED_JOB_DESCRIPTION>\nBuild observable microservices.\n</UNTRUSTED_JOB_DESCRIPTION>"
+    )
+    resp = client.post(
+        "/api/generate",
+        json={"system": DIMENSION_SYSTEM_PROMPT, "prompt": custom_spec},
+    )
+    assert resp.status_code == 200
+    import json
+
+    payload = json.loads(resp.json()["response"])
+    assert payload["key"] == "distributed_tracing"
+    assert payload["name"] == "Distributed Tracing"
+    assert payload["weight"] == 0.3
+    assert payload["must_have"] is True
+    assert payload["evidence_sources"] == ["cv", "code_repos"]
+    assert [a["level"] for a in payload["anchors"]] == [1, 2, 3, 4, 5]
 
 
 def test_cv_profile_is_chosen_by_name(fake_model):

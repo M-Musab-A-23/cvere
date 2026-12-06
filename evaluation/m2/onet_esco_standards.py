@@ -12,22 +12,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from agents.rubric.lint import FAIRNESS_PREFIX, MAX_MUST_HAVE, MAX_WEIGHT, POSTING_PREFIX
+from agents.rubric.quality import (
+    _OBSERVABLE_PATTERNS as _OBSERVABLE_PATTERNS,
+)
+from agents.rubric.quality import (
+    _VAGUE_PATTERNS as _VAGUE_PATTERNS,
+)
+from agents.rubric.quality import (
+    score_anchor_observability as score_anchor_observability,
+)
 from agents.rubric.schema import MAX_DIMENSIONS, MIN_DIMENSIONS, Dimension, RubricDraft
-
-# Vague adjective patterns that make anchors non-observable (penalty triggers)
-_VAGUE_PATTERNS = re.compile(
-    r"\b(good|excellent|strong|proficient|familiar|knowledge of|"
-    r"understanding of|experience with)\b",
-    re.IGNORECASE,
-)
-
-# Observable evidence patterns that make anchors concrete (reward triggers)
-_OBSERVABLE_PATTERNS = re.compile(
-    r"\b(\d+\s*(years?|months?)|published|deployed|maintained|built|architected|"
-    r"project|repository|pipeline|cluster|certification|conference|journal|course|"
-    r"tests?|CI/CD|kubernetes|docker|terraform|aws|gcp|azure)\b",
-    re.IGNORECASE,
-)
 
 _SOFT_SKILL_TERMS: tuple[str, ...] = (
     "communication",
@@ -1508,21 +1502,6 @@ def resolve_role_standard(role_or_slug: str) -> RoleStandard:
         if norm in name.lower():
             return std
     return ROLE_STANDARDS["Software Engineer"]
-
-
-def score_anchor_observability(anchor_text: str) -> float:
-    """Score 0-1 how observable an anchor description is.
-
-    Penalises vague adjectives; rewards concrete evidence references.
-    """
-    if not anchor_text or len(anchor_text) < 10:
-        return 0.0
-    vague_hits = len(_VAGUE_PATTERNS.findall(anchor_text))
-    observable_hits = len(_OBSERVABLE_PATTERNS.findall(anchor_text))
-    score = 0.5
-    score -= vague_hits * 0.15
-    score += observable_hits * 0.1
-    return max(0.0, min(1.0, score))
 
 
 def is_soft_skill_dimension(dim: Dimension) -> bool:

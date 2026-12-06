@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import math
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, get_args
 
 from .jd_patterns import is_preferred_item, segment_section_spans
 from .jd_schema import ParsedJobDescription
@@ -15,8 +16,10 @@ from .rule_fallback import RuleBasedFallbackParser
 from .schema import (
     MAX_DIMENSIONS,
     MIN_DIMENSIONS,
+    Dimension,
     EvidenceSource,
     RubricDraft,
+    SkeletonDimension,
     slugify,
 )
 
@@ -66,17 +69,65 @@ _INTRO_FLUFF_RE = re.compile(
 )
 
 _PUB_RE = re.compile(
-    r"\b(?:publications?|papers?|journals?|conferences?|ieee|acm|neurips|icml|iclr|acl|emnlp|"
-    r"grants?|funding|research|thesis|dissertation|citations?|peer[- ]reviewed|post[- ]?doc)\b",
+    r"\b(?:publications?|journals?|"
+    r"(?:academic|scientific|research|peer[- ]reviewed|ieee|acm|scholarly)\s+conferences?|"
+    r"conferences?\s+(?:and\s+journals?|proceedings|papers?)|"
+    r"(?:research|academic|published|journal|conference|peer[- ]reviewed|"
+    r"scientific|scholarly|white|ieee|acm)\s+papers?|"
+    r"(?:independent|academic|scientific|published|peer[- ]reviewed|"
+    r"funded|grant[- ]funded|original)\s+research|"
+    r"research\s+(?:grants?|papers?|projects?|output|publications?|agenda|program|"
+    r"track|fellow|scientist|faculty|professor|experience)|"
+    r"publish(?:ed|ing)?\s+(?:in|papers?|articles?|research|journals?|findings|studies|work)|"
+    r"ieee|acm|neurips|icml|iclr|acl|emnlp|"
+    r"(?:research|nsf|nih|erc|eu|federal|academic|competitive|funding|seed|external)\s+grants?|"
+    r"grants?\s+(?:and\s+funding|writing|proposals?|awards?|funded|administration)|"
+    r"(?:research|academic|external|grant|nsf|nih|erc|eu|federal|competitive|seed)\s+funding|"
+    r"funding\s+(?:grants?|proposals?|awards?|track\s+record)|"
+    r"grant[- ]funded|thesis|dissertation|citations?|"
+    r"peer[- ]reviewed|post[- ]?doc)\b",
     re.IGNORECASE,
 )
 _CODE_RE = re.compile(
-    r"\b(?:code|coding|software|programming|python|java|javascript|typescript|go|golang|rust|"
-    r"c\+\+|sql|postgresql|mysql|mongodb|redis|api|rest|graphql|grpc|backend|frontend|"
-    r"full[- ]?stack|git|github|docker|kubernetes|terraform|pulumi|ansible|ci/cd|aws|gcp|azure|"
-    r"linux|bash|pytorch|tensorflow|scikit-learn|pandas|numpy|spark|kafka|fastapi|django|flask|"
-    r"react|node\.js|testing|tests|automation|tooling|infrastructure|devops|sre|mlops|"
-    r"observability|prometheus|grafana|opa|rego|vllm|cuda)\b",
+    r"(?:"
+    r"\b(?:code|coding|software|programming|python|java|javascript|typescript|golang|rust|"
+    r"(?:c|r)\s+"
+    r"(?:language|programming|services?|backends?|concurrency|modules?|routines?)|"
+    r"sql|postgresql|mysql|mongodb|redis|api|"
+    r"rest\s+(?:api|apis|endpoints?|services?|architecture|web)|graphql|rpc|grpc|"
+    r"backend|frontend|full[- ]?stack|git|github|docker|kubernetes|terraform|pulumi|ansible|"
+    r"ci/cd|aws|gcp|azure|linux|bash|pytorch|tensorflow|scikit-learn|pandas|numpy|spark|kafka|"
+    r"fastapi|django|flask|react\.js|reactjs|node\.js|swiftui|testing|tests|automation|tooling|"
+    r"infrastructure|devops|sre|mlops|observability|prometheus|grafana|opa|rego|vllm|cuda)\b"
+    r"|\bc(?:\+\+(?:\d+)?|#)(?!\w)"
+    r"|\.net\b"
+    r"|(?<!-)(?<!\bto\s)\bgo\s+(?:language|programming|services?|backends?|concurrency|modules?|"
+    r"routines?|code|apis?|microservices?)\b"
+    r"|(?-i:\b(?:in|using|writes?|builds?|develops?)\s+(?:in\s+)?Go\b)(?!-)(?!\s+[Ll]ive\b)"
+    r"|(?<!-)(?-i:\bGo\b)(?=\s*\))"
+    r"|(?-i:\bGo\b)(?=(?:\s*[,/&]\s*|\s+(?:and|or)\s+)"
+    r"(?:Python|Rust|Java|C\+\+|C#|TypeScript|JavaScript|Elixir|Kotlin|Scala|Ruby|SQL|"
+    r"Docker|Kubernetes)(?!\w))"
+    r"|(?:(?:\b(?:Python|Rust|Java|TypeScript|JavaScript|Elixir|Kotlin|Scala|Ruby|SQL|"
+    r"Docker|Kubernetes)|\bc(?:\+\+(?:\d+)?|#)))(?:\s*[,/&]\s*|\s+(?:and|or)\s+)(?-i:Go)\b"
+    r"|\breact\s+(?:hooks?|components?|redux|router|native|frontend|ui|typescript|javascript)\b"
+    r"|(?-i:\b(?:in|using|writes?|builds?|develops?)\s+(?:in\s+)?React\b)(?!-)"
+    r"|(?<!-)(?-i:\bReact\b)(?=\s*\))"
+    r"|(?-i:\bReact\b)(?=(?:\s*[,/&]\s*|\s+(?:and|or)\s+)"
+    r"(?:TypeScript|JavaScript|Vue|Angular|Next\.js|Node|Redux|HTML|CSS)(?!\w))"
+    r"|\b(?:TypeScript|JavaScript|Vue|Angular|Next\.js|Node|Redux|HTML|CSS)"
+    r"(?:\s*[,/&]\s*|\s+(?:and|or)\s+)(?-i:React)\b"
+    r"|\bswift\s+(?:ios|macos|xcode|programming|language|concurrency|packages?|code|"
+    r"developer|engineer)\b"
+    r"|(?-i:\b(?:in|using|writes?|builds?|develops?)\s+(?:in\s+)?Swift\b)(?!-)"
+    r"|(?<!-)(?-i:\bSwift\b)(?=\s*\))"
+    r"|(?-i:\bSwift\b)(?=(?:\s*[,/&]\s*|\s+(?:and|or)\s+)"
+    r"(?:Objective-C|Kotlin|iOS|Xcode|UIKit|SwiftUI)(?!\w))"
+    r"|\b(?:Objective-C|Kotlin|iOS|Xcode|UIKit|SwiftUI)"
+    r"(?:\s*[,/&]\s*|\s+(?:and|or)\s+)(?-i:Swift)\b"
+    r"|(?-i:\bRESTful\b)"
+    r"|\b(?:builds?|designs?|develops?|exposes?|implements?)\s+(?-i:\bREST\b)\b"
+    r")",
     re.IGNORECASE,
 )
 _CERT_RE = re.compile(
@@ -682,7 +733,11 @@ def fallback_rubric(
         is_deg_mandatory = bool(deg.is_mandatory) and not deg_is_pref
         ev = _infer_evidence_sources(deg_ctx, kind="degree")
         if (
-            re.search(r"\b(?:ph\.?d|doctor(?:ate|al)|research)\b", deg_ctx, re.I)
+            re.search(
+                r"\b(?:ph\.?d|doctor(?:ate|al)|(?:academic|scientific|graduate)\s+research)\b",
+                deg_ctx,
+                re.I,
+            )
             and "publications" not in ev
         ):
             ev.append("publications")
@@ -916,5 +971,123 @@ def fallback_rubric(
             "notes": notes,
             "warnings": [FALLBACK_WARNING],
             "source": "fallback",
+        }
+    )
+
+
+_VALID_EVIDENCE_SOURCES: tuple[EvidenceSource, ...] = get_args(EvidenceSource)
+_VALID_EVIDENCE_SET: frozenset[str] = frozenset(_VALID_EVIDENCE_SOURCES)
+
+
+def _infer_skeleton_dim_kind(text: str, evidence_sources: Sequence[str]) -> str:
+    if re.search(
+        r"\b(?:degree|bachelor|master|ph\.?d|doctor(?:ate|al)|diploma|academic)\b",
+        text,
+        re.I,
+    ):
+        return "degree"
+    if re.search(r"\b(?:years?|tenure|relevant\s+(?:work\s+)?experience)\b", text, re.I):
+        return "experience"
+    if "certifications" in evidence_sources or _CERT_RE.search(text):
+        return "certification"
+    return "general"
+
+
+def fallback_dimension_from_skeleton(
+    skeleton_dim: SkeletonDimension | Mapping[str, Any],
+    *,
+    title: str = "",
+    description: str = "",
+    requirements: str = "",
+    parsed: ParsedJobDescription | None = None,
+    received: ReceivedJobDescription | None = None,
+    allowed_terms: set[str] | None = None,
+) -> Dimension:
+    """Construct a valid 7-field Dimension deterministically from a skeleton outline."""
+    if isinstance(skeleton_dim, SkeletonDimension):
+        raw_key = skeleton_dim.key
+        raw_name = skeleton_dim.name
+        raw_desc = skeleton_dim.description
+        raw_weight: Any = skeleton_dim.weight
+        raw_must_have = skeleton_dim.must_have
+        raw_sources: Sequence[Any] = skeleton_dim.evidence_sources
+    else:
+        raw_key = str(skeleton_dim.get("key") or "")
+        raw_name = str(skeleton_dim.get("name") or "")
+        raw_desc = str(skeleton_dim.get("description") or "")
+        raw_weight = skeleton_dim.get("weight", 0.2)
+        raw_must_have = bool(skeleton_dim.get("must_have", False))
+        src_val = skeleton_dim.get("evidence_sources")
+        raw_sources = src_val if isinstance(src_val, (list, tuple)) else []
+
+    effective_allowed = (
+        extract_explicit_preferences(
+            title=title,
+            description=description,
+            requirements=requirements,
+        )
+        if allowed_terms is None
+        else allowed_terms
+    )
+    resolved_title = title.strip() or (received.raw_title if received else "") or "Role"
+    effective_parsed = (
+        RuleBasedFallbackParser().parse(description, title=resolved_title)
+        if parsed is None
+        else parsed
+    )
+
+    safe_name = _strip_disallowed_terms(raw_name, effective_allowed).strip(" .,:;-–")
+    if not re.search(r"[A-Za-z0-9]", safe_name):
+        safe_name = "Role Capability"
+
+    safe_key_source = _strip_disallowed_terms(raw_key.replace("_", " "), effective_allowed)
+    key = slugify(safe_key_source) or slugify(safe_name) or "role_capability"
+
+    safe_desc = _strip_disallowed_terms(raw_desc, effective_allowed).strip()
+    if not re.search(r"[A-Za-z0-9]", safe_desc):
+        safe_desc = f"Evaluates capability in {safe_name}."
+
+    try:
+        weight = float(raw_weight)
+    except (TypeError, ValueError):
+        weight = 0.2
+    if not math.isfinite(weight) or weight <= 0:
+        weight = 0.2
+
+    must_have = False if _is_soft_skill(f"{key} {safe_name}") else bool(raw_must_have)
+
+    filtered_sources = list(
+        dict.fromkeys(
+            str(src).strip() for src in raw_sources if str(src).strip() in _VALID_EVIDENCE_SET
+        )
+    )
+    kind = _infer_skeleton_dim_kind(f"{key} {safe_name} {safe_desc}", filtered_sources)
+    if not filtered_sources:
+        filtered_sources = _infer_evidence_sources(
+            f"{safe_name} {safe_desc} {description}",
+            kind=kind,
+        )
+
+    anchor_topic = (
+        safe_name
+        if (len(safe_name) >= 3 and safe_name != "Role Capability" and kind != "experience")
+        else safe_desc
+    )
+    anchors = _build_observable_anchors(
+        kind,
+        anchor_topic,
+        parsed=effective_parsed,
+        allowed_terms=effective_allowed,
+    )
+
+    return Dimension.model_validate(
+        {
+            "key": key,
+            "name": safe_name,
+            "description": safe_desc,
+            "weight": weight,
+            "must_have": must_have,
+            "evidence_sources": filtered_sources,
+            "anchors": anchors,
         }
     )

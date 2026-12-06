@@ -182,3 +182,65 @@ class RubricDraft(BaseModel):
         self.warnings = list(dict.fromkeys(self.warnings))
         self.dimensions = kept
         return self
+
+
+class SkeletonDimension(BaseModel):
+    """Outline of a single rubric dimension before scoring anchors are authored."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    key: str
+    name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    weight: float = Field(gt=0, allow_inf_nan=False)
+    must_have: bool = False
+    evidence_sources: list[EvidenceSource] = Field(min_length=1)
+
+    @field_validator("key")
+    @classmethod
+    def _snake_case(cls, value: str) -> str:
+        slug = slugify(value)
+        if not slug:
+            raise ValueError("key must contain letters or digits")
+        return slug
+
+    @field_validator("evidence_sources")
+    @classmethod
+    def _unique_sources(cls, sources: list[EvidenceSource]) -> list[EvidenceSource]:
+        return list(dict.fromkeys(sources))
+
+
+class RubricSkeleton(BaseModel):
+    """Validated, deduplicated, and weight-normalised rubric outline (3 to 8 dimensions)."""
+
+    dimensions: list[SkeletonDimension]
+    notes: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _normalise(self) -> RubricSkeleton:
+        seen_keys: set[str] = set()
+        seen_names: set[str] = set()
+        kept: list[SkeletonDimension] = []
+        for dim in self.dimensions:
+            norm_name = dim.name.strip().casefold()
+            if dim.key in seen_keys or norm_name in seen_names:
+                continue
+            seen_keys.add(dim.key)
+            seen_names.add(norm_name)
+            kept.append(dim.model_copy())
+
+        if not MIN_DIMENSIONS <= len(kept) <= MAX_DIMENSIONS:
+            raise ValueError(
+                f"a rubric skeleton needs {MIN_DIMENSIONS} to {MAX_DIMENSIONS} distinct "
+                f"dimensions, got {len(kept)}"
+            )
+
+        total = sum(d.weight for d in kept)
+        for dim in kept:
+            dim.weight = round(dim.weight / total, 3)
+        kept[-1].weight = round(1.0 - sum(d.weight for d in kept[:-1]), 3)
+        if any(d.weight <= 0 for d in kept):
+            raise ValueError("weights are too uneven to normalise")
+
+        self.dimensions = kept
+        return self

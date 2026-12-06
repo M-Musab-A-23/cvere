@@ -7,17 +7,21 @@ variables and conservative defaults when keys are absent.
 
 from __future__ import annotations
 
+import math
 import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from dotenv import dotenv_values
 
 AGENTS_ENV_PATH = Path(__file__).resolve().parent / ".env"
+
+RubricMode = Literal["single", "per_dimension"]
+VALID_RUBRIC_MODES: frozenset[str] = frozenset({"single", "per_dimension"})
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 DEFAULT_MODEL = "qwen2.5:3b"
@@ -25,6 +29,12 @@ DEFAULT_MAX_TOKENS = 1500
 DEFAULT_SERVER_RETRIES = 2
 DEFAULT_TIMEOUT = 180.0
 DEFAULT_THINK: bool | None = None
+DEFAULT_RUBRIC_MODE: RubricMode = "single"
+DEFAULT_RUBRIC_CRITIC_ENABLED: bool = False
+DEFAULT_RUBRIC_CRITIC_MAX_ITERS: int = 2
+DEFAULT_RUBRIC_GEN_TIME_BUDGET_S: float = 300.0
+DEFAULT_RUBRIC_SPARSE_GATE_ENABLED: bool = False
+DEFAULT_RUBRIC_TAXONOMY_ENABLED: bool = False
 SERVER_RETRY_PAUSE = 3.0
 
 _UNSET = object()
@@ -32,7 +42,7 @@ _UNSET = object()
 
 @dataclass(frozen=True)
 class AgentLLMConfig:
-    """Resolved Ollama settings for `agents/`."""
+    """Resolved Ollama and rubric-generator settings for `agents/`."""
 
     base_url: str = DEFAULT_BASE_URL
     model: str = DEFAULT_MODEL
@@ -40,9 +50,15 @@ class AgentLLMConfig:
     server_retries: int = DEFAULT_SERVER_RETRIES
     timeout: float = DEFAULT_TIMEOUT
     think: bool | None = DEFAULT_THINK
+    rubric_mode: RubricMode = DEFAULT_RUBRIC_MODE
+    rubric_critic_enabled: bool = DEFAULT_RUBRIC_CRITIC_ENABLED
+    rubric_critic_max_iters: int = DEFAULT_RUBRIC_CRITIC_MAX_ITERS
+    rubric_gen_time_budget_s: float = DEFAULT_RUBRIC_GEN_TIME_BUDGET_S
+    rubric_sparse_gate_enabled: bool = DEFAULT_RUBRIC_SPARSE_GATE_ENABLED
+    rubric_taxonomy_enabled: bool = DEFAULT_RUBRIC_TAXONOMY_ENABLED
 
 
-def _parse_optional_bool(raw: str | None) -> bool | None:
+def _parse_optional_bool(raw: str | None, *, key: str = "LLM_THINK") -> bool | None:
     if raw is None:
         return None
     val = raw.strip().lower()
@@ -52,7 +68,23 @@ def _parse_optional_bool(raw: str | None) -> bool | None:
         return True
     if val in {"false", "0", "no", "off"}:
         return False
-    raise ValueError(f"Invalid boolean value for LLM_THINK: {raw!r}")
+    raise ValueError(f"Invalid boolean value for {key}: {raw!r}")
+
+
+def _parse_bool(raw: str | None, default: bool, *, key: str) -> bool:
+    parsed = _parse_optional_bool(raw, key=key)
+    return default if parsed is None else parsed
+
+
+def _parse_rubric_mode(raw: str | None) -> RubricMode:
+    if raw is None or not raw.strip():
+        return DEFAULT_RUBRIC_MODE
+    val = raw.strip().lower()
+    if val == "single":
+        return "single"
+    if val == "per_dimension":
+        return "per_dimension"
+    raise ValueError(f"Invalid RUBRIC_MODE {raw!r}; expected 'single' or 'per_dimension'")
 
 
 def _parse_int(raw: str | None, default: int) -> int:
@@ -61,10 +93,24 @@ def _parse_int(raw: str | None, default: int) -> int:
     return int(raw.strip())
 
 
+def _parse_positive_int(raw: str | None, default: int, *, key: str) -> int:
+    val = _parse_int(raw, default)
+    if val < 1:
+        raise ValueError(f"{key} must be >= 1, got {val}")
+    return val
+
+
 def _parse_float(raw: str | None, default: float) -> float:
     if raw is None or not raw.strip():
         return default
     return float(raw.strip())
+
+
+def _parse_positive_float(raw: str | None, default: float, *, key: str) -> float:
+    val = _parse_float(raw, default)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"{key} must be a positive finite number, got {val}")
+    return val
 
 
 def load_config(env_path: Path | None = None) -> AgentLLMConfig:
@@ -88,7 +134,33 @@ def load_config(env_path: Path | None = None) -> AgentLLMConfig:
     max_tokens = _parse_int(_get("LLM_MAX_TOKENS"), DEFAULT_MAX_TOKENS)
     server_retries = _parse_int(_get("LLM_SERVER_RETRIES"), DEFAULT_SERVER_RETRIES)
     timeout = _parse_float(_get("LLM_TIMEOUT"), DEFAULT_TIMEOUT)
-    think = _parse_optional_bool(_get("LLM_THINK"))
+    think = _parse_optional_bool(_get("LLM_THINK"), key="LLM_THINK")
+    rubric_mode = _parse_rubric_mode(_get("RUBRIC_MODE"))
+    rubric_critic_enabled = _parse_bool(
+        _get("RUBRIC_CRITIC_ENABLED"),
+        DEFAULT_RUBRIC_CRITIC_ENABLED,
+        key="RUBRIC_CRITIC_ENABLED",
+    )
+    rubric_critic_max_iters = _parse_positive_int(
+        _get("RUBRIC_CRITIC_MAX_ITERS"),
+        DEFAULT_RUBRIC_CRITIC_MAX_ITERS,
+        key="RUBRIC_CRITIC_MAX_ITERS",
+    )
+    rubric_gen_time_budget_s = _parse_positive_float(
+        _get("RUBRIC_GEN_TIME_BUDGET_S"),
+        DEFAULT_RUBRIC_GEN_TIME_BUDGET_S,
+        key="RUBRIC_GEN_TIME_BUDGET_S",
+    )
+    rubric_sparse_gate_enabled = _parse_bool(
+        _get("RUBRIC_SPARSE_GATE_ENABLED"),
+        DEFAULT_RUBRIC_SPARSE_GATE_ENABLED,
+        key="RUBRIC_SPARSE_GATE_ENABLED",
+    )
+    rubric_taxonomy_enabled = _parse_bool(
+        _get("RUBRIC_TAXONOMY_ENABLED"),
+        DEFAULT_RUBRIC_TAXONOMY_ENABLED,
+        key="RUBRIC_TAXONOMY_ENABLED",
+    )
 
     return AgentLLMConfig(
         base_url=base_url,
@@ -97,6 +169,12 @@ def load_config(env_path: Path | None = None) -> AgentLLMConfig:
         server_retries=server_retries,
         timeout=timeout,
         think=think,
+        rubric_mode=rubric_mode,
+        rubric_critic_enabled=rubric_critic_enabled,
+        rubric_critic_max_iters=rubric_critic_max_iters,
+        rubric_gen_time_budget_s=rubric_gen_time_budget_s,
+        rubric_sparse_gate_enabled=rubric_sparse_gate_enabled,
+        rubric_taxonomy_enabled=rubric_taxonomy_enabled,
     )
 
 
