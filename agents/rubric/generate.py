@@ -40,7 +40,14 @@ from .prompt import (
     retry_skeleton_prompt,
 )
 from .receiver import ReceivedJobDescription, receive_job_description
-from .schema import Dimension, RubricDraft, RubricSkeleton, repair_anchors
+from .schema import (
+    MAX_TRACE_ENTRIES,
+    Dimension,
+    RubricDraft,
+    RubricSkeleton,
+    TraceEntry,
+    repair_anchors,
+)
 from .sparsity import SparsityAssessment, assess_sparsity, format_sparse_warnings
 
 logger = logging.getLogger(__name__)
@@ -251,10 +258,19 @@ def _has_budget(start_time: float, budget_s: float, now_fn: Callable[[], float])
     return (now_fn() - start_time) < budget_s
 
 
-def _from_model(base_prompt: str) -> RubricDraft | None:
+def _from_model(
+    base_prompt: str,
+    *,
+    now_fn: Callable[[], float] | None = None,
+    trace: list[TraceEntry] | None = None,
+) -> RubricDraft | None:
+    clock = now_fn or time.monotonic
+    t0 = clock()
     prompt = base_prompt
+    llm_calls = 0
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
+            llm_calls += 1
             raw = llm.generate_json(
                 prompt=prompt,
                 system=SYSTEM_PROMPT,
@@ -267,10 +283,33 @@ def _from_model(base_prompt: str) -> RubricDraft | None:
                 attempt,
                 exc,
             )
+            if trace is not None:
+                trace.append(
+                    TraceEntry(
+                        stage="synthesis",
+                        iteration=attempt,
+                        action="single_shot",
+                        outcome="transport_error",
+                        duration_ms=max(0, int((clock() - t0) * 1000)),
+                        llm_calls=llm_calls,
+                    )
+                )
             return None
 
         try:
-            return _validate_llm_response(raw)
+            out = _validate_llm_response(raw)
+            if trace is not None:
+                trace.append(
+                    TraceEntry(
+                        stage="synthesis",
+                        iteration=attempt,
+                        action="single_shot",
+                        outcome="llm",
+                        duration_ms=max(0, int((clock() - t0) * 1000)),
+                        llm_calls=llm_calls,
+                    )
+                )
+            return out
         except (json.JSONDecodeError, ValidationError, ValueError, TypeError) as exc:
             err_msg = format_validation_errors(exc)
             logger.warning(
@@ -281,6 +320,17 @@ def _from_model(base_prompt: str) -> RubricDraft | None:
             )
             prompt = retry_prompt(base_prompt, err_msg)
 
+    if trace is not None:
+        trace.append(
+            TraceEntry(
+                stage="synthesis",
+                iteration=MAX_ATTEMPTS,
+                action="single_shot",
+                outcome="validation_failed",
+                duration_ms=max(0, int((clock() - t0) * 1000)),
+                llm_calls=llm_calls,
+            )
+        )
     return None
 
 
@@ -295,6 +345,7 @@ def _from_model_per_dimension(
     start_time: float,
     budget_s: float,
     now_fn: Callable[[], float],
+    trace: list[TraceEntry] | None = None,
 ) -> RubricDraft | None:
     skeleton_base = build_skeleton_prompt(
         title,
@@ -307,6 +358,9 @@ def _from_model_per_dimension(
     )
     skel_prompt = skeleton_base
     skeleton: RubricSkeleton | None = None
+    skel_t0 = time.perf_counter()
+    skel_calls = 0
+    skel_attempts = 0
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if not _has_budget(start_time, budget_s, now_fn):
             logger.warning(
@@ -315,7 +369,9 @@ def _from_model_per_dimension(
                 attempt,
             )
             break
+        skel_attempts = attempt
         try:
+            skel_calls += 1
             raw = llm.generate_json(
                 prompt=skel_prompt,
                 system=SKELETON_SYSTEM_PROMPT,
@@ -343,6 +399,17 @@ def _from_model_per_dimension(
             )
             skel_prompt = retry_skeleton_prompt(skeleton_base, err_msg)
 
+    if trace is not None:
+        trace.append(
+            TraceEntry(
+                stage="synthesis",
+                iteration=skel_attempts,
+                action="per_dimension_skeleton",
+                outcome="ok" if skeleton is not None else "fallback",
+                duration_ms=max(0, int((time.perf_counter() - skel_t0) * 1000)),
+                llm_calls=skel_calls,
+            )
+        )
     if skeleton is None:
         return None
 
@@ -357,6 +424,8 @@ def _from_model_per_dimension(
     dims: list[Dimension] = []
     warnings: list[str] = []
     llm_success_count = 0
+    dim_author_t0 = time.perf_counter()
+    dim_calls = 0
 
     for skel_dim in skeleton.dimensions:
         dim_base = build_dimension_prompt(
@@ -384,6 +453,7 @@ def _from_model_per_dimension(
                 )
                 break
             try:
+                dim_calls += 1
                 raw = llm.generate_json(
                     prompt=dim_prompt,
                     system=DIMENSION_SYSTEM_PROMPT,
@@ -432,6 +502,22 @@ def _from_model_per_dimension(
             warnings.append(f"Dimension '{fb_dim.key}': generated by fallback")
 
     source: Literal["llm", "fallback"] = "llm" if llm_success_count > 0 else "fallback"
+    if trace is not None:
+        outcome = (
+            "all_llm"
+            if llm_success_count == len(skeleton.dimensions)
+            else ("partial_fallback" if llm_success_count > 0 else "all_fallback")
+        )
+        trace.append(
+            TraceEntry(
+                stage="synthesis",
+                iteration=len(skeleton.dimensions),
+                action="per_dimension_author",
+                outcome=outcome,
+                duration_ms=max(0, int((time.perf_counter() - dim_author_t0) * 1000)),
+                llm_calls=dim_calls,
+            )
+        )
     try:
         return RubricDraft(
             dimensions=dims,
@@ -497,18 +583,56 @@ def generate_rubric(
         if explicit_preferences is not None
         else None
     )
+    trace: list[TraceEntry] = []
+
     raw_input = description if source is None else source
+    recv_t0 = time.perf_counter()
     received = receive_job_description(
         raw_input,
         title=title,
         requirements=requirements,
         filename=filename,
     )
-    resolved_title = title.strip() or received.raw_title or "Role"
-    parsed = parse_job_description(received.raw_text, title=resolved_title)
-    sparsity: SparsityAssessment | None = (
-        assess_sparsity(parsed, received) if resolved_sparse_gate_enabled else None
+    trace.append(
+        TraceEntry(
+            stage="receive",
+            action="ingest_and_strip",
+            outcome="ok",
+            duration_ms=max(0, int((time.perf_counter() - recv_t0) * 1000)),
+            llm_calls=0,
+        )
     )
+    resolved_title = title.strip() or received.raw_title or "Role"
+    parse_t0 = time.perf_counter()
+    parsed = parse_job_description(received.raw_text, title=resolved_title)
+    parse_meta = parsed.extraction_metadata
+    parse_calls = (
+        0 if (parse_meta.is_fallback and not parse_meta.validation_errors) else parse_meta.attempts
+    )
+    trace.append(
+        TraceEntry(
+            stage="parse",
+            action="parse_jd",
+            outcome="fallback" if parse_meta.is_fallback else "llm",
+            duration_ms=max(0, int((time.perf_counter() - parse_t0) * 1000)),
+            llm_calls=parse_calls,
+        )
+    )
+
+    sparsity: SparsityAssessment | None = None
+    if resolved_sparse_gate_enabled:
+        sparse_t0 = time.perf_counter()
+        sparsity = assess_sparsity(parsed, received)
+        trace.append(
+            TraceEntry(
+                stage="sparse_gate",
+                action="assess_sparsity",
+                outcome="sparse" if sparsity.is_sparse else "not_sparse",
+                issue_codes=list(sparsity.reasons),
+                duration_ms=max(0, int((time.perf_counter() - sparse_t0) * 1000)),
+                llm_calls=0,
+            )
+        )
 
     if resolved_mode == "per_dimension":
         draft = _from_model_per_dimension(
@@ -521,6 +645,7 @@ def generate_rubric(
             start_time=start_time,
             budget_s=resolved_budget_s,
             now_fn=now_fn,
+            trace=trace,
         )
     else:
         base_prompt = build_synthesis_prompt(
@@ -530,9 +655,10 @@ def generate_rubric(
             requirements=requirements,
             explicit_preferences=prefs,
         )
-        draft = _from_model(base_prompt)
+        draft = _from_model(base_prompt, now_fn=now_fn, trace=trace)
 
     if draft is None:
+        fb_t0 = time.perf_counter()
         draft = fallback_rubric(
             resolved_title,
             received.clean_text,
@@ -540,7 +666,17 @@ def generate_rubric(
             parsed=parsed,
             received=received,
         )
+        trace.append(
+            TraceEntry(
+                stage="synthesis",
+                action="fallback_rubric",
+                outcome="fallback",
+                duration_ms=max(0, int((time.perf_counter() - fb_t0) * 1000)),
+                llm_calls=0,
+            )
+        )
 
+    guard_t0 = time.perf_counter()
     draft = _propagate_explicit_notes(
         draft,
         title=resolved_title,
@@ -550,6 +686,15 @@ def generate_rubric(
     )
     draft = strip_soft_skill_must_haves(draft)
     draft = enforce_must_have_cap(draft)
+    trace.append(
+        TraceEntry(
+            stage="guardrails",
+            action="enforce_guardrails",
+            outcome="ok",
+            duration_ms=max(0, int((time.perf_counter() - guard_t0) * 1000)),
+            llm_calls=0,
+        )
+    )
 
     if resolved_critic_enabled:
         draft = run_critic_loop(
@@ -565,7 +710,9 @@ def generate_rubric(
             temperature=TEMPERATURE,
             timeout=TIMEOUT_SECONDS,
             guardrails_fn=lambda d: enforce_must_have_cap(strip_soft_skill_must_haves(d)),
+            trace=trace,
         )
+        guard2_t0 = time.perf_counter()
         draft = _propagate_explicit_notes(
             draft,
             title=resolved_title,
@@ -575,6 +722,15 @@ def generate_rubric(
         )
         draft = strip_soft_skill_must_haves(draft)
         draft = enforce_must_have_cap(draft)
+        trace.append(
+            TraceEntry(
+                stage="guardrails",
+                action="enforce_guardrails",
+                outcome="ok",
+                duration_ms=max(0, int((time.perf_counter() - guard2_t0) * 1000)),
+                llm_calls=0,
+            )
+        )
 
     if sparsity is not None and sparsity.is_sparse:
         sparse_warnings = format_sparse_warnings(sparsity)
@@ -587,13 +743,14 @@ def generate_rubric(
             }
         )
 
+    lint_t0 = time.perf_counter()
     posting_warnings = lint_posting(
         resolved_title,
         received.clean_text,
         requirements,
         explicit_preferences=prefs,
     )
-    return apply_lint(
+    final_draft = apply_lint(
         draft,
         posting_warnings=posting_warnings,
         title=resolved_title,
@@ -601,3 +758,13 @@ def generate_rubric(
         requirements=requirements,
         explicit_preferences=prefs,
     )
+    trace.append(
+        TraceEntry(
+            stage="lint",
+            action="apply_lint",
+            outcome="warnings" if final_draft.warnings else "clean",
+            duration_ms=max(0, int((time.perf_counter() - lint_t0) * 1000)),
+            llm_calls=0,
+        )
+    )
+    return final_draft.model_copy(update={"trace": trace[:MAX_TRACE_ENTRIES]})

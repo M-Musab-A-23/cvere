@@ -138,7 +138,14 @@ def _rubric(ctx: JobContext):
                 action="rubric_generated",
                 entity_type="rubric",
                 entity_id=rubric.id,
-                detail={"rubric_id": rubric.id, "version": rubric.version, "source": draft.source},
+                detail={
+                    "rubric_id": rubric.id,
+                    "version": rubric.version,
+                    "source": draft.source,
+                    "is_sparse_posting": draft.is_sparse_posting,
+                    "clarification_count": len(draft.clarification_requests),
+                    "trace": [entry.model_dump() for entry in draft.trace],
+                },
             )
         )
         db.commit()

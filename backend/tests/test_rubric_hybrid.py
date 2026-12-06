@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import json
 from typing import get_args
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from agents import llm as agents_llm
 from agents.rubric.generate import generate_rubric
 from agents.rubric.schema import Dimension, EvidenceSource
 from backend.app import llm as backend_llm
+from backend.app.db import SessionLocal
 from backend.app.main import app as backend_app
+from backend.app.models import AuditLog
 from backend.tests import test_fairness_isolation
 from tests.fake_ollama import server as fake_server
 
@@ -128,6 +132,44 @@ def test_sparse_gate_api_flow_surfaces_warnings_and_allows_approval(
         approved = api_client.post(f"/api/rubrics/{rid}/approve")
         assert approved.status_code == 200
         assert approved.json()["status"] == "approved"
+
+
+def test_handlers_rubric_persists_audit_trace_without_raw_jd_text(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    sentinel = "UNIQUE_BACKEND_SENTINEL_4242"
+    monkeypatch.setenv("RUBRIC_SPARSE_GATE_ENABLED", "true")
+    with TestClient(backend_app) as api_client:
+        job = api_client.post(
+            "/api/jobs",
+            json={"title": "Office Assistant", "description": sentinel},
+        ).json()
+        jid = job["id"]
+        started = api_client.post(f"/api/jobs/{jid}/rubric/generate")
+        assert started.status_code == 202
+        rid = started.json()["id"]
+
+    with SessionLocal() as db:
+        entry = db.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.entity_type == "rubric",
+                AuditLog.entity_id == rid,
+                AuditLog.action == "rubric_generated",
+            )
+            .order_by(AuditLog.id.desc())
+        ).first()
+    assert entry is not None
+    detail = entry.detail
+    assert detail["is_sparse_posting"] is True
+    assert detail["clarification_count"] >= 2
+    trace = detail["trace"]
+    assert isinstance(trace, list) and len(trace) >= 5
+    stages = [item["stage"] for item in trace]
+    assert stages[0] == "receive"
+    assert "sparse_gate" in stages
+    assert stages[-1] == "lint"
+    assert sentinel not in json.dumps(detail)
 
 
 def test_fake_ollama_supports_critic_and_revise(fake_model, monkeypatch: pytest.MonkeyPatch):

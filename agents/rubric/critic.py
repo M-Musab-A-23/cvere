@@ -16,7 +16,7 @@ from .grounding import extract_json_object
 from .lint import MAX_MUST_HAVE, MAX_WEIGHT, lint_rubric
 from .prompt import MAX_CHARS, _wrap_untrusted_section, sanitize_untrusted_text
 from .quality import DraftQualityReport, assess_draft_quality
-from .schema import Dimension, RubricDraft, repair_anchors, slugify
+from .schema import Dimension, RubricDraft, TraceEntry, repair_anchors, slugify
 
 logger = logging.getLogger(__name__)
 
@@ -286,6 +286,7 @@ def run_critic_loop(
     temperature: float = 0.2,
     timeout: float | None = None,
     guardrails_fn: Callable[[RubricDraft], RubricDraft] | None = None,
+    trace: list[TraceEntry] | None = None,
 ) -> RubricDraft:
     """Run a bounded code-owned critic/revise loop preserving unflagged dimensions."""
     if max_iters <= 0:
@@ -293,6 +294,7 @@ def run_critic_loop(
 
     clock = now_fn or time.monotonic
     t0 = clock() if start_time is None else start_time
+    trace_log = trace if trace is not None else []
 
     if guardrails_fn is None:
         from .generate import enforce_must_have_cap, strip_soft_skill_must_haves
@@ -323,10 +325,21 @@ def run_critic_loop(
                 budget_s,
                 iteration,
             )
+            trace_log.append(
+                TraceEntry(
+                    stage="critic",
+                    iteration=iteration,
+                    action="budget_check",
+                    outcome="budget_exhausted",
+                    duration_ms=0,
+                    llm_calls=0,
+                )
+            )
             break
 
         det_issues = _deterministic_issues_by_key(best, best_quality)
         critic_prompt = build_critic_prompt(best, clean_text, best_quality)
+        rev_t0 = time.perf_counter()
 
         try:
             raw_critic = llm.generate_json(
@@ -341,6 +354,16 @@ def run_critic_loop(
                 iteration,
                 exc,
             )
+            trace_log.append(
+                TraceEntry(
+                    stage="critic",
+                    iteration=iteration,
+                    action="critic_review",
+                    outcome="transport_error",
+                    duration_ms=max(0, int((time.perf_counter() - rev_t0) * 1000)),
+                    llm_calls=1,
+                )
+            )
             break
 
         try:
@@ -350,6 +373,16 @@ def run_critic_loop(
                 "Critic JSON invalid on iteration %d (%s); skipping iteration",
                 iteration,
                 exc,
+            )
+            trace_log.append(
+                TraceEntry(
+                    stage="critic",
+                    iteration=iteration,
+                    action="critic_review",
+                    outcome="invalid_json",
+                    duration_ms=max(0, int((time.perf_counter() - rev_t0) * 1000)),
+                    llm_calls=1,
+                )
             )
             continue
 
@@ -387,11 +420,27 @@ def run_critic_loop(
             dim.key in must_have_proposals and must_have_proposals[dim.key] != dim.must_have
             for dim in best.dimensions
         )
+        all_flagged_codes = sorted(
+            {code for codes in issue_codes_by_key.values() for code in codes}
+        )
+        trace_log.append(
+            TraceEntry(
+                stage="critic",
+                iteration=iteration,
+                action="critic_review",
+                outcome="flagged" if (flagged_keys or has_must_have_change) else "all_ok",
+                issue_codes=all_flagged_codes,
+                duration_ms=max(0, int((time.perf_counter() - rev_t0) * 1000)),
+                llm_calls=1,
+            )
+        )
         if not flagged_keys and not has_must_have_change:
             break
 
         revised_dims: list[Dimension] = []
         budget_stopped = False
+        revise_t0 = time.perf_counter()
+        revise_calls = 0
         for dim in best.dimensions:
             if dim.key not in flagged_keys:
                 proposed = must_have_proposals.get(dim.key)
@@ -420,6 +469,7 @@ def run_critic_loop(
                 proposed_must_have=must_have_proposals.get(dim.key),
             )
             try:
+                revise_calls += 1
                 raw_rev = llm.generate_json(
                     prompt=revise_prompt,
                     system=REVISE_SYSTEM_PROMPT,
@@ -446,6 +496,17 @@ def run_critic_loop(
             candidate = apply_guardrails(candidate)
         except (ValidationError, ValueError, TypeError) as exc:
             logger.warning("Revised rubric failed validation (%s); keeping prior draft", exc)
+            trace_log.append(
+                TraceEntry(
+                    stage="critic",
+                    iteration=iteration,
+                    action="targeted_revise",
+                    outcome="validation_failed",
+                    issue_codes=all_flagged_codes,
+                    duration_ms=max(0, int((time.perf_counter() - revise_t0) * 1000)),
+                    llm_calls=revise_calls,
+                )
+            )
             continue
 
         cand_quality = assess_draft_quality(candidate, jd_text=clean_text)
@@ -462,6 +523,17 @@ def run_critic_loop(
             best = candidate
             best_quality = cand_quality
             best_lint_count = cand_lint_count
+            trace_log.append(
+                TraceEntry(
+                    stage="critic",
+                    iteration=iteration,
+                    action="targeted_revise",
+                    outcome="accepted",
+                    issue_codes=all_flagged_codes,
+                    duration_ms=max(0, int((time.perf_counter() - revise_t0) * 1000)),
+                    llm_calls=revise_calls,
+                )
+            )
         else:
             logger.info(
                 "Critic revision on iteration %d rejected by monotonic guard "
@@ -473,6 +545,17 @@ def run_critic_loop(
                 cand_quality.mean_observability,
                 best_lint_count,
                 cand_lint_count,
+            )
+            trace_log.append(
+                TraceEntry(
+                    stage="critic",
+                    iteration=iteration,
+                    action="targeted_revise",
+                    outcome="rejected",
+                    issue_codes=all_flagged_codes,
+                    duration_ms=max(0, int((time.perf_counter() - revise_t0) * 1000)),
+                    llm_calls=revise_calls,
+                )
             )
 
     return best
