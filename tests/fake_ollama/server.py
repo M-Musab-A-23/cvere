@@ -35,6 +35,8 @@ EMBEDDING_SIZE = 16
 KINDS = {
     "You are an expert hiring rubric designer": "rubric",
     "You design hiring rubrics": "rubric",
+    "You plan the high-level dimension outline for a hiring rubric": "rubric_skeleton",
+    "You author one detailed hiring rubric dimension": "rubric_dimension",
     "You extract structured data from a CV": "cv",
     "You judge whether the claims": "checklist",
     "You assess one section": "holistic",
@@ -83,6 +85,87 @@ def max_level(claims_text: str) -> int:
 # ---------- answers ----------
 def answer_rubric(prompt: str) -> dict:
     return fixture("rubric.json")
+
+
+def answer_rubric_skeleton(prompt: str) -> dict:
+    base = fixture("rubric.json")
+    raw_dims = base.get("dimensions", [])
+    total = sum(float(d.get("weight", 1.0)) for d in raw_dims) or 1.0
+    dims = []
+    for dim in raw_dims:
+        dims.append(
+            {
+                "key": dim["key"],
+                "name": dim["name"],
+                "description": dim["description"],
+                "weight": round(float(dim.get("weight", 1.0)) / total, 3),
+                "must_have": bool(dim.get("must_have", False)),
+                "evidence_sources": list(dim.get("evidence_sources") or ["cv"]),
+            }
+        )
+    if dims:
+        dims[-1]["weight"] = round(1.0 - sum(d["weight"] for d in dims[:-1]), 3)
+    return {
+        "dimensions": dims,
+        "notes": list(base.get("notes") or []),
+    }
+
+
+def answer_rubric_dimension(prompt: str) -> dict:
+    spec = json_after(prompt, "Target Dimension Specification:") or {}
+    base = fixture("rubric.json")
+    by_key = {d["key"]: d for d in base.get("dimensions", [])}
+    key = str(spec.get("key") or "python")
+    matched = by_key.get(key) or {}
+    name = str(spec.get("name") or matched.get("name") or key.replace("_", " ").title())
+    description = str(
+        spec.get("description") or matched.get("description") or f"Evaluates {name} deliverables."
+    )
+    weight = float(
+        spec.get("weight") if spec.get("weight") is not None else matched.get("weight", 0.25)
+    )
+    must_have = bool(
+        spec.get("must_have") if "must_have" in spec else matched.get("must_have", False)
+    )
+    evidence_sources = list(
+        spec.get("evidence_sources") or matched.get("evidence_sources") or ["cv"]
+    )
+    anchors = matched.get("anchors")
+    if not anchors:
+        anchors = [
+            {"level": 1, "description": f"No {name} artifact or project work is documented."},
+            {
+                "level": 2,
+                "description": (
+                    f"Completed introductory coursework involving {name} without deployment."
+                ),
+            },
+            {
+                "level": 3,
+                "description": f"Built and delivered at least 1 project using {name} with tests.",
+            },
+            {
+                "level": 4,
+                "description": (
+                    f"Maintained production deliverables in {name} with automated tests."
+                ),
+            },
+            {
+                "level": 5,
+                "description": (
+                    f"Architected and published multi-year production systems in {name}."
+                ),
+            },
+        ]
+    return {
+        "key": key,
+        "name": name,
+        "description": description,
+        "weight": weight,
+        "must_have": must_have,
+        "evidence_sources": evidence_sources,
+        "anchors": anchors,
+    }
 
 
 def answer_cv(prompt: str) -> dict:
@@ -163,6 +246,8 @@ def answer_interview_kit(prompt: str) -> dict:
 
 ANSWERS = {
     "rubric": answer_rubric,
+    "rubric_skeleton": answer_rubric_skeleton,
+    "rubric_dimension": answer_rubric_dimension,
     "cv": answer_cv,
     "checklist": answer_checklist,
     "holistic": answer_holistic,

@@ -5,15 +5,18 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Literal
 
 from pydantic import ValidationError
 
 from agents import llm
 
-from .fallback import FALLBACK_WARNING, fallback_rubric
+from .fallback import FALLBACK_WARNING, fallback_dimension_from_skeleton, fallback_rubric
 from .grounding import extract_json_object
+from .jd_schema import ParsedJobDescription
 from .lint import (
     FAIRNESS_PREFIX,
     MAX_MUST_HAVE,
@@ -24,9 +27,19 @@ from .lint import (
     normalize_explicit_preferences,
 )
 from .parser import format_validation_errors, parse_job_description
-from .prompt import SYSTEM_PROMPT, build_synthesis_prompt, retry_prompt
-from .receiver import receive_job_description
-from .schema import RubricDraft
+from .prompt import (
+    DIMENSION_SYSTEM_PROMPT,
+    SKELETON_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+    build_dimension_prompt,
+    build_skeleton_prompt,
+    build_synthesis_prompt,
+    retry_dimension_prompt,
+    retry_prompt,
+    retry_skeleton_prompt,
+)
+from .receiver import ReceivedJobDescription, receive_job_description
+from .schema import Dimension, RubricDraft, RubricSkeleton, repair_anchors
 
 logger = logging.getLogger(__name__)
 
@@ -208,6 +221,34 @@ def _validate_llm_response(raw: str) -> RubricDraft:
     return draft.model_copy(update={"source": "llm"})
 
 
+def _validate_skeleton_response(raw: str) -> RubricSkeleton:
+    cleaned = extract_json_object(raw)
+    if not cleaned:
+        raise ValueError("Empty JSON response from model")
+    payload = json.loads(cleaned)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Expected JSON object at root, got {type(payload).__name__}")
+    return RubricSkeleton.model_validate(payload)
+
+
+def _validate_dimension_response(raw: str) -> tuple[Dimension, bool]:
+    cleaned = extract_json_object(raw)
+    if not cleaned:
+        raise ValueError("Empty JSON response from model")
+    payload = json.loads(cleaned)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Expected JSON object at root, got {type(payload).__name__}")
+    copied = dict(payload)
+    repaired = repair_anchors(copied)
+    return Dimension.model_validate(copied), repaired
+
+
+def _has_budget(start_time: float, budget_s: float, now_fn: Callable[[], float]) -> bool:
+    if budget_s <= 0:
+        return False
+    return (now_fn() - start_time) < budget_s
+
+
 def _from_model(base_prompt: str) -> RubricDraft | None:
     prompt = base_prompt
     for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -241,6 +282,166 @@ def _from_model(base_prompt: str) -> RubricDraft | None:
     return None
 
 
+def _from_model_per_dimension(
+    *,
+    title: str,
+    description: str,
+    requirements: str,
+    parsed: ParsedJobDescription,
+    received: ReceivedJobDescription,
+    explicit_preferences: list[str] | None,
+    start_time: float,
+    budget_s: float,
+    now_fn: Callable[[], float],
+) -> RubricDraft | None:
+    skeleton_base = build_skeleton_prompt(
+        title,
+        description,
+        requirements,
+        parsed=parsed,
+        clean_text=received.clean_text,
+        received=received,
+        explicit_preferences=explicit_preferences,
+    )
+    skel_prompt = skeleton_base
+    skeleton: RubricSkeleton | None = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        if not _has_budget(start_time, budget_s, now_fn):
+            logger.warning(
+                "Rubric generation time budget (%.1fs) exhausted before skeleton attempt %d",
+                budget_s,
+                attempt,
+            )
+            break
+        try:
+            raw = llm.generate_json(
+                prompt=skel_prompt,
+                system=SKELETON_SYSTEM_PROMPT,
+                temperature=TEMPERATURE,
+                timeout=TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.warning(
+                "LLM skeleton transport error on attempt %d (%s); switching to fallback",
+                attempt,
+                exc,
+            )
+            break
+
+        try:
+            skeleton = _validate_skeleton_response(raw)
+            break
+        except (json.JSONDecodeError, ValidationError, ValueError, TypeError) as exc:
+            err_msg = format_validation_errors(exc)
+            logger.warning(
+                "Rubric skeleton validation failed (%d/%d): %s",
+                attempt,
+                MAX_ATTEMPTS,
+                err_msg,
+            )
+            skel_prompt = retry_skeleton_prompt(skeleton_base, err_msg)
+
+    if skeleton is None:
+        return None
+
+    allowed_terms = normalize_explicit_preferences(
+        explicit_preferences
+    ) | extract_explicit_preferences(
+        title=title,
+        description=description,
+        requirements=requirements,
+    )
+
+    dims: list[Dimension] = []
+    warnings: list[str] = []
+    llm_success_count = 0
+
+    for skel_dim in skeleton.dimensions:
+        dim_base = build_dimension_prompt(
+            skel_dim,
+            title=title,
+            description=description,
+            requirements=requirements,
+            parsed=parsed,
+            clean_text=received.clean_text,
+            received=received,
+            explicit_preferences=explicit_preferences,
+        )
+        dim_prompt = dim_base
+        dim_obj: Dimension | None = None
+        repaired = False
+
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            if not _has_budget(start_time, budget_s, now_fn):
+                logger.warning(
+                    "Rubric generation time budget (%.1fs) exhausted before dimension '%s' "
+                    "(attempt %d); using partial fallback",
+                    budget_s,
+                    skel_dim.key,
+                    attempt,
+                )
+                break
+            try:
+                raw = llm.generate_json(
+                    prompt=dim_prompt,
+                    system=DIMENSION_SYSTEM_PROMPT,
+                    temperature=TEMPERATURE,
+                    timeout=TIMEOUT_SECONDS,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "LLM dimension '%s' transport error on attempt %d (%s); using fallback",
+                    skel_dim.key,
+                    attempt,
+                    exc,
+                )
+                break
+
+            try:
+                dim_obj, repaired = _validate_dimension_response(raw)
+                break
+            except (json.JSONDecodeError, ValidationError, ValueError, TypeError) as exc:
+                err_msg = format_validation_errors(exc)
+                logger.warning(
+                    "Dimension '%s' validation failed (%d/%d): %s",
+                    skel_dim.key,
+                    attempt,
+                    MAX_ATTEMPTS,
+                    err_msg,
+                )
+                dim_prompt = retry_dimension_prompt(dim_base, err_msg)
+
+        if dim_obj is not None:
+            llm_success_count += 1
+            dims.append(dim_obj)
+            if repaired:
+                warnings.append(f"Dimension '{dim_obj.key}': missing anchor levels filled")
+        else:
+            fb_dim = fallback_dimension_from_skeleton(
+                skel_dim,
+                title=title,
+                description=description,
+                requirements=requirements,
+                parsed=parsed,
+                received=received,
+                allowed_terms=allowed_terms,
+            )
+            dims.append(fb_dim)
+            warnings.append(f"Dimension '{fb_dim.key}': generated by fallback")
+
+    source: Literal["llm", "fallback"] = "llm" if llm_success_count > 0 else "fallback"
+    try:
+        return RubricDraft(
+            dimensions=dims,
+            notes=list(skeleton.notes),
+            warnings=warnings,
+            source=source,
+        )
+    except (ValidationError, ValueError, TypeError) as exc:
+        logger.warning("Assembled per-dimension rubric invalid (%s); switching to fallback", exc)
+        return None
+
+
 def generate_rubric(
     title: str,
     description: str = "",
@@ -249,8 +450,26 @@ def generate_rubric(
     source: str | bytes | bytearray | Path | None = None,
     filename: str | None = None,
     explicit_preferences: Iterable[str] | None = None,
+    mode: Literal["single", "per_dimension"] | None = None,
+    time_budget_s: float | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> RubricDraft:
     """Run Stage 1 -> 2 -> 3B -> 3A to produce a validated, linted RubricDraft."""
+    now_fn = clock or time.monotonic
+    start_time = now_fn()
+    cfg = llm.get_config() if hasattr(llm, "get_config") else None
+    raw_mode = (
+        mode if mode is not None else (getattr(cfg, "rubric_mode", "single") if cfg else "single")
+    )
+    resolved_mode: Literal["single", "per_dimension"] = (
+        "per_dimension" if raw_mode == "per_dimension" else "single"
+    )
+    resolved_budget_s = (
+        time_budget_s
+        if time_budget_s is not None
+        else float(getattr(cfg, "rubric_gen_time_budget_s", 300.0) if cfg else 300.0)
+    )
+
     prefs: list[str] | None = (
         [explicit_preferences]
         if isinstance(explicit_preferences, str)
@@ -268,14 +487,28 @@ def generate_rubric(
     resolved_title = title.strip() or received.raw_title or "Role"
     parsed = parse_job_description(received.raw_text, title=resolved_title)
 
-    base_prompt = build_synthesis_prompt(
-        parsed,
-        received=received,
-        clean_text=received.clean_text,
-        requirements=requirements,
-        explicit_preferences=prefs,
-    )
-    draft = _from_model(base_prompt)
+    if resolved_mode == "per_dimension":
+        draft = _from_model_per_dimension(
+            title=resolved_title,
+            description=received.clean_text,
+            requirements=requirements,
+            parsed=parsed,
+            received=received,
+            explicit_preferences=prefs,
+            start_time=start_time,
+            budget_s=resolved_budget_s,
+            now_fn=now_fn,
+        )
+    else:
+        base_prompt = build_synthesis_prompt(
+            parsed,
+            received=received,
+            clean_text=received.clean_text,
+            requirements=requirements,
+            explicit_preferences=prefs,
+        )
+        draft = _from_model(base_prompt)
+
     if draft is None:
         draft = fallback_rubric(
             resolved_title,
