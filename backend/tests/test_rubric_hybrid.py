@@ -12,6 +12,7 @@ from agents import llm as agents_llm
 from agents.rubric.generate import generate_rubric
 from agents.rubric.schema import Dimension, EvidenceSource
 from backend.app import llm as backend_llm
+from backend.app.main import app as backend_app
 from backend.tests import test_fairness_isolation
 from tests.fake_ollama import server as fake_server
 
@@ -93,6 +94,40 @@ def test_fairness_isolation_covers_critic_module():
     critic_path = test_fairness_isolation.ROOT / "agents" / "rubric" / "critic.py"
     assert critic_path in test_fairness_isolation.SCORING_MODULES
     assert test_fairness_isolation.violations(critic_path.read_text(encoding="utf-8")) == []
+
+
+def test_fairness_isolation_covers_sparsity_module():
+    sparsity_path = test_fairness_isolation.ROOT / "agents" / "rubric" / "sparsity.py"
+    assert sparsity_path in test_fairness_isolation.SCORING_MODULES
+    assert test_fairness_isolation.violations(sparsity_path.read_text(encoding="utf-8")) == []
+
+
+def test_sparse_gate_api_flow_surfaces_warnings_and_allows_approval(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("RUBRIC_SPARSE_GATE_ENABLED", "true")
+    with TestClient(backend_app) as api_client:
+        job = api_client.post(
+            "/api/jobs",
+            json={
+                "title": "Office Helper",
+                "description": "Need someone to help around the office.",
+            },
+        ).json()
+        jid = job["id"]
+
+        started = api_client.post(f"/api/jobs/{jid}/rubric/generate")
+        assert started.status_code == 202
+        rid = started.json()["id"]
+
+        rubric = api_client.get(f"/api/jobs/{jid}/rubric").json()
+        assert rubric["status"] == "draft"
+        assert any(w.startswith("sparse: ") for w in rubric["warnings"])
+        assert sum(1 for w in rubric["warnings"] if w.startswith("clarification: ")) >= 2
+
+        approved = api_client.post(f"/api/rubrics/{rid}/approve")
+        assert approved.status_code == 200
+        assert approved.json()["status"] == "approved"
 
 
 def test_fake_ollama_supports_critic_and_revise(fake_model, monkeypatch: pytest.MonkeyPatch):

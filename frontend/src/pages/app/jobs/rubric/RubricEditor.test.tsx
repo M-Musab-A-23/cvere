@@ -186,4 +186,34 @@ describe("RubricPanel", () => {
     expect(await screen.findByRole("button", { name: "Generate rubric" })).toBeEnabled();
     expect(screen.getByText(/No rubric yet/)).toBeInTheDocument();
   });
+
+  it("highlights a sparse posting without blocking approval and hides the badge otherwise", async () => {
+    vi.spyOn(api, "rubrics").mockResolvedValue([{ id: 3, version: 1, status: "draft", source: "fallback" }] as never);
+    const sparseRubric: Rubric = {
+      ...rubric,
+      source: "fallback",
+      warnings: [
+        "sparse: This draft was generated from a sparse job posting; review and clarify requirements before approving.",
+        "clarification: Which core tools are mandatory for this role?",
+      ],
+    };
+    const one = vi.spyOn(api, "rubric").mockResolvedValue(sparseRubric as never);
+    render(
+      <ToastProvider>
+        <RubricPanel jobId={1} jobStatus="draft" />
+      </ToastProvider>
+    );
+    expect(await screen.findByText("Sparse posting")).toBeInTheDocument();
+    expect(screen.getByText(/clarification: Which core tools/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+
+    one.mockResolvedValueOnce(rubric as never);
+    render(
+      <ToastProvider>
+        <RubricPanel jobId={2} jobStatus="draft" />
+      </ToastProvider>
+    );
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Approve" })).toHaveLength(2));
+    expect(screen.getAllByText("Sparse posting")).toHaveLength(1);
+  });
 });

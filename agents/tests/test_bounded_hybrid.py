@@ -22,7 +22,7 @@ from agents.rubric.fallback import (
     fallback_dimension_from_skeleton,
     fallback_rubric,
 )
-from agents.rubric.generate import generate_rubric
+from agents.rubric.generate import apply_lint, generate_rubric
 from agents.rubric.prompt import (
     DIMENSION_SYSTEM_PROMPT,
     MAX_CHARS,
@@ -48,6 +48,13 @@ from agents.rubric.quality import (
 )
 from agents.rubric.rule_fallback import RuleBasedFallbackParser
 from agents.rubric.schema import Dimension, EvidenceSource, RubricDraft, SkeletonDimension
+from agents.rubric.sparsity import (
+    CLARIFICATION_PREFIX,
+    MAX_CLARIFICATIONS,
+    MIN_CLARIFICATIONS,
+    SPARSE_NOTICE,
+    SPARSE_PREFIX,
+)
 from backend.app.config import settings as backend_settings
 from evaluation.m2 import onet_esco_standards
 
@@ -2206,4 +2213,70 @@ def test_critic_mode_prompt_injection_resilience_and_seven_fields(
         "anchors",
     }
     assert all(set(d.model_dump().keys()) == expected_keys for d in out.dimensions)
+
+
+# ---------- Phase 3: Sparse-JD Gate Tests ----------
+
+
+def test_sparse_gate_triggers_on_vague_posting_and_preserves_warnings():
+    out = generate_rubric(
+        "Office Helper",
+        "Need someone to help around the office.",
+        sparse_gate_enabled=True,
+    )
+    assert out.is_sparse_posting is True
+    assert MIN_CLARIFICATIONS <= len(out.clarification_requests) <= MAX_CLARIFICATIONS
+    assert SPARSE_NOTICE in out.warnings
+    assert sum(1 for w in out.warnings if w.startswith(CLARIFICATION_PREFIX)) == len(
+        out.clarification_requests
+    )
+
+    relinted = apply_lint(out)
+    assert SPARSE_NOTICE in relinted.warnings
+    assert any(w.startswith(CLARIFICATION_PREFIX) for w in relinted.warnings)
+
+    expected_keys = {
+        "key",
+        "name",
+        "description",
+        "weight",
+        "must_have",
+        "evidence_sources",
+        "anchors",
+    }
+    assert all(set(d.model_dump().keys()) == expected_keys for d in out.dimensions)
+
+
+def test_sparse_gate_stays_silent_on_rich_posting():
+    rich_desc = (
+        "Senior Backend Engineer\n"
+        "About Us:\n"
+        "We build distributed payments infrastructure.\n\n"
+        "Responsibilities:\n"
+        "- Design and operate high-throughput REST APIs using Python and FastAPI.\n"
+        "- Maintain PostgreSQL schemas, indexing strategies, and query performance.\n"
+        "- Build automated integration test suites and CI/CD pipelines.\n\n"
+        "Requirements:\n"
+        "- 4+ years of backend software engineering experience in Python.\n"
+        "- Bachelor's degree in Computer Science or Software Engineering.\n"
+        "- Production Kubernetes and Docker container orchestration.\n"
+        "- Strong SQL optimization and schema migration experience.\n"
+    )
+    out = generate_rubric(
+        "Senior Backend Engineer",
+        rich_desc,
+        sparse_gate_enabled=True,
+    )
+    assert out.is_sparse_posting is False
+    assert out.clarification_requests == []
+    assert not any(w.startswith(SPARSE_PREFIX) for w in out.warnings)
+    assert not any(w.startswith(CLARIFICATION_PREFIX) for w in out.warnings)
+
+
+def test_sparse_gate_disabled_by_default_on_vague_posting():
+    out = generate_rubric("Office Helper", "Need someone to help around the office.")
+    assert out.is_sparse_posting is False
+    assert out.clarification_requests == []
+    assert not any(w.startswith(SPARSE_PREFIX) for w in out.warnings)
+
 
