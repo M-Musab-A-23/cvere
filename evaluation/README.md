@@ -478,3 +478,41 @@ By role (`m2_scraped_llm`):
 | Lecturer (Computer Science) | 25-1021.00 | 2310 | 1 | `llm` | 66.7% | 100.0% | 100.0% | 0.0% | 0.533 |
 | Machine Learning Engineer | 15-2051.00 | 2511 | 1 | `llm` | 80.0% | 100.0% | 0.0% | 100.0% | 0.527 |
 | Software Engineer | 15-1252.00 | 2512 | 1 | `llm` | 28.6% | 100.0% | 0.0% | 100.0% | 0.536 |
+
+### Bounded Hybrid Ablation (Arms A-E, 2026-12-07)
+
+Unified ablation runner (`evaluation/m2/run_ablation.py`) evaluates Arms A through E over a shared multi-domain dataset (21 real scraped Computing JDs across Assistant Professor, Lecturer, DevOps, ML Engineer, and Software Engineer from `job_descriptions.jsonl`, plus 9 curated non-tech/sparse fixtures in `evaluation/m2/fixtures/ablation_non_tech_jds.json`: Healthcare `29-1141.00`, Logistics `13-1081.00`, Reception `43-4171.00`, and Sparse Postings) with per-trial JSONL checkpointing (`--resume`), mean +/- std variance support, p95 latency, LLM call counting, and a version-diff recruiter edit proxy (`compute_recruiter_edit_proxy`).
+
+```powershell
+# Full 30-JD deterministic Arm A fallback baseline
+python -m evaluation.m2.run_ablation --arms A --runs 1 --out data/eval/m2_ablation_arm_a
+
+# Multi-run live ablation across Arms A-E (checkpointed; supports --resume)
+python -m evaluation.m2.run_ablation --arms A B C D E --runs 3 --resume --out data/eval/m2_ablation_live
+```
+
+#### Results: 30-JD Unified Dataset (Arm A Deterministic Fallback, `runs=1`)
+
+| Arm | Trials | Recall | Precision | F1 | Must-Have F1 | Evidence Align | Anchor Obs | LLM Success | EEO Warn (Fair/Post) | Avg (s) | p95 (s) | LLM Calls | Sparse (TP/FP) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: `fallback_only` | 30 | 69.7% | 86.8% | 73.9% | 31.0% | 93.3% | 0.585 | 0.0% | 0.0% / 6.7% | 0.34 | 0.96 | 0.0 | 0% / 0% |
+
+#### Results: Live 5-Domain Cross-Family Slice (`qwen35-4b:latest`, `N=5` identical JDs per arm, `runs=1`)
+
+Evaluated on 1 Assistant Professor (Computing), 1 DevOps Engineer (Computing), 1 Intensive Care Registered Nurse (Healthcare), 1 Regional Logistics Coordinator (Logistics), and 1 Sparse Posting (`sparse_office_helper`) under the default `300s` wall-clock budget:
+
+| Arm | Trials | Recall | Precision | F1 | Must-Have F1 | Evidence Align | Anchor Obs | LLM Success | EEO Warn (Fair/Post) | Avg (s) | p95 (s) | LLM Calls | Sparse (TP/FP) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: `fallback_only` | 5 | 71.7% | 85.8% | 71.9% | 44.0% | 100.0% | 0.582 | 0.0% | 0.0% / 0.0% | 0.13 | 0.22 | 0.0 | 0% / 0% |
+| B: `single_shot_llm` | 5 | 68.3% | 86.7% | 75.4% | 69.3% | 80.0% | 0.517 | 100.0% | 0.0% / 0.0% | 117.84 | 169.68 | 2.2 | 0% / 0% |
+| C: `per_dimension` | 5 | 76.7% | 86.7% | 80.5% | 56.0% | 100.0% | 0.541 | 100.0% | 0.0% / 0.0% | 274.92 | 329.84 | 5.4 | 0% / 0% |
+| D: `per_dim+critic` | 5 | 73.3% | 86.7% | 78.3% | 56.0% | 100.0% | 0.556 | 100.0% | 0.0% / 0.0% | 308.99 | 319.75 | 6.4 | 0% / 0% |
+| E: `per_dim+critic+sparse` | 5 | 78.3% | 86.7% | 81.1% | 60.0% | 80.0% | 0.547 | 100.0% | 0.0% / 0.0% | 319.16 | 338.68 | 7.0 | 100% / 0% |
+
+Honest interpretation and remaining weaknesses:
+
+- **Per-dimension synthesis (Arm C vs. B):** Raised O*NET Recall (`68.3% -> 76.7%`), F1 (`75.4% -> 80.5%`), Evidence Alignment (`80.0% -> 100.0%`), and Anchor Observability (`0.517 -> 0.541`), at the cost of `2.3x` higher latency (`117.84s -> 274.92s`) and `2.5x` more LLM calls (`2.2 -> 5.4`). On longer 4k+ char Computing JDs, sequential dimension authoring hit the `300s` wall-clock cap and fell back cleanly per dimension.
+- **Bounded critic loop (Arm D vs. C):** Raised average Anchor Observability (`0.541 -> 0.556`, peaking at `0.623` on DevOps), but did not surpass `single_shot_llm` on Must-Have F1 (`56.0%` vs `69.3%`), and on substantive JDs under a shared `300s` budget the preceding `per_dimension` synthesis left zero remaining budget for Critic iteration 1. Committed defaults in `agents/llm.py` and `agents/.env.example` therefore keep `RUBRIC_MODE=single` and `RUBRIC_CRITIC_ENABLED=false` until higher budgets or faster inference make multi-turn loops economical.
+- **Sparse-JD gate (Arm E):** Correctly flagged `100%` of sparse postings (`0%` false positives on rich postings) with zero additional LLM calls, surfacing concrete clarification questions without blocking draft creation or recruiter approval.
+- **Remaining weaknesses:** (1) Live ablation used `runs=1` (`N=5` cross-family slice) rather than full `30 x 3` due to ~`310s`/JD 4B inference latency (giving `0.000` single-run variance measurement; multi-run variance requires `--runs 2+`); (2) LLM anchor observability (`0.517-0.556`) still trails deterministic fallback templates (`0.582-0.585`); (3) `RUBRIC_TAXONOMY_ENABLED` remains off (`Phase 5` skipped) to prevent O*NET benchmark leakage.
+

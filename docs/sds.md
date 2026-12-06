@@ -197,7 +197,7 @@ Rules of composition:
 
 | Package | Entry points | Model use |
 |---|---|---|
-| `agents/rubric/` | `generate_rubric` (`generate.py`), `fallback_rubric`, `lint_rubric`, `lint_posting`, `RubricDraft` schema | Yes, temperature 0.2, 3 attempts |
+| `agents/rubric/` | `generate_rubric` (`generate.py`), `receive_job_description` (`receiver.py`), `parse_job_description` (`parser.py`), `quality.py`, `critic.py`, `sparsity.py`, `fallback_rubric`, `lint_rubric`, `lint_posting`, `RubricDraft` schema | Scoped `agents/llm.py`, temperature 0.2, configurable `single` or `per_dimension` synthesis + optional budgeted critic loop (defaults off) |
 | `agents/parsing/` | `parse_cv`, `extract_document`, `extract_text_and_links`, `find_links`, `classify`, `merge_links`, `parse_rules`, `structure_profile_detailed`, `structure_profile_with_error`, `profile_quality`, `Profile` schema | Yes, chunked and grounded, with a rule-based fallback |
 | `agents/assessment/` | `assess_profile` (`assess.py`), `extract_claims`, `corroborate`, `blind_claims`, `run_section`, `run_section_checklist`, `compute_features`, `aggregate` | Yes, temperature 0.1, 2 attempts per call |
 | `agents/verification/` | `run_verifiers` (`runner.py`), the verifier classes, `HttpClient` (`http.py`), `merge` (`merge.py`) | No |
@@ -984,6 +984,15 @@ stateDiagram-v2
 An approved version is never changed. Scoring uses the highest approved version; several drafts
 may exist and only approval decides which becomes current. An assessment records the rubric id and
 version it used.
+
+For draft generation (`M2`), `agents/rubric/` runs a deterministic pipeline skeleton (`ingest ->
+boilerplate -> receiver -> parser -> guardrails -> schema -> lint`) with optional code-bounded
+hybrid extensions controlled via `agents/.env`: `RUBRIC_MODE=per_dimension` for smaller 4B-friendly
+per-dimension prompts with per-dimension fallback, `RUBRIC_CRITIC_ENABLED` for a bounded monotonic
+critic/revise loop (`critic.py`, backed by shared quality/observability and evidence-capability checks
+in `quality.py`), and `RUBRIC_SPARSE_GATE_ENABLED` (`sparsity.py`) to surface non-blocking recruiter
+clarification requests via `warnings`. Each draft records a bounded, raw-JD-free `TraceEntry` list
+persisted inside `AuditLog.detail["trace"]` by `backend/app/handlers.py:_rubric`.
 
 ### 7.4 Other lifecycles
 
