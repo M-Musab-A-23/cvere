@@ -18,6 +18,8 @@ EvidenceSource = Literal[
 
 MIN_DIMENSIONS = 3
 MAX_DIMENSIONS = 8
+MAX_TRACE_ENTRIES = 64
+MAX_TRACE_ISSUE_CODES = 16
 LEVELS = (1, 2, 3, 4, 5)
 
 GENERIC_ANCHORS: dict[int, str] = {
@@ -105,6 +107,26 @@ def repair_anchors(raw: dict[str, Any]) -> bool:
     return True
 
 
+class TraceEntry(BaseModel):
+    """Compact, raw-JD-free execution audit record for one rubric pipeline step."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    stage: str = Field(min_length=1, max_length=64)
+    iteration: int = Field(default=0, ge=0)
+    action: str = Field(min_length=1, max_length=64)
+    outcome: str = Field(min_length=1, max_length=64)
+    issue_codes: list[str] = Field(default_factory=list)
+    duration_ms: int = Field(default=0, ge=0)
+    llm_calls: int = Field(default=0, ge=0)
+
+    @field_validator("issue_codes")
+    @classmethod
+    def _clean_issue_codes(cls, codes: list[str]) -> list[str]:
+        cleaned = [c.strip()[:64] for c in codes if isinstance(c, str) and c.strip()]
+        return list(dict.fromkeys(cleaned))[:MAX_TRACE_ISSUE_CODES]
+
+
 class RubricDraft(BaseModel):
     """Validated, deduplicated, and weight-normalised rubric draft."""
 
@@ -114,6 +136,12 @@ class RubricDraft(BaseModel):
     source: Literal["llm", "fallback"] = "llm"
     is_sparse_posting: bool = False
     clarification_requests: list[str] = Field(default_factory=list)
+    trace: list[TraceEntry] = Field(default_factory=list)
+
+    @field_validator("trace")
+    @classmethod
+    def _bound_trace(cls, entries: list[TraceEntry]) -> list[TraceEntry]:
+        return list(entries)[:MAX_TRACE_ENTRIES]
 
     @model_validator(mode="before")
     @classmethod

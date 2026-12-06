@@ -73,11 +73,13 @@ from .quality import (
 from .receiver import ReceivedJobDescription, receive_job_description
 from .rule_fallback import RuleBasedFallbackParser
 from .schema import (
+    MAX_TRACE_ENTRIES,
     Dimension,
     RubricDraft,
     RubricSkeleton,
     ScoringAnchor,
     SkeletonDimension,
+    TraceEntry,
 )
 from .sparsity import (
     CLARIFICATION_PREFIX,
@@ -103,6 +105,7 @@ __all__ = [
     "EVIDENCE_CAPABILITY_REGISTRY",
     "FALLBACK_WARNING",
     "MAX_CLARIFICATIONS",
+    "MAX_TRACE_ENTRIES",
     "MIN_CLARIFICATIONS",
     "OBSERVABILITY_MIN_THRESHOLD",
     "OVERLAP_SIMILARITY_THRESHOLD",
@@ -144,6 +147,7 @@ __all__ = [
     "ScoringAnchor",
     "SkeletonDimension",
     "SparsityAssessment",
+    "TraceEntry",
     "align_span",
     "apply_lint",
     "assess_dimension_quality",

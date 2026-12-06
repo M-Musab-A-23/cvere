@@ -47,7 +47,14 @@ from agents.rubric.quality import (
     score_anchor_observability,
 )
 from agents.rubric.rule_fallback import RuleBasedFallbackParser
-from agents.rubric.schema import Dimension, EvidenceSource, RubricDraft, SkeletonDimension
+from agents.rubric.schema import (
+    MAX_TRACE_ENTRIES,
+    Dimension,
+    EvidenceSource,
+    RubricDraft,
+    SkeletonDimension,
+    TraceEntry,
+)
 from agents.rubric.sparsity import (
     CLARIFICATION_PREFIX,
     MAX_CLARIFICATIONS,
@@ -2278,5 +2285,142 @@ def test_sparse_gate_disabled_by_default_on_vague_posting():
     assert out.is_sparse_posting is False
     assert out.clarification_requests == []
     assert not any(w.startswith(SPARSE_PREFIX) for w in out.warnings)
+
+
+# ---------- Phase 4: Bounded Audit Trace Tests ----------
+
+
+def test_audit_trace_completeness_across_modes_and_seven_dim_fields(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    def fake_parse(raw_text: str, title: str = ""):
+        return RuleBasedFallbackParser().parse(raw_text, title=title)
+
+    def fake_generate_json(prompt: str, system: str | None = None, **kwargs) -> str:
+        sys_text = system or ""
+        if sys_text.startswith("You are an expert hiring rubric designer"):
+            return json.dumps(
+                {
+                    "dimensions": _make_sample_draft(vague_key="ci_testing").model_dump()[
+                        "dimensions"
+                    ],
+                    "notes": [],
+                }
+            )
+        if sys_text.startswith("You critique"):
+            return json.dumps(
+                {
+                    "verdicts": [
+                        {"dimension_key": "backend_apis", "verdict": "ok", "issue_codes": []},
+                        {"dimension_key": "database_modeling", "verdict": "ok", "issue_codes": []},
+                        {
+                            "dimension_key": "ci_testing",
+                            "verdict": "revise",
+                            "issue_codes": ["vague_anchor"],
+                            "reason": "Concrete deliverables needed.",
+                        },
+                    ]
+                }
+            )
+        if sys_text.startswith("You revise"):
+            return json.dumps(
+                {
+                    "key": "ci_testing",
+                    "name": "CI Testing",
+                    "description": "Automated integration tests and CI pipelines.",
+                    "weight": 0.25,
+                    "must_have": False,
+                    "evidence_sources": ["cv", "code_repos"],
+                    "anchors": _make_anchors(),
+                }
+            )
+        raise AssertionError(f"Unexpected prompt: {sys_text}")
+
+    monkeypatch.setattr(generate_mod, "parse_job_description", fake_parse)
+    monkeypatch.setattr(agents_llm, "generate_json", fake_generate_json)
+
+    out = generate_rubric(
+        "Office Helper",
+        "Need help.",
+        mode="single",
+        critic_enabled=True,
+        critic_max_iters=1,
+        sparse_gate_enabled=True,
+    )
+    stages = [entry.stage for entry in out.trace]
+    assert stages[0] == "receive"
+    assert stages[1] == "parse"
+    assert "sparse_gate" in stages
+    assert "synthesis" in stages
+    assert "critic" in stages
+    assert "guardrails" in stages
+    assert stages[-1] == "lint"
+
+    expected_trace_keys = {
+        "stage",
+        "iteration",
+        "action",
+        "outcome",
+        "issue_codes",
+        "duration_ms",
+        "llm_calls",
+    }
+    for entry in out.trace:
+        assert isinstance(entry, TraceEntry)
+        assert set(entry.model_dump().keys()) == expected_trace_keys
+        assert entry.duration_ms >= 0
+        assert entry.llm_calls >= 0
+
+    expected_dim_keys = {
+        "key",
+        "name",
+        "description",
+        "weight",
+        "must_have",
+        "evidence_sources",
+        "anchors",
+    }
+    assert all(set(d.model_dump().keys()) == expected_dim_keys for d in out.dimensions)
+
+
+def test_audit_trace_bounded_and_excludes_raw_jd_text(monkeypatch: pytest.MonkeyPatch):
+    excess_entries = [
+        TraceEntry(
+            stage="critic",
+            iteration=i,
+            action="critic_review",
+            outcome="ok",
+            issue_codes=[],
+            duration_ms=1,
+            llm_calls=1,
+        )
+        for i in range(MAX_TRACE_ENTRIES + 15)
+    ]
+    bounded = RubricDraft(
+        dimensions=_make_sample_draft().dimensions,
+        notes=[],
+        warnings=[],
+        source="llm",
+        trace=excess_entries,
+    )
+    assert len(bounded.trace) == MAX_TRACE_ENTRIES
+
+    sentinel = "UNIQUE_RAW_JD_SENTINEL_98765"
+
+    def fake_parse(raw_text: str, title: str = ""):
+        return RuleBasedFallbackParser().parse(raw_text, title=title)
+
+    monkeypatch.setattr(generate_mod, "parse_job_description", fake_parse)
+    monkeypatch.setattr(agents_llm, "generate_json", lambda *_a, **_kw: "bad json {")
+
+    out = generate_rubric(
+        "Backend Engineer",
+        f"{sentinel}\nBuild REST APIs and PostgreSQL schemas.",
+        mode="single",
+        critic_enabled=True,
+        sparse_gate_enabled=True,
+    )
+    assert sentinel not in json.dumps([e.model_dump() for e in out.trace])
+
 
 
