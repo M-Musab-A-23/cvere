@@ -1,6 +1,16 @@
 """Rubric generation package: modular JD ingestion, parsing, synthesis, and lint."""
 
 from .boilerplate import BoilerplateStripper, strip_boilerplate
+from .critic import (
+    CRITIC_SYSTEM_PROMPT,
+    REVISE_SYSTEM_PROMPT,
+    CriticFeedback,
+    DimensionVerdict,
+    IssueCode,
+    build_critic_prompt,
+    build_revise_prompt,
+    run_critic_loop,
+)
 from .fallback import FALLBACK_WARNING, fallback_dimension_from_skeleton, fallback_rubric
 from .generate import (
     apply_lint,
@@ -72,21 +82,25 @@ from .schema import (
 
 __all__ = [
     "CANONICAL_EVIDENCE_SOURCES",
+    "CRITIC_SYSTEM_PROMPT",
     "DIMENSION_SYSTEM_PROMPT",
     "EVIDENCE_CAPABILITY_REGISTRY",
     "FALLBACK_WARNING",
     "OBSERVABILITY_MIN_THRESHOLD",
     "OVERLAP_SIMILARITY_THRESHOLD",
+    "REVISE_SYSTEM_PROMPT",
     "SKELETON_SYSTEM_PROMPT",
     "SYSTEM_PROMPT",
     "UNTRUSTED_JD_CLOSE",
     "UNTRUSTED_JD_OPEN",
     "BoilerplateStripper",
     "CertificationItem",
+    "CriticFeedback",
     "DegreeRequirement",
     "Dimension",
     "DimensionOverlap",
     "DimensionQuality",
+    "DimensionVerdict",
     "DocumentExtractor",
     "DraftQualityReport",
     "EvidenceCapability",
@@ -94,6 +108,7 @@ __all__ = [
     "ExtractedItem",
     "ExtractionMetadata",
     "FaithfulnessReport",
+    "IssueCode",
     "JobDescriptionParsingEngine",
     "JobMetadata",
     "ParsedJobDescription",
@@ -107,9 +122,11 @@ __all__ = [
     "apply_lint",
     "assess_dimension_quality",
     "assess_draft_quality",
+    "build_critic_prompt",
     "build_dimension_prompt",
     "build_prompt",
     "build_retry_prompt",
+    "build_revise_prompt",
     "build_skeleton_prompt",
     "build_synthesis_prompt",
     "check_evidence_feasibility",
@@ -131,6 +148,7 @@ __all__ = [
     "retry_dimension_prompt",
     "retry_prompt",
     "retry_skeleton_prompt",
+    "run_critic_loop",
     "sanitize_untrusted_text",
     "score_anchor_observability",
     "score_dimension_observability",
