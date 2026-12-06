@@ -112,6 +112,8 @@ class RubricDraft(BaseModel):
     notes: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     source: Literal["llm", "fallback"] = "llm"
+    is_sparse_posting: bool = False
+    clarification_requests: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod

@@ -41,6 +41,7 @@ from .prompt import (
 )
 from .receiver import ReceivedJobDescription, receive_job_description
 from .schema import Dimension, RubricDraft, RubricSkeleton, repair_anchors
+from .sparsity import SparsityAssessment, assess_sparsity, format_sparse_warnings
 
 logger = logging.getLogger(__name__)
 
@@ -456,8 +457,9 @@ def generate_rubric(
     clock: Callable[[], float] | None = None,
     critic_enabled: bool | None = None,
     critic_max_iters: int | None = None,
+    sparse_gate_enabled: bool | None = None,
 ) -> RubricDraft:
-    """Run Stage 1 -> 2 -> 3B -> (optional Critic) -> 3A to produce a validated RubricDraft."""
+    """Run Stage 1 -> 2 -> (Sparse Gate) -> 3B -> (Critic) -> 3A to produce RubricDraft."""
     now_fn = clock or time.monotonic
     start_time = now_fn()
     cfg = llm.get_config() if hasattr(llm, "get_config") else None
@@ -482,6 +484,11 @@ def generate_rubric(
         if critic_max_iters is not None
         else max(0, int(getattr(cfg, "rubric_critic_max_iters", 2) if cfg else 2))
     )
+    resolved_sparse_gate_enabled = (
+        sparse_gate_enabled
+        if sparse_gate_enabled is not None
+        else bool(getattr(cfg, "rubric_sparse_gate_enabled", False) if cfg else False)
+    )
 
     prefs: list[str] | None = (
         [explicit_preferences]
@@ -499,6 +506,9 @@ def generate_rubric(
     )
     resolved_title = title.strip() or received.raw_title or "Role"
     parsed = parse_job_description(received.raw_text, title=resolved_title)
+    sparsity: SparsityAssessment | None = (
+        assess_sparsity(parsed, received) if resolved_sparse_gate_enabled else None
+    )
 
     if resolved_mode == "per_dimension":
         draft = _from_model_per_dimension(
@@ -565,6 +575,17 @@ def generate_rubric(
         )
         draft = strip_soft_skill_must_haves(draft)
         draft = enforce_must_have_cap(draft)
+
+    if sparsity is not None and sparsity.is_sparse:
+        sparse_warnings = format_sparse_warnings(sparsity)
+        merged_warnings = list(dict.fromkeys([*draft.warnings, *sparse_warnings]))
+        draft = draft.model_copy(
+            update={
+                "is_sparse_posting": True,
+                "clarification_requests": list(sparsity.clarification_requests),
+                "warnings": merged_warnings,
+            }
+        )
 
     posting_warnings = lint_posting(
         resolved_title,

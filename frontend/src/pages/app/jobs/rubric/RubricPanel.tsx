@@ -108,6 +108,7 @@ export function RubricPanel({ jobId, jobStatus, onVersions }: Props) {
     act("generate", () => api.generateRubric(jobId) as Promise<{ version: number }>, (started) => load(started.version), "Rubric generation started");
   const locked = jobStatus !== "draft"; // rubric changes only matter before publishing
   const source = rubricSource(rubric?.source);
+  const isSparse = rubric?.warnings?.some((w) => w.startsWith("sparse:")) ?? false;
 
   return (
     <Card
@@ -155,6 +156,7 @@ export function RubricPanel({ jobId, jobStatus, onVersions }: Props) {
         <>
           <p className="m-0 flex flex-wrap items-center gap-2 text-body-s text-ink-secondary">
             <Badge tone={STATUS_TONES[rubric.status]}>{rubricStatusLabel(rubric.status)}</Badge>
+            {isSparse && <Badge tone="warning">Sparse posting</Badge>}
             <span>version {rubric.version}</span>
             {source && (
               <span className="text-ink-muted" title={source.hint}>
