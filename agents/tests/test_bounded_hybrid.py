@@ -2421,6 +2421,3 @@ def test_audit_trace_bounded_and_excludes_raw_jd_text(monkeypatch: pytest.Monkey
         sparse_gate_enabled=True,
     )
     assert sentinel not in json.dumps([e.model_dump() for e in out.trace])
-
-
-
