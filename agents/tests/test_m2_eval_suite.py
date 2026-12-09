@@ -774,4 +774,3 @@ def test_compute_recruiter_edit_proxy():
     assert changed["edited_keys"] == ["sql_schemas"]
     assert changed["unchanged_keys"] == ["python_apis"]
     assert changed["edit_rate"] == 0.75
-

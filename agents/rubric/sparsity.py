@@ -137,12 +137,7 @@ def assess_sparsity(
     )
 
     total_signals = (
-        required_count
-        + preferred_count
-        + responsibility_count
-        + cert_count
-        + has_degree
-        + has_exp
+        required_count + preferred_count + responsibility_count + cert_count + has_degree + has_exp
     )
     clean_chars = len(received.clean_text.strip())
     grounded_spans = faith.grounded_items if faith.total_items_checked > 0 else 0
