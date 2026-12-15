@@ -10,8 +10,8 @@ The code is in `backend/app/retention_service.py` (anonymisation, the sweep, the
 |---|---|---|
 | Name, email address | the apply form | to identify the application and to contact the candidate (the email also stops a second application to the same job) |
 | Phone number, LinkedIn, GitHub and portfolio links | the apply form, optional | to contact the candidate; the links are checked as evidence of what the CV says |
-| The CV (PDF) | the apply form | the basis of the assessment |
-| The text read from the CV and the parsed profile (education, experience, projects, skills, certifications, publications, links) | parsing the CV with the self-hosted model | to turn the CV into claims that can be checked and scored |
+| The CV (PDF, Word or image; an image is stored as a one page PDF without its metadata) | the apply form | the basis of the assessment |
+| The text read from the CV (including any hidden or instruction-like text found in it, kept apart and flagged) and the parsed profile (education, experience, projects, skills, certifications, publications, links, career breaks) | parsing the CV with the self-hosted model | to turn the CV into claims that can be checked and scored |
 | Claims and their verification results | the claims in the profile; checks of the public links the candidate gave and of a few public APIs (GitHub, Crossref, arXiv) | to tell recruiters which claims are supported; see "Credential verification" in the README |
 | Assessment levels, confidence, fit, coverage, flags, the ranking | the section agents and the ranking | to support the people who shortlist; never a decision on its own |
 | Interview bookings, kits, scorecards | recruiters, interviewers, the candidate's bookings | to run and record structured interviews |

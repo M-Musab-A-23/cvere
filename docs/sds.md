@@ -778,14 +778,14 @@ sequenceDiagram
     participant PUB as Public sources
     participant DB as Database
 
-    C->>FE: Fill in the form, attach the PDF, give consent
+    C->>FE: Fill in the form, attach the CV (PDF, Word or image), give consent
     FE->>API: POST /api/jobs/{id}/applications (multipart)
-    API->>API: Check job open, consent, email, PDF, 5 MB, duplicate
-    API->>DB: Store candidate, application (consent v3, token hash), CV file
+    API->>API: Check job open, consent, email, file type from bytes, 5 MB, safety check, duplicate
+    API->>DB: Store candidate, application (consent v4, token hash), CV file
     API->>Q: enqueue parse (priority 20)
     API-->>FE: 202 with reference, status token (once), queue position
     MW->>Q: claim_next (model lane)
-    MW->>MW: extract_document (pdfplumber, columns, margins, hyphenation)
+    MW->>MW: extract_document (pdfplumber or Word reader, OCR if needed, columns, hyphenation, hidden text and injection quarantine)
     MW->>MW: parse_rules: contacts, sections and links (no model)
     MW->>LLM: structure_profile_detailed (clean_text chunks, validated JSON, retry, grounding)
     MW->>DB: finish_parse: profile, links, parse_quality, parse_status
