@@ -11,7 +11,7 @@ Final Year Design Project, Bachelor of Software Engineering, SEECS, NUST.
 | Advisor | Dr. Syed Imran Ali |
 | Co-advisor | Prof. Maajid Maqbool |
 | Document | Test plan (structure of IEEE 829-2008) |
-| Status | Baseline, written from the code and the test suites on `main` |
+| Status | Baseline, brought up to date on 15 December 2026 (version 1.1): inventory and coverage re-measured, M2 and M3 requirements added |
 | Related documents | [SRS](srs.md), [SDS](sds.md), [Traceability matrix](traceability.md), [evaluation/README.md](../evaluation/README.md), [docs/fairness.md](fairness.md) |
 
 ## Contents
@@ -54,13 +54,13 @@ matrix](traceability.md) maps each requirement to the test functions that verify
 
 ## 3. Features to be tested
 
-Every functional requirement FR-01 to FR-75 and every non-functional requirement NFR-01 to
-NFR-32 of the SRS, grouped as:
+Every functional requirement FR-01 to FR-88 and every non-functional requirement NFR-01 to
+NFR-33 of the SRS (version 1.1), grouped as:
 
 | Group | Requirements |
 |---|---|
-| Stage 1, job posting and rubrics (M1, M2) | FR-01 to FR-07 |
-| Stage 2, application and parsing (M1, M3) | FR-08 to FR-13 |
+| Stage 1, job posting and rubrics (M1, M2) | FR-01 to FR-07, FR-84 to FR-88 |
+| Stage 2, application and parsing (M1, M3) | FR-08 to FR-13, FR-76 to FR-83 |
 | Stage 3, screening and verification (M4, M5) | FR-14 to FR-29 |
 | Stage 4, ranking and shortlisting (M6) | FR-30 to FR-38 |
 | Stages 5 and 6, scheduling and interviews (M7) | FR-39 to FR-51 |
@@ -69,7 +69,7 @@ NFR-32 of the SRS, grouped as:
 | Workspace, login and roles (M10) | FR-64 to FR-72 |
 | Background job queue | FR-73 to FR-75 |
 | Privacy, fairness, explainability, security | NFR-01 to NFR-17 |
-| Performance, reliability, maintainability, accessibility | NFR-18 to NFR-32 |
+| Performance, reliability, maintainability, accessibility | NFR-18 to NFR-33 |
 
 ## 4. Features not to be tested
 
@@ -211,77 +211,110 @@ pipeline separates clearly different candidates, not how it performs on real app
 
 ## 6. Current test inventory
 
-Counted on `main` with `pytest backend --collect-only -q` and `npx vitest list` (run from
-`frontend/`), and confirmed by running both suites.
+Counted on `main` (commit `f519b6d`, 11 December 2026) with `pytest backend agents --collect-only -q`
+and `npx vitest list` (run from `frontend/`), and confirmed by running both suites on 15 December
+2026.
 
 ### 6.1 Totals
 
 | Suite | Files | Test functions | Collected or executed tests | Result of the run |
 |---|---|---|---|---|
-| Backend (`pytest backend`) | 67 | 994 | 1489 collected (parametrised cases counted) | 1485 passed, 4 skipped (full run 2026-11-07) |
-| Frontend (`vitest`) | 109 | 868 listed | 943 executed (`it.each` tables are listed once) | 943 passed |
+| Backend (`pytest backend`, the CI command) | 91 | 1295 | 1916 collected (parametrised cases counted) | 1912 passed, 4 skipped (full run 2026-12-15) |
+| Agents (`pytest agents`, run by hand, not by CI) | 8 | 123 | 173 collected | 170 passed, 3 failed (see below) |
+| Frontend (`vitest`) | 118 | 930 listed | 1006 executed (`it.each` tables are listed once) | 1006 passed |
+| Frontend end to end (`frontend/e2e`, Playwright) | 21 specs | not counted here | run by the `e2e` CI job | see the CI run |
+
+The three failing agent tests (`test_real_agents_env_config_targets_remote_ollama`,
+`test_generate_json_sends_think_false_and_retries_5xx` and
+`test_eval_jd_parser_ollama_mode_wires_agents_env_and_restores_parser` in
+`agents/tests/test_agents_llm.py`) read the `agents/.env` file of a developer machine that points
+at a remote Ollama server; on a clean checkout without that file they fail. This is a test
+isolation defect, not a defect of the product. It is open, and the fix is to make those tests
+create their own environment file. The agent tests are not run by CI because the `backend` job runs
+`pytest backend` only; the M2 behaviour they check is also covered by the rubric tests in
+`backend/tests/`.
 
 ### 6.2 Backend by level
 
 | Level | Files | Test functions | Collected |
 |---|---|---|---|
-| Unit: agents and pure functions | 16 | 379 | 466 |
-| API and integration | 31 | 414 | 472 |
-| Security: route protection matrix | 1 | 5 | 203 |
+| Unit: agents and pure functions | 34 | 629 | 781 |
+| API and integration | 33 | 432 | 493 |
+| Security: route protection matrix | 1 | 5 | 205 |
 | Security controls (CORS, headers, uploads, error bodies, sensitive data, start-up checks) | 6 | 52 | 90 |
-| Static: fairness isolation | 1 | 4 | 85 |
+| Static: fairness isolation | 1 | 4 | 118 |
 | Migrations | 1 | 7 | 7 |
-| Evaluation harness and tooling | 11 | 133 | 166 |
-| **Total** | **67** | **994** | **1489** |
+| Evaluation harness and tooling | 15 | 166 | 222 |
+| **Total** | **91** | **1295** | **1916** |
 
-Unit files: `test_assessment_agents.py`, `test_assessment_claims.py`, `test_checklist.py`,
-`test_features.py`, `test_ranking.py`, `test_decision_packet.py`, `test_fairness_metrics.py`,
-`test_interview_kit.py`, `test_rubric.py`, `test_parsing.py`, `test_verification_core.py`,
-`test_verification_github.py`, `test_verification_http.py`, `test_verification_links.py`,
-`test_llm_cache.py`, `test_config.py`.
+Unit files, by module:
 
-API and integration files: `test_api.py`, `test_portal.py`, `test_assessment_api.py`,
-`test_verification_api.py`, `test_ranking_api.py`, `test_shortlist.py`, `test_compare.py`,
-`test_interview_plan.py`, `test_interview_kits_api.py`, `test_scheduling.py`,
-`test_scorecards.py`, `test_decisions.py`, `test_offers.py`, `test_candidate_feedback.py`,
-`test_review_requests.py`, `test_demographics.py`, `test_fairness_api.py`,
-`test_workspace_api.py`, `test_candidate_page.py`, `test_notes.py`, `test_activity.py`,
-`test_actors.py`, `test_access.py`, `test_users.py`, `test_auth.py`, `test_queue.py`,
-`test_queue_api.py`, `test_cli.py`, `test_data_rights.py`, `test_retention.py`,
-`test_retention_api.py`.
+- M2, rubric: `test_rubric.py`, `test_rubric_m2.py`, `test_rubric_hybrid.py`, `test_jd_parser.py`,
+  `test_jd_receiver.py`.
+- M3, CV parsing and its security layer: `test_parsing.py`, `test_parsing_extract.py`,
+  `test_parsing_sections.py`, `test_parsing_links.py`, `test_parsing_contacts.py`,
+  `test_parsing_entries.py`, `test_parsing_structure.py`, `test_parsing_quality.py`,
+  `test_parsing_security.py`, `test_parsing_security_fixtures.py`, `test_parsing_pixels.py`,
+  `test_parsing_visibility.py`, `test_parsing_docx.py`, `test_parsing_ocr.py`,
+  `test_parsing_breaks_and_scripts.py`.
+- M4 to M9: `test_assessment_agents.py`, `test_assessment_claims.py`, `test_checklist.py`,
+  `test_features.py`, `test_ranking.py`, `test_decision_packet.py`, `test_fairness_metrics.py`,
+  `test_interview_kit.py`, `test_verification_core.py`, `test_verification_github.py`,
+  `test_verification_http.py`, `test_verification_links.py`.
+- Platform: `test_llm_cache.py`, `test_config.py`.
+
+API and integration files: `test_api.py`, `test_portal.py`, `test_parsing_api.py`,
+`test_m3_downstream.py`, `test_assessment_api.py`, `test_verification_api.py`,
+`test_ranking_api.py`, `test_shortlist.py`, `test_compare.py`, `test_interview_plan.py`,
+`test_interview_kits_api.py`, `test_scheduling.py`, `test_scorecards.py`, `test_decisions.py`,
+`test_offers.py`, `test_candidate_feedback.py`, `test_review_requests.py`,
+`test_demographics.py`, `test_fairness_api.py`, `test_workspace_api.py`,
+`test_candidate_page.py`, `test_notes.py`, `test_activity.py`, `test_actors.py`,
+`test_access.py`, `test_users.py`, `test_auth.py`, `test_queue.py`, `test_queue_api.py`,
+`test_cli.py`, `test_data_rights.py`, `test_retention.py`, `test_retention_api.py`.
 
 Security control files: `test_cors.py`, `test_error_responses.py`, `test_security_headers.py`,
-`test_sensitive_data.py`, `test_upload_security.py`, `test_startup_checks.py`.
+`test_sensitive_data.py`, `test_upload_security.py`, `test_startup_checks.py`. The M3 security
+tests (hidden text, injection, links, Word and image safety) are the unit files
+`test_parsing_security.py`, `test_parsing_pixels.py`, `test_parsing_visibility.py` and
+`test_parsing_docx.py`, together 59 test functions.
 
 Evaluation and tooling files: `test_eval_harness.py`, `test_eval_m6.py`,
 `test_eval_m9_blinding.py`, `test_eval_m9_institution.py`, `test_eval_hard_set.py`,
-`test_baselines.py`, `test_seed_fairness_demo.py`, `test_seed_demo.py`, `test_fake_ollama.py`,
-`test_setup_scripts.py`, `test_commit_hygiene.py`.
+`test_eval_m3_consented.py`, `test_parse_eval.py`, `test_run_m3_report.py`, `test_baselines.py`,
+`test_seed_fairness_demo.py`, `test_seed_demo.py`, `test_fake_ollama.py`,
+`test_setup_scripts.py`, `test_commit_hygiene.py`, `test_tool_names_check.py`.
 
 ### 6.3 Frontend by area
 
-Listed with `npx vitest list` on the branch that finished the frontend; the full run executed 943
-tests in 109 files (some `it.each` tables are listed once), all passing.
+Listed with `npx vitest list`; the full run executed 1006 tests in 118 files (some `it.each`
+tables are listed once), all passing.
 
 | Area | Files | Tests listed |
 |---|---|---|
-| Authentication (`src/auth/`) | 1 | 18 |
-| Shared components (`src/components/`, `components/app/`, `components/ui/`) | 15 | 106 |
-| Public pages (`src/pages/candidate/`, `pages/auth/`, `pages/home/`) | 15 | 115 |
-| Dashboard (`src/pages/dashboard/`) | 1 | 20 |
-| Board (`src/pages/app/board/`) | 27 | 192 |
-| Candidate page and its tabs (`src/pages/app/candidate/`) | 24 | 217 |
-| Jobs, rubric, applications and ranking (`src/pages/app/jobs/`) | 6 | 68 |
-| Interviews (`src/pages/app/interviews/`) | 8 | 57 |
+| Authentication (`src/auth/`) | 1 | 21 |
+| Shared components (`src/components/`, `components/app/`, `components/ui/`) | 17 | 115 |
+| Public pages (`src/pages/candidate/`, `pages/auth/`, `pages/home/`) | 15 | 117 |
+| Dashboard (`src/pages/dashboard/`) | 1 | 21 |
+| Board (`src/pages/app/board/`) | 28 | 195 |
+| Candidate page and its tabs (`src/pages/app/candidate/`) | 25 | 229 |
+| Jobs, rubric, applications and ranking (`src/pages/app/jobs/`) | 7 | 79 |
+| Interviews (`src/pages/app/interviews/`) | 8 | 58 |
 | Approvals and review requests (`src/pages/app/approvals/`, `pages/app/reviews/`) | 2 | 14 |
-| Administration and insight (`src/pages/app/users/`, `retention/`, `fairness/`, `activity/`) | 4 | 39 |
-| Utilities and guards (`src/utils/`, `src/*.test.ts`) | 6 | 22 |
-| **Total** | **109** | **868** |
+| Administration and insight (`src/pages/app/users/`, `retention/`, `fairness/`, `activity/`) | 4 | 40 |
+| Utilities and guards (`src/utils/`, `src/*.test.ts`) | 10 | 41 |
+| **Total** | **118** | **930** |
 
 ### 6.4 Coverage
 
-`pytest backend -q --cov=backend/app --cov=agents` (the CI command) reports **98% line coverage**
-of `backend/app` and `agents`: 8276 statements, 191 not run. The frontend has no coverage gate.
+Measured on 15 December 2026 with `pytest backend agents -q --cov=backend/app --cov=agents`, leaving
+the test files out of the count: **95% line coverage** of `backend/app` and `agents` (15488
+statements, 814 not run). `backend/app` alone is at 97.5% and `agents` at 92.9%. The CI command
+(`pytest backend -q --cov=backend/app --cov=agents`) does not run `agents/tests/`, and it also
+counts those test files as source, so its printed total reads 82%; the figure that describes the
+product is the 92% of `pytest backend` alone and the 95% with the agent tests. The lowest files
+are `agents/rubric/lint.py` (covered by `agents/tests/test_fairness_lint.py`),
+`agents/rubric/prompt.py` and `agents/rubric/fallback.py`. The frontend has no coverage gate.
 
 ## 7. Item pass and fail criteria
 
