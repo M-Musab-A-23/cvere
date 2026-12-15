@@ -5,6 +5,7 @@
 - [Test plan](test-plan.md)
 - [Traceability matrix](traceability.md)
 - [Fairness monitoring](fairness.md): the voluntary self-identification, the metrics and how to read them
+- [M3 security](m3-security.md): prompt injection, hidden text and malicious links in CVs: the threat model, the controls, the tests and the known limits
 - [Evaluation](../evaluation/README.md): method and measured results
 - [Security](security.md): the threat model, the controls mapped to the OWASP Top 10, the security tests and checks, and the residual risks
 - [Running with Docker](docker.md): PostgreSQL, Ollama, the API and the web app with docker compose, on the CPU or a GPU
