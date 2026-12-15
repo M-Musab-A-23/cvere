@@ -2,8 +2,11 @@
 
 - [Software Requirements Specification](srs.md)
 - [Software Design Specification](sds.md)
+- [Literature review](literature-review.md)
 - [Test plan](test-plan.md)
 - [Traceability matrix](traceability.md)
+- [Baseline implementation verification](baseline-verification.md): the MVS, the comparison systems B0 to B3 and the verification results
+- [Project plan and progress](project-plan.md): team, milestones, tools, risks and the plan for the second semester
 - [Fairness monitoring](fairness.md): the voluntary self-identification, the metrics and how to read them
 - [M3 security](m3-security.md): prompt injection, hidden text and malicious links in CVs: the threat model, the controls, the tests and the known limits
 - [Evaluation](../evaluation/README.md): method and measured results
