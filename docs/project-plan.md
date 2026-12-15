@@ -43,7 +43,7 @@ Musab, 21 by Manan and 10 by Rehman, from 14 October 2026 to 15 December 2026.
 | M2 bounded hybrid and ablation | December | Done on a 5 JD live slice; larger run open |
 | SRS, SDS, test plan, traceability | December | Done, version 1.1 on 15 December |
 | Literature review, baseline verification, this plan | December | Done on 15 December |
-| Mid Defense: 15 minute presentation, 5 minutes of questions, demonstration | 18 December | Presentation and demonstration prepared |
+| Mid Defense: 15 minute presentation, 5 minutes of questions, demonstration | 18 December | Presentation in preparation; demonstration follows the [demo guide](demo-guide.md) |
 
 ## 4. Tools and environment
 
