@@ -25,6 +25,7 @@ Final Year Design Project, Bachelor of Software Engineering, SEECS, NUST.
 8. [Algorithm viewpoint](#8-algorithm-viewpoint)
 9. [Deployment viewpoint](#9-deployment-viewpoint)
 10. [Design decisions and rationale](#10-design-decisions-and-rationale)
+11. [Planned extension: dynamic agent orchestration](#11-planned-extension-dynamic-agent-orchestration)
 
 ---
 
@@ -1652,3 +1653,182 @@ thresholds in one place (`CONFIG`, `RULES`, rule tables, settings).
 constructed inputs at their boundaries (for example the four-fifths bound, the band edges, the tie
 chain) and their behaviour can be read in one file. The evaluation harness can rerun them on cached
 model answers without calling the model.
+
+---
+
+## 11. Planned extension: dynamic agent orchestration
+
+**Status: designed, not implemented.** This section describes the design of Abdul Rehman
+(research brief, December 2026) for the second semester. The system submitted for the Mid Defense
+does not contain it; the requirements are FR-89 to FR-96 in the [SRS](srs.md#411-planned-dynamic-agent-orchestration-second-semester-not-in-the-mid-defense-system).
+Framework comparisons below are qualitative and not measured; the estimates are provisional.
+
+### 11.1 Problem and idea
+
+The M4 section agents and the M5 verifiers are written for the kinds of evidence the system knows:
+CV text, GitHub repositories, DOIs and links. Writing a new agent by hand for every profession
+(a designer's portfolio, an environmental engineer's impact report) does not scale. The extension
+adds a layer that decides at run time which workers and tools evaluate a candidate's claims. An
+agent here is a model together with instructions, tools, state and an execution policy; creating
+one needs neither training a new model nor generating executable code.
+
+| Static design (current) | Dynamic design (planned) |
+|---|---|
+| Fixed agents per kind of evidence | A supervisor writes task specific worker specifications |
+| Predetermined tools and paths | Tools chosen from an approved capability registry |
+| New code for each profession | Reusable workers adapt to an unfamiliar kind of evidence |
+
+Techniques used: supervisor and workers (ReAct style loops inside each worker [10], lead agent that
+plans and replans [13], dynamic groups of expert agents [12]; see the
+[literature review](literature-review.md)), plan then execute (a plan is validated before any
+external access) and an agent factory that gives each worker its own instructions and permissions.
+
+### 11.2 Architecture
+
+```mermaid
+flowchart TD
+  A[Approved rubric, parsed CV and links<br/>from M2 and M3] --> B[Supervisor and planner<br/>claims, evidence needs, capabilities]
+  B --> C[Agent factory and tool registry<br/>validate specs, resolve permitted tools]
+  C --> D1[Worker: repository]
+  C --> D2[Worker: visual portfolio]
+  C --> D3[Worker: publications]
+  C --> D4[Worker: technical document]
+  D1 & D2 & D3 & D4 --> E[Tool execution layer<br/>MCP, official APIs, HTTP, browser]
+  E --> F[Evidence validator and aggregator<br/>citations, verdicts, limits, bounded replanning]
+  F --> G[Shared evidence records<br/>M6 scoring, M7 follow up, human review]
+```
+
+Principle: the supervisor *selects* tasks; application code *enforces* permissions, budgets and
+output schemas. A worker cannot grant itself a tool or a higher limit.
+
+### 11.3 Components
+
+| Component | Responsibility | Main data |
+|---|---|---|
+| Supervisor and planner | Reads the approved rubric, the extracted claims and the links; decides which claims need which evidence and capabilities | `ExecutionPlan` |
+| Agent factory | Turns each plan item into a worker with task instructions and only the tools the registry allows | `AgentSpec` |
+| Tool registry | Stores tool identifier, description, capability tags, schemas, permissions and limits; resolves tools by capability and permission (tags first; a sentence embedding model only if the registry grows) | registry records |
+| Workers | Run a bounded loop: choose a tool, observe, decide whether the evidence suffices | worker state |
+| Tool execution layer | Calls MCP servers, official APIs, HTTP retrieval and an isolated browser | tool results |
+| Evidence validator and aggregator | Checks that every source reference can be retrieved and that verdicts match their evidence; triggers bounded replanning or escalation | evidence records |
+
+`AgentSpec`: goal, claim identifiers, required capabilities, allowed tool identifiers, maximum tool
+calls and time limit. `ExecutionPlan`: the list of specs and the replanning limit. Both are
+Pydantic models validated against the registry before any worker starts.
+
+### 11.4 Tool discovery and selection
+
+MCP standardises how a tool is discovered (`tools/list`) and called (`tools/call`) on a configured
+server; it does not give access to every application, so only registered servers are used. MCP and
+APIs are not exclusive: a server may wrap an API or a browser. An official API is preferred to an
+untrusted MCP server.
+
+```mermaid
+flowchart TD
+  G[Evidence goal] --> F[Filter approved tools by capability and permission]
+  F --> P[Preferred: MCP server or official API]
+  P -->|no sufficient evidence| H[Fallback: HTTP retrieval of a permitted public document]
+  H -->|no sufficient evidence| B[Fallback: browser, with accessibility snapshot and screenshot]
+  B -->|no sufficient evidence| U[Unverifiable: interview follow up or human review]
+```
+
+| Capability | Possible tools |
+|---|---|
+| Code and repository evidence | GitHub REST API or MCP server |
+| Public content and engagement | YouTube Data API, permitted browser access |
+| Publications and authorship | Crossref, OpenAlex, ORCID |
+| Visual portfolio and documents | Browser screenshots, a vision language model, a PDF reader |
+| Scheduling (M7) | Google Calendar API or an approved MCP integration |
+
+The existing M5 checks (GitHub, DOI, link reachability) become the first entries of the registry,
+so the current behaviour is the special case of the new design.
+
+### 11.5 Integration with the existing modules
+
+| Module | Change |
+|---|---|
+| M2, M3 | Unchanged; their outputs (approved rubric, claims, links, clean text) are the input of the supervisor |
+| M4, M5 | The workers evaluate and verify the claims assigned to them; the existing section agents and verifiers are the default workers |
+| M6 | Consumes validated evidence records as now; confidence must come from calibration against evaluation data, not from the model's own certainty |
+| M7 | Receives unresolved claims as interview follow up questions |
+| Platform | Runs through the job queue; one caller to the model at a time; a setting turns the extension off |
+
+### 11.6 Worker result and examples
+
+A result holds the claim identifier, a verdict (as in the current evidence model), the retrieved
+source and its location, a calibrated confidence, the limitations and an interview follow up flag.
+
+| Profession and claim | Worker and evidence | Limit stated in the result |
+|---|---|---|
+| Software engineer: experience with FastAPI | Repository worker inspects dependencies and source files through the GitHub API | Code presence does not prove authorship |
+| Graphic designer or content creator | Visual worker uses portfolio screenshots and a vision model; public engagement gives context | Engagement is not proof of competence |
+| Academic researcher: publications | Publication worker matches titles, dates and author identifiers in Crossref, OpenAlex and ORCID | A matching title with an unmatched author stays unverifiable |
+| Environmental engineer: GIS or impact reports | Document worker inspects supplied reports and maps | Technical correctness needs expert review |
+
+### 11.7 Security and fairness
+
+CVs and web pages are untrusted data (see [m3-security.md](m3-security.md)). Read only tool
+allowlists; URL and redirect validation with protection against requests to internal addresses;
+isolated browser sessions; timeouts and call limits; candidate repository code is never executed.
+Personal data is minimised, consent and platform restrictions are respected, and all candidates
+for one role are checked against the same approved rubric. Browser access respects the
+authentication and consent rules of each site.
+
+### 11.8 Technology choices and rationale
+
+| Layer | Choice |
+|---|---|
+| Orchestration and schemas | LangGraph with a custom agent factory and Pydantic |
+| Model serving | Ollama with a tool capable Qwen model; planning and tool calling must be benchmarked first |
+| Visual analysis | A self hosted vision language model (Qwen2.5-VL is one candidate) |
+| Tools and retrieval | MCP Python SDK or FastMCP, HTTPX, Playwright MCP |
+| Application and operations | The existing FastAPI service and database; Docker, structured logs, pytest |
+
+**Decision.** LangGraph is the primary framework. **Rationale.** It supports a variable fan out of
+workers (`Send`), explicit state, conditional routing and checkpoints, which match a bounded plan
+that can be replanned. CrewAI is quick for prototypes but needs custom validation; Microsoft Agent
+Framework and AutoGen give adaptive coordination at the price of more complexity and more model
+calls; Pydantic AI has typed outputs and dynamic toolsets but leaves orchestration to custom
+code; the OpenAI Agents SDK needs testing with a self hosted model; custom Python gives full control
+but retries, state and tracing must be built. Two frameworks are not combined until a concrete need
+arises. **Consequence for M2.** The bounded hybrid rubric generator (trace, time budget, monotonic
+guard) is the first step in this direction and keeps its own limits.
+
+### 11.9 Implementation sequence and roadmap
+
+1. Define `AgentSpec` and `ExecutionPlan`.
+2. Generate a plan from the approved rubric and claims and validate it against the registry.
+3. Instantiate generic workers with their instructions and tools.
+4. Dispatch the workers with LangGraph `Send`, run bounded tool loops and collect results.
+5. Validate source references, aggregate, replan within limits or escalate.
+
+| Phase | Provisional estimate | Deliverable |
+|---|---|---|
+| 1 | 2 to 3 days | `AgentSpec`, supervisor, generic worker factory, bounded execution |
+| 2 | 3 to 5 days | Tool registry, GitHub and API integration, document reader, MCP client |
+| 3 | 3 to 5 days | Browser fallback, isolation, retries and failure handling |
+| 4 | 4 to 7 days | Vision language model and visual evidence collection |
+| 5 | 5 to 10 days | Integration with the evidence records, unseen domain tests, benchmark |
+
+The estimates depend on the reliability of the local model and on integration effort. The first
+demonstration covers software engineering, graphic design and academic research, with
+environmental engineering as an unseen domain.
+
+### 11.10 Evaluation plan
+
+Compare four designs: static predefined agents, one agent with all tools, dynamic selection among
+predefined agents, and run time worker creation. Measure tool and worker selection accuracy,
+verification precision and recall, evidence coverage, generalisation to an unseen domain, latency
+and resource use, citation coverage and security failures. These supplement the baselines B0 to B3
+of the [baseline verification](baseline-verification.md). The architecture is validated by a bounded
+proof of concept before the tool catalogue grows.
+
+### 11.11 Risks
+
+| Risk | Handling |
+|---|---|
+| A 3B model plans or calls tools unreliably | Benchmark tool capable models first; keep the rule based checks as the fallback worker |
+| Latency of many workers on a CPU | Serialise through the queue; limits on workers, calls and time; the extension can be switched off |
+| Prompt injection through a web page | Treat pages as data; read only tools; the evidence validator checks sources; a person decides |
+| Unreliable confidence | Calibrate against evaluation data before showing it |
+| Scope | Proof of concept first; three domains and one unseen domain |

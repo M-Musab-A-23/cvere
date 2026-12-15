@@ -23,6 +23,7 @@ Computer Science (SEECS), National University of Sciences and Technology (NUST).
 5. [Non-functional requirements](#5-non-functional-requirements)
 6. [Data requirements](#6-data-requirements)
 7. [Verification](#7-verification)
+8. [Change log](#8-change-log)
 
 ---
 
@@ -425,6 +426,33 @@ pipeline stage; cross-cutting requirements follow the seven stages.
 
 ---
 
+### 4.11 Planned: Dynamic agent orchestration (second semester, not in the Mid Defense system)
+
+This section specifies an extension designed by Abdul Rehman ([design in SDS section 11](sds.md#11-planned-extension-dynamic-agent-orchestration)). It is **not implemented**. The requirements
+below have the status *Planned*, are not counted in the traceability totals, and will receive
+acceptance tests when the bounded proof of concept is built.
+
+The purpose is to decide at run time which agents and tools check the claims of a given candidate,
+so that a new profession needs a new set of capabilities and not new code for that profession.
+The existing rule is unchanged: the system gathers and corroborates evidence, a person makes the
+hiring decision, and a claim that cannot be verified is not treated as false.
+
+| ID | Module | Requirement | Acceptance criterion | Status |
+|---|---|---|---|---|
+| FR-89 | Orchestration | A supervisor shall, from the approved rubric, the parsed CV and its links, identify the claims to check, the evidence each needs and the capabilities required, and produce a structured execution plan. | The plan validates against the `ExecutionPlan` schema; every claim has an identifier, required capabilities, allowed tool identifiers and a maximum number of tool calls. | Planned |
+| FR-90 | Orchestration | An agent factory shall instantiate a variable number of generic workers from validated `AgentSpec` records (goal, claim identifiers, instructions, allowed tools, call and time limits). | A plan with zero, one or several claim groups yields the matching number of workers; a spec that names a tool outside the registry or above the limits is refused. | Planned |
+| FR-91 | Orchestration | A tool registry shall store, for each tool, an identifier, description, capability tags, input and output schema, permissions and execution limits, and shall resolve the tools a worker may use by capability and permission. | A worker receives only registered tools that match its capabilities; a worker cannot add a tool or raise a limit for itself. | Planned |
+| FR-92 | Orchestration | Workers shall prefer a structured source (an official API or an MCP server), fall back to retrieving a permitted public document, then to browser access, and shall mark a claim unverifiable when no source gives sufficient evidence. | For a claim with an API available no browser call is made; with the API removed the next source is tried in order; with none left the result is unverifiable and flagged for interview follow-up. | Planned |
+| FR-93 | Orchestration | Every worker result shall include the claim identifier, a verdict, the retrieved source and its location, a calibrated confidence, the limitations and an interview follow-up flag, and an evidence validator shall check the source references before the result is stored. | A result without a retrievable source is rejected; the stored record uses the existing evidence model; self reported model certainty is not stored as confidence. | Planned |
+| FR-94 | Orchestration | The system shall replan at most a fixed number of times, and shall escalate to a person when the limits are reached. | The replanning count, the tool calls and the elapsed time never exceed their limits in a test with a failing tool; the claim is escalated. | Planned |
+| FR-95 | Orchestration | Application code, not the model, shall enforce tool permissions, execution budgets and output schemas, and all candidates for a role shall be checked against the same approved rubric. | A model answer that requests an unlisted tool or an extra call is refused; two candidates for one job receive plans built from the same rubric. | Planned |
+| FR-96 | Orchestration | Workers shall treat CVs and web pages as untrusted data: read only tool allowlists, URL and redirect validation with protection against requests to internal addresses, isolated browser sessions, timeouts and call limits, and the code of a candidate repository shall never be executed. | A link to a private address and a redirect to one are refused; a page that contains instructions changes no tool call; no candidate code is run. | Planned |
+
+Non-functional requirements for the extension: calls to a self hosted model remain serialised
+through the job queue (FR-75 and NFR-20 apply); the extension is switched off by a setting and the
+pipeline then behaves as at the Mid Defense; a run records its plan and tool calls in the audit log
+without the text of the CV.
+
 ## 5. Non-functional requirements
 
 ### 5.1 Privacy
@@ -565,9 +593,9 @@ demonstration or an evaluation run.
 
 ---
 
-## 7. Change log
+## 8. Change log
 
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 10 December 2026 | Baseline written from the code on `main`: FR-01 to FR-75, NFR-01 to NFR-32. |
-| 1.1 | 15 December 2026 | M3 now reads Word and image CVs and quarantines hidden text and prompt injection (FR-08, FR-11, FR-13, NFR-17 changed; FR-76 to FR-83 added). M2 now has a posting receiver and parser, optional per dimension synthesis, critic loop and sparse gate, and a bounded trace (FR-84 to FR-88, NFR-33 added). Consent text version `v4`. Existing requirement IDs are unchanged so that the traceability matrix stays valid. |
+| 1.1 | 15 December 2026 | M3 now reads Word and image CVs and quarantines hidden text and prompt injection (FR-08, FR-11, FR-13, NFR-17 changed; FR-76 to FR-83 added). M2 now has a posting receiver and parser, optional per dimension synthesis, critic loop and sparse gate, and a bounded trace (FR-84 to FR-88, NFR-33 added). Consent text version `v4`. Section 4.11 adds the planned (not implemented) dynamic agent orchestration, FR-89 to FR-96. Existing requirement IDs are unchanged so that the traceability matrix stays valid. |
