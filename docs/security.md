@@ -17,7 +17,7 @@ is not covered.
 
 ### Actors
 
-- **Visitors and candidates** (anonymous): read the careers site, apply with a PDF, and use the
+- **Visitors and candidates** (anonymous): read the careers site, apply with a PDF, Word or image CV, and use the
   status link they were given to book interviews, answer an offer, ask for a review, or give or
   remove demographic answers.
 - **Interviewers, recruiters, admins** (logged in): see what their role allows
@@ -35,7 +35,7 @@ is not covered.
 | --- | --- |
 | Public JSON API under `/api/public/...`, the application form `POST /api/jobs/{id}/applications`, `POST /api/auth/login` | `backend/app/routers/public*.py`, `backend/app/routers/applications.py`, `backend/app/routers/auth.py` |
 | The protected JSON API for staff | `backend/app/routers/` |
-| Uploaded PDFs, read by pdfplumber and the model | `backend/app/routers/applications.py`, `agents/parsing/` |
+| Uploaded CVs (PDF, Word, PNG or JPEG), read by pdfplumber, a defusedxml Word reader, an OCR engine and the model | `backend/app/routers/applications.py`, `backend/app/image_cv.py`, `agents/parsing/` |
 | Outbound requests of the verifier (links in a CV, Crossref, arXiv, GitHub) | `agents/verification/` |
 | The local model (Ollama) | `backend/app/llm.py` |
 | The built front end, when served by the API (`FRONTEND_DIST`) | `backend/app/frontend.py` |
@@ -71,6 +71,11 @@ is not covered.
 | All database access through SQLAlchemy with bound parameters; no SQL is built from input | `backend/app/` |
 | Content-Security-Policy for the front end without inline scripts (`script-src 'self'`), `object-src` and `base-uri` limited; React escapes text it renders | `backend/app/security_headers.py`, `frontend/` |
 | PDFs with JavaScript, launch actions, embedded files or embedded media are refused at upload | `backend/app/pdf_safety.py` |
+| Word files with macros, remote templates, embedded objects, too many parts or a compression ratio above 120 (zip bomb) are refused at upload; the file type is read from its bytes, never its name | `backend/app/docx_safety.py`, `backend/app/routers/applications.py` |
+| An image CV is re-encoded (metadata dropped, at most 40 million pixels and 4000 px on a side) into a one page PDF before anything reads it | `backend/app/image_cv.py` |
+| Text a reader cannot see, and instructions to the screening system, are removed from the text the model reads and kept, flagged, for the recruiter; the model prompt contains only the cleaned text | `agents/parsing/security.py`, `agents/parsing/pixels.py`, `agents/parsing/paraphrase.py`, [m3-security.md](m3-security.md) |
+| Links with an unsafe scheme, a private or encoded IP address or embedded credentials are blocked at parse time, never fetched and never attached to a project | `agents/parsing/security.py`, `agents/parsing/links.py` |
+| XML in Word files is parsed with defusedxml | `agents/parsing/docx_extract.py` |
 | XML from arXiv parsed with defusedxml (no entity expansion, no external entities) | `agents/verification/publication.py` |
 | Model answers are parsed as JSON against a schema and never executed | `agents/`, `backend/app/llm.py` |
 
@@ -80,7 +85,7 @@ is not covered.
 | --- | --- |
 | People make every decision; the agents only gather and check evidence; an offer decision takes effect only when a second person approves it | `backend/app/decision_service.py` |
 | Identity is blinded during scoring; demographic answers are kept apart from every decision path | `agents/assessment/blind.py`, `backend/app/fairness/`, `docs/fairness.md` |
-| Request bodies limited to `MAX_REQUEST_BYTES` (6 MB), CVs to 5 MB and 30 pages | `backend/app/errors.py`, `backend/app/routers/applications.py`, `backend/app/pdf_safety.py` |
+| Request bodies limited to `MAX_REQUEST_BYTES` (6 MB), CVs to 5 MB and 30 pages, Word files to 1000 parts and 60 MB uncompressed | `backend/app/errors.py`, `backend/app/routers/applications.py`, `backend/app/pdf_safety.py` |
 | Login throttling per email and per IP address | `backend/app/routers/auth.py` |
 
 ### A05 Security Misconfiguration
@@ -109,7 +114,7 @@ is not covered.
 
 | Control | Where |
 | --- | --- |
-| Uploaded PDFs are checked before they are stored; generated offer letters never change after sending | `backend/app/pdf_safety.py`, `backend/app/offer_service.py` |
+| Uploaded PDFs and Word files are checked before they are stored; generated offer letters never change after sending | `backend/app/pdf_safety.py`, `backend/app/docx_safety.py`, `backend/app/offer_service.py` |
 | The gitleaks binary in CI is checked against its published SHA-256; lockfile installs (`npm ci`) | `.github/workflows/security.yml`, `.github/workflows/ci.yml` |
 | Commit hygiene check on every pull request | `scripts/commit_hygiene.py` |
 
@@ -132,6 +137,9 @@ is not covered.
 | --- | --- |
 | `backend/tests/test_security_headers.py` | The headers on API, error, PDF, front end and documentation responses; HSTS off on localhost only; the CV and offer letter `Content-Disposition` and framing |
 | `backend/tests/test_upload_security.py` | Crafted PDFs (open action, document and page JavaScript, embedded files, file attachments, launch actions, escaped names, JavaScript in an object stream, an unparseable file) are refused; the 30-page limit; random names and `0600`/`0700` permissions; storage inside a served folder refuses to start |
+| `backend/tests/test_parsing_docx.py` | A Word CV is read like a PDF; macros, remote templates and a zip bomb are refused; a legacy .doc or random zip is not a Word CV; text Word hides is quarantined |
+| `backend/tests/test_parsing_security.py`, `test_parsing_pixels.py`, `test_parsing_visibility.py` | Hidden text (size, colour, off page, opacity, render mode, painted over), tier A and B instructions, reworded and Urdu injections, zero width and homoglyph tricks, the quarantine matrix, blocked and flagged links, no fetched content or flags reaching the model |
+| `backend/tests/test_m3_downstream.py` | An image is re-encoded without its metadata; OCR is required for images; cited passages are checked and served to staff only, with an audit entry |
 | `backend/tests/test_error_responses.py` | 422 shape without input echo, the plain 500, path redaction, the body size limit (declared and chunked) |
 | `backend/tests/test_sensitive_data.py` and the `_no_secrets_in_responses` fixture in `backend/tests/conftest.py` | No response schema names a secret; every JSON response the whole suite receives is scanned for secret keys, argon2 hashes and the session token |
 | `backend/tests/test_cors.py` | Allowed and refused origins, methods and headers; wildcard origins refused |
@@ -163,10 +171,13 @@ is not covered.
 ## Residual risks
 
 - **Prompt injection.** A CV or a page it links to can carry text written to steer the model.
-  The model only proposes levels and evidence, its answers are validated, a person decides, and an offer needs a
-  second person's approval; a manipulated assessment can still mislead a reviewer who does not read
-  the evidence.
-- **PDF parser bugs.** pdfplumber and pdfminer parse untrusted files in the server process. The
+  Hidden text and known or reworded instructions are removed from what the model reads, and the
+  flags go to the recruiter ([m3-security.md](m3-security.md)), but detection is rule based: a
+  rewording that avoids every pattern can reach the model. The model only proposes levels and
+  evidence, its answers are validated, a person decides, and an offer needs a second person's
+  approval; a manipulated assessment can still mislead a reviewer who does not read the evidence.
+  The detection is measured only on a synthetic set, not on real CVs.
+- **Parser bugs.** pdfplumber, pdfminer, pypdfium2, the Word XML reader and the OCR engine parse untrusted files in the server process. The
   active-content check refuses known dangerous features, not every malformed file; a parser bug
   could still crash or slow a worker (jobs have timeouts). Running the parse worker in a sandbox
   is not done.
