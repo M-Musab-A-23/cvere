@@ -271,6 +271,10 @@ gates) and NFR-30 (partly by inspection).
 | NFR-31 | Times shall be shown in the viewer's time zone with the zone named, and documents for candidates shall render ... | M7, M8 | `backend/app/scheduling_service.py`, `frontend/src/pages/candidate/BookInterview.tsx`, `backend/app/offer_service.py`, `backend/app/fonts/` | `backend/tests/test_scheduling.py::test_in_zone_names_the_zone`<br>`backend/tests/test_scheduling.py::test_another_zone_or_an_explicit_offset_is_respected`<br>`frontend/src/pages/candidate/BookInterview.test.jsx`: time helpers shows UTC times in the named zone and names the zone<br>`backend/tests/test_offers.py::test_urdu_and_accented_latin_are_embedded_in_the_letter`<br>`backend/tests/test_offers.py::test_a_name_outside_latin_1_does_not_break_the_pdf` |  |
 | NFR-32 | Run on the reference laptop (8 GB RAM) with the default 3B model, and every function except online ... | Platform | `backend/app/config.py`, `evaluation/queue/queue_run.py` | None (see below) | Demonstration: evaluation runs and queue check on the reference laptop, offline verification. |
 
+## Planned requirements
+
+FR-89 to FR-96 (dynamic agent orchestration, [SRS 4.11](srs.md#411-planned-dynamic-agent-orchestration-second-semester-not-in-the-mid-defense-system)) are planned for the second semester. They are not implemented, have no tests yet and are not counted in the totals above; their acceptance criteria will become tests when the proof of concept is built.
+
 ## End-to-end coverage
 
 The browser suite in `frontend/e2e/` verifies the same requirements again through the real pages,

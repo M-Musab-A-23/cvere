@@ -74,9 +74,11 @@ Musab, 21 by Manan and 10 by Rehman, from 14 October 2026 to 15 December 2026.
 
 These items are planned and are not part of the system presented at the Mid Defense.
 
-1. **Dynamic agent orchestration.** A supervisor that builds the set of agents for a job from
-   a registry of capabilities (agent factory, a tool protocol and a browser based tool), designed
-   by Abdul Rehman. The M2 bounded hybrid pipeline is the first step: it already has a trace,
+1. **Dynamic agent orchestration.** A supervisor that decides, from the rubric and the parsed CV,
+   how many workers and which tools are needed, and builds them from a registry of capabilities
+   (agent factory, MCP and API tools, a browser fallback), designed by Abdul Rehman. It is
+   specified as FR-89 to FR-96 and in [SDS section 11](sds.md#11-planned-extension-dynamic-agent-orchestration),
+   with a five phase roadmap of 17 to 30 days (provisional). The M2 bounded hybrid pipeline is the first step: it already has a trace,
    a time budget and a guard against worse revisions.
 2. **Evaluation on real data.** A consented set of real CVs and postings for M3, M4 and M6; a
    larger M2 ablation (30 JDs, three runs per arm) to measure run to run variance.

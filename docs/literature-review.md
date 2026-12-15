@@ -125,7 +125,7 @@ rubric generator improved coverage and evidence alignment on a five JD slice, wi
 times the latency ([evaluation README](../evaluation/README.md)). For that reason the optional M2
 extensions are bounded (an iteration limit, a time budget, a monotonic guard that rejects a
 worse revision) and are off by default. A supervisor based orchestration in the style of
-[10], [12] and [13] is designed for the second semester ([Dynamic Agent Orchestration brief](project-plan.md#6-planned-work-for-the-second-semester)) and is not part of the system submitted for the Mid Defense.
+[10], [12] and [13] is designed for the second semester ([SDS section 11](sds.md#11-planned-extension-dynamic-agent-orchestration)) and is not part of the system submitted for the Mid Defense.
 
 ## 7. Gap analysis
 
