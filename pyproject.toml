@@ -14,6 +14,7 @@ ignore = [
 # The document generator holds the requirement, use case and test case text as data tables:
 # long lines are content, and its modules share names through one star import.
 "scripts/docs/*" = ["E501", "E741", "B007", "F403", "F405", "E402"]
+"scripts/diagrams/*" = ["E501"]
 
 [tool.coverage.run]
 # Test files are not product code: leave them out of the coverage total.
