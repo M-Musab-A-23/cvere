@@ -1,0 +1,26 @@
+sequenceDiagram
+    actor I as Interviewer
+    actor C as Candidate
+    participant API as Backend
+    participant DB as Database
+
+    I->>API: POST /api/interview-slots (start, end, zone, split)
+    API->>DB: interview_slots in UTC
+    C->>API: GET /api/public/applications/status/{token}/slots
+    API-->>C: Open slots 12 hours to 14 days ahead
+    C->>API: POST .../status/{token}/bookings (slot)
+    API->>DB: insert booking with active_slot_id and active_key (unique)
+    alt slot still free
+        DB-->>API: committed
+        API->>DB: sync_stage: shortlisted to interview_scheduled, audit
+        API-->>C: 201 booking with ICS link
+    else another candidate committed first
+        DB-->>API: unique constraint violation
+        API-->>C: 409 That slot was just taken
+    end
+    I->>API: PUT /api/interview-bookings/{id}/scorecard (autosaved draft)
+    I->>API: POST .../scorecard/submit
+    Note over API: missing_for_submit, lint_scorecard against fairness word lists
+    API->>DB: submitted and locked, kit version, lint warnings, audit
+    I->>API: GET .../scorecards (others) allowed only after own submission
+    API->>DB: sync_stage: interviewed once every panel member of every invited stage submitted

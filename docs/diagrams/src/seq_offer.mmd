@@ -1,0 +1,13 @@
+sequenceDiagram
+    actor R as Recruiter
+    actor C as Candidate
+    participant API as Backend
+    participant DB as Database
+
+    R->>API: POST /api/applications/{id}/offer/preview
+    API-->>R: PDF preview (nothing stored)
+    R->>API: POST /api/applications/{id}/offer
+    API->>DB: offers row, letter PDF in data/offers, token hash
+    API-->>R: Offer message with the status link
+    C->>API: POST /api/public/applications/status/{token}/offer/accept
+    API->>DB: offer accepted, move offered to hired, audit

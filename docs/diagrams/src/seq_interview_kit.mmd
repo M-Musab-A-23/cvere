@@ -1,0 +1,21 @@
+sequenceDiagram
+    actor R as Recruiter
+    actor I as Interviewer
+    actor C as Candidate
+    participant API as Backend
+    participant Q as queue_jobs
+    participant MW as Model worker
+    participant LLM as Ollama
+    participant DB as Database
+
+    R->>API: POST /api/applications/{id}/interview-invitations (stage)
+    Note over API: Candidate must be shortlisted, stage of the same job
+    API->>DB: interview_invitations row, token hash, interview_kits version 1 (generating)
+    API->>Q: enqueue interview_kit (priority 25)
+    API-->>R: Invitation message with the status link (copied and sent by the recruiter)
+    MW->>Q: claim_next
+    Note over MW: build_kit_input (blinded: anchors, gaps, claims to check)
+    MW->>LLM: generate_kit prompt
+    LLM-->>MW: questions as JSON
+    Note over MW: validate, lint_question, cap at 3, top up, template fallback
+    MW->>DB: kit ready
