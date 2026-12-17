@@ -1,0 +1,47 @@
+digraph uc {
+graph [rankdir=LR fontname="Times-Roman" fontsize=18 labelloc=t label="Use case diagram: stages 5 to 7 and cross-cutting" nodesep=0.25 ranksep=1.1 splines=true];
+node [fontname="Times-Roman" fontsize=13]; edge [arrowhead=none color="#44546A"];
+"Recruiter" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Recruiter</font></td></tr></table>>];
+"Interviewer" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Interviewer</font></td></tr></table>>];
+"Candidate" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Candidate</font></td></tr></table>>];
+"Admin" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Admin</font></td></tr></table>>];
+"Local model" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nLocal model"];
+subgraph cluster_sys { label="CVere" fontsize=16 style="rounded" color="#1F3864" penwidth=1.6;
+"UC-09" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-09\nPlan interviews and invite"];
+"UC-10" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-10\nPublish availability"];
+"UC-11" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-11\nBook, reschedule or cancel an interview"];
+"UC-12" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-12\nPrepare with an interview kit"];
+"UC-13" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-13\nConduct an interview and submit a scorecard"];
+"UC-14" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-14\nDecide on a candidate"];
+"UC-15" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-15\nApprove and send an offer"];
+"UC-16" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-16\nGive feedback and handle a review request"];
+"UC-18" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-18\nMonitor fairness"];
+"UC-19" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-19\nSign in and manage users"];
+"UC-20" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-20\nWork in the recruiter workspace"];
+"UC-21" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-21\nAudit the activity log"];
+}
+{rank=min; "Recruiter"; "Interviewer"; "Candidate"; "Admin";}
+{rank=max; "Local model";}
+"Recruiter" -> "UC-09";
+"Interviewer" -> "UC-10";
+"Candidate" -> "UC-11";
+"Interviewer" -> "UC-12";
+"Recruiter" -> "UC-12";
+"UC-12" -> "Local model";
+"Interviewer" -> "UC-13";
+"Recruiter" -> "UC-14";
+"Admin" -> "UC-15";
+"Recruiter" -> "UC-15";
+"Candidate" -> "UC-15";
+"Recruiter" -> "UC-16";
+"Candidate" -> "UC-16";
+"Admin" -> "UC-18";
+"Admin" -> "UC-19";
+"Recruiter" -> "UC-19";
+"Interviewer" -> "UC-19";
+"Recruiter" -> "UC-20";
+"Admin" -> "UC-21";
+"Recruiter" -> "UC-21";
+"UC-09" -> "UC-12" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=11 fontname="Times-Roman"];
+"UC-14" -> "UC-15" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=11 fontname="Times-Roman"];
+}
