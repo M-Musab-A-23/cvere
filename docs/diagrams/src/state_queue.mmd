@@ -1,0 +1,12 @@
+stateDiagram-v2
+    [*] --> queued: enqueue (or existing active job returned)
+    queued --> running: claim_next by the lane worker, highest priority then oldest
+    running --> done: handler returned, follow up enqueued in the same transaction
+    running --> queued: failure or timeout with an attempt left (reset hook)
+    running --> failed: second failure
+    running --> cancelled: JobCancelled (target gone)
+    running --> queued: restart with an attempt left
+    running --> failed: restart with no attempt left (Interrupted by server restart)
+    failed --> queued: admin retry
+    done --> [*]
+    cancelled --> [*]

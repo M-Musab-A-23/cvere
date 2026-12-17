@@ -1,0 +1,21 @@
+flowchart TB
+    subgraph Laptop["Laptop, 8 GB RAM (Windows or Linux)"]
+        BROWSER[Browser]
+        VITE["Vite dev server :5173 (proxies /api)"]
+        subgraph Uvicorn["uvicorn backend.app.main:app :8000"]
+            API[FastAPI routers]
+            W1[Model worker thread]
+            W2[Other worker thread]
+        end
+        OLLAMA["Ollama :11434, qwen2.5:3b"]
+        SQLITE[("cvere.db (SQLite)")]
+        DATA[("data/: uploads, offers, cache")]
+    end
+    NET[(Internet: GitHub, Crossref, arXiv, CV links)]
+    BROWSER --> VITE --> API
+    API --> SQLITE
+    W1 --> SQLITE
+    W2 --> SQLITE
+    W1 -->|one call at a time| OLLAMA
+    API --> DATA
+    W2 -.->|VERIFICATION_MODE=online| NET

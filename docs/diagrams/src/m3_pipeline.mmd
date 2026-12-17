@@ -1,0 +1,17 @@
+flowchart TB
+  U["Upload: PDF, Word or PNG/JPEG<br/>at most 5 MB"] --> T{"Type read<br/>from the bytes"}
+  T -->|PDF| PS["pdf_safety: scripts, launch<br/>actions, embedded files, pages"]
+  T -->|Word| DS["docx_safety: macros, remote<br/>templates, zip bomb"]
+  T -->|Image| IM["image_cv: re-encode without<br/>metadata to a 1 page PDF<br/>(needs OCR, else 422)"]
+  T -->|other| R400["Refused (400)"]
+  PS --> ST["Stored under a random name"]
+  DS --> ST
+  IM --> ST
+  ST --> Q["Parse job queued (202)"]
+  Q --> EX["Layer 1, extraction: pdfplumber or Word XML,<br/>OCR for scans, columns, Urdu reading order"]
+  EX --> SEC["Layer 2, security and rules:<br/>render and diff (hidden text), injection rules<br/>(tier A replaced, tier B flagged), link safety,<br/>sections, contacts, career breaks"]
+  SEC --> CL["clean_text<br/>(what the model may read)"]
+  SEC --> QU["quarantine + parse_flags<br/>(shown to the recruiter)"]
+  CL --> LLM["Layer 3, model: qwen2.5:3b structures the profile<br/>in chunks; retry, then rule based parser"]
+  LLM --> REC["Layer 4, reconciliation: every field grounded<br/>in the text, cited spans checked, links merged"]
+  REC --> P["Profile + flags stored; verification queued"]

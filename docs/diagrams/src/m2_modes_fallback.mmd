@@ -1,0 +1,27 @@
+flowchart TD
+    Parsed["Cleaned & Parsed JD Context"] --> Branch{"RUBRIC_MODE"}
+
+    subgraph SinglePath["Mode: single (Default)"]
+        Branch -- "single" --> BSP["build_synthesis_prompt"]
+        BSP --> Call1["llm.generate_json (temp=0.2, up to 3 attempts)"]
+        Call1 -- "ValidationError" --> Retry1["retry_prompt (with validation feedback)"] --> Call1
+        Call1 -- "Valid JSON" --> ValidSingle["RubricDraft (source='llm')"]
+        Call1 -- "Transport error / 3 failures" --> ReturnNone1["Return None -> full fallback_rubric"]
+    end
+
+    subgraph PerDimPath["Mode: per_dimension"]
+        Branch -- "per_dimension" --> SkelPrompt["build_skeleton_prompt"]
+        SkelPrompt --> SkelCall{"Budget left & attempt <= 3?"}
+        SkelCall -- "Valid JSON" --> SkelObj["RubricSkeleton (3 to 8 normalized slots)"]
+        SkelCall -- "ValidationError" --> SkelRetry["retry_skeleton_prompt"] --> SkelCall
+        SkelCall -- "Budget exhausted / error" --> ReturnNone2["Return None -> full fallback_rubric"]
+
+        SkelObj --> LoopSlot["For each SkeletonDimension slot"]
+        LoopSlot --> DimCheck{"_has_budget(start_time, budget_s)?"}
+        DimCheck -- "Yes (<= 3 attempts)" --> DimLLM["build_dimension_prompt -> llm.generate_json"]
+        DimLLM -- "Valid (+ repair_anchors)" --> KeepLLM["Use LLM Dimension"]
+        DimLLM -- "Error / 3 failures" --> SlotFB["fallback_dimension_from_skeleton"]
+        DimCheck -- "Budget exhausted" --> SlotFB
+        KeepLLM --> Assemble["Assemble RubricDraft ('all_llm' or 'partial_fallback')"]
+        SlotFB --> Assemble
+    end

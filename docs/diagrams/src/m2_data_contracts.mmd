@@ -1,0 +1,54 @@
+classDiagram
+    class RubricDraft {
+        +list~Dimension~ dimensions
+        +list~str~ notes
+        +list~str~ warnings
+        +Literal~"llm"|"fallback"~ source
+        +bool is_sparse_posting
+        +list~str~ clarification_requests
+        +list~TraceEntry~ trace
+    }
+
+    class Dimension {
+        +str key
+        +str name
+        +str description
+        +float weight
+        +bool must_have
+        +list~EvidenceSource~ evidence_sources
+        +list~ScoringAnchor~ anchors
+    }
+
+    class ScoringAnchor {
+        +int level
+        +str description
+    }
+
+    class TraceEntry {
+        +str stage
+        +int iteration
+        +str action
+        +str outcome
+        +list~str~ issue_codes
+        +int duration_ms
+        +int llm_calls
+    }
+
+    class RubricSkeleton {
+        +list~SkeletonDimension~ dimensions
+        +list~str~ notes
+    }
+
+    class SkeletonDimension {
+        +str key
+        +str name
+        +str description
+        +float weight
+        +bool must_have
+        +list~EvidenceSource~ evidence_sources
+    }
+
+    RubricDraft "1" *-- "3..8" Dimension : weight sum normalized to 1.0
+    RubricDraft "1" *-- "0..64" TraceEntry : MAX_TRACE_ENTRIES
+    Dimension "1" *-- "5" ScoringAnchor : levels 1..5
+    RubricSkeleton "1" *-- "3..8" SkeletonDimension : used in per_dimension mode

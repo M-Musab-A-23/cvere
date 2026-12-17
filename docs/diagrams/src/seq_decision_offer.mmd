@@ -1,0 +1,34 @@
+sequenceDiagram
+    autonumber
+    actor R as Recruiter (proposer)
+    actor A as Admin (another person)
+    actor C as Candidate
+    participant API as Backend
+    participant P as agents/decision/packet.py
+    participant DB as Database
+
+    R->>API: GET /api/applications/{id}/decision-packet
+    API->>DB: CV levels, submitted scorecards, kit questions, flagged claims
+    API->>P: build_packet (pure)
+    P-->>API: rows with combined levels, combined_fit, open issues, counts, brief
+    API-->>R: Packet
+    R->>API: POST /api/applications/{id}/decisions (offer, reason)
+    API->>API: Reason of 20 characters or more, panel majority check
+    alt against the panel
+        API->>API: Needs confirmation and a reason that mentions the panel
+    end
+    API->>DB: decisions row (proposed, packet snapshot), move interviewed to decision_pending, audit
+    A->>API: GET /api/decisions/pending
+    A->>API: POST /api/decisions/{id}/approve
+    alt approver is the proposer, or not an admin
+        API-->>A: 403
+    else another admin
+        API->>DB: status approved, move decision_pending to offered, audit
+    end
+    R->>API: POST /api/applications/{id}/offer/preview
+    API-->>R: PDF preview (nothing stored)
+    R->>API: POST /api/applications/{id}/offer
+    API->>DB: offers row, letter PDF in data/offers, token hash
+    API-->>R: Offer message with the status link
+    C->>API: POST /api/public/applications/status/{token}/offer/accept
+    API->>DB: offer accepted, move offered to hired, audit

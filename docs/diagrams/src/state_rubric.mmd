@@ -1,0 +1,12 @@
+stateDiagram-v2
+    [*] --> generating: generate (version n)
+    generating --> draft: model answer valid, or keyword fallback
+    generating --> failed: generation failed for good
+    failed --> generating: generate again
+    draft --> draft: edit (PUT)
+    draft --> approved: approve
+    approved --> [*]
+    approved --> draft_next: revise
+    state "draft (version n+1)" as draft_next
+    draft_next --> approved_next: approve
+    state "approved (version n+1, now current)" as approved_next
