@@ -1,5 +1,14 @@
 # Documentation
 
+## Mid Defense submission (version 2.0)
+
+The SRS, SDS and Test Plan submitted for the FYDP-I Mid Defense are in [submission/](submission/),
+built from the repository by `python scripts/docs/build_all.py` (see `scripts/docs/config.py`).
+The use cases and the test cases are also in [use-cases.md](use-cases.md) and
+[test-cases.md](test-cases.md). Diagrams are in [diagrams/](diagrams/): the ER and module
+dependency diagrams are drawn from the code by `python -m scripts.diagrams.from_code`; the
+Mermaid sources of the other diagrams are in [diagrams/src/](diagrams/src/).
+
 - [Software Requirements Specification](srs.md)
 - [Software Design Specification](sds.md)
 - [Literature review](literature-review.md)
