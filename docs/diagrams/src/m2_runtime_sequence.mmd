@@ -20,6 +20,6 @@ sequenceDiagram
     Recruiter->>API: Poll / fetch current rubric
     API-->>Recruiter: Rubric draft JSON (dimensions, warnings, status, source)
     alt warnings contains sparse prefix
-        Recruiter->>Recruiter: Render non-blocking Sparse Posting Badge & clarification prompts
+        Note over Recruiter: Render non-blocking Sparse Posting Badge & clarification prompts
     end
     Recruiter->>API: Recruiter reviews, edits (PUT), and approves
