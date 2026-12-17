@@ -41,7 +41,7 @@ def make(pages):
                 "2.0",
                 "17 Dec 2026",
                 "Team",
-                "After the advisors' review: every diagram rendered as a figure; use case model; architecture diagram; ER and dependency diagrams generated from the code; patterns, NFR design and decision tables",
+                "After the advisors' review: every diagram rendered as a figure; use case model; architecture diagram; ER and dependency diagrams generated from the code; patterns, NFR design and decision tables; wide diagrams on landscape pages, long ones split, dependency table and data dictionary; rule-based baselines marked; clickable contents",
             ],
         ],
         [0.6, 1.1, 1.6, 3.3],
@@ -113,16 +113,52 @@ def make(pages):
         "Design summary",
     )
     # 2
-    d.heading("2. Architecture")
-    d.heading("2.1 Architecture diagram", 2)
-    d.figure(
-        DIAG + "architecture.png",
-        "CVere architecture: layers, components, data stores, external systems and where each concern is tested",
-        width=6.5,
+    d.figures_landscape(
+        heading=[("2. Architecture", 1), ("2.1 Architecture diagram", 2)],
+        figs=[
+            (
+                DIAG + "architecture.png",
+                "CVere architecture: users, presentation, API, services, agents, and the data and infrastructure on the organisation's machine",
+            )
+        ],
     )
     d.p(
         "Requests from the browser reach FastAPI routers, which check the session, the CSRF token and the role, then call domain services. Slow work (parsing, verification, assessment, ranking, rubric and kit generation) is written to the job queue and answered with 202; workers run the agents and chain the next job in the same transaction. Agents receive blinded text and return validated JSON. Data never leaves the machine except the read only verification requests.",
         size=10.5,
+    )
+    d.table(
+        ["Concern", "How the architecture meets it", "Where it is tested"],
+        [
+            [
+                "Security",
+                "Session cookie and CSRF token, require_role on every staff route, login rate limits, security headers, SSRF-safe HTTP client, CV safety checks",
+                "API and security tests, CV security tests (M3)",
+            ],
+            [
+                "Privacy",
+                "Blinded prompts, data stays on the organisation's machine, retention and deletion, consent version stored",
+                "Blinding and retention tests",
+            ],
+            [
+                "Fairness",
+                "Names and protected data removed before scoring, M9 selection rates and impact ratios, counterfactual checks",
+                "M9 and blinding tests",
+            ],
+            [
+                "Reliability",
+                "Persistent job queue with retries, timeouts and restart recovery; validated agent output with fallbacks",
+                "Queue and worker tests, agent fallback tests",
+            ],
+            [
+                "Quality",
+                "pytest and Vitest on every change in CI, 95% coverage, ruff and type checks",
+                "CI workflow",
+            ],
+        ],
+        [1.0, 3.6, 2.0],
+        "Cross-cutting concerns and where each is tested",
+        size=9.5,
+        first_bold=True,
     )
     d.heading("2.2 Architectural patterns", 2)
     d.table(
@@ -285,13 +321,50 @@ def make(pages):
         size=10.5,
     )
     d.heading("2.4 Module dependencies (generated from the code)", 2)
+    d.p(
+        "scripts/diagrams/from_code.py reads every import statement of backend/app and agents/ and counts the imports between the parts of the system. The result is shown at three levels of detail: by layer (Figure below), every dependency with its number of imports (table), and the agent layer in full.",
+        size=10.5,
+    )
     d.figure(
         DIAG + "module_dependencies.png",
-        "Module dependencies drawn from the import statements by scripts/diagrams/from_code.py; arrows point from the importing module, thickness shows the number of imports",
-        width=6.5,
+        "Module dependencies by layer; each arrow carries the number of imports, dashed arrows point upwards (a lower layer importing a higher one)",
+        width=4.6,
+    )
+    import json
+
+    deps = json.load(open(DIAG + "module_dependencies.json"))
+    rows = []
+    for layer in ("API layer", "Service layer", "Agent layer", "Platform layer"):
+        mine = [e for e in deps if e["from_layer"] == layer]
+        for src in dict.fromkeys(e["from"] for e in mine):
+            items = [e for e in mine if e["from"] == src]
+            rows.append(
+                [
+                    layer.replace(" layer", ""),
+                    src,
+                    "\n".join(
+                        f"{e['to']} ({e['to_layer'].replace(' layer', '').lower()}): {e['imports']}"
+                        for e in items
+                    ),
+                    str(sum(e["imports"] for e in items)),
+                ]
+            )
+    d.table(
+        ["Layer", "Part", "Imports from (layer): number of imports", "Total"],
+        rows,
+        [0.75, 1.6, 3.65, 0.6],
+        "Every dependency between the parts of CVere, with its number of imports",
+        size=9,
+        align="lllc",
+        first_bold=True,
+    )
+    d.figure(
+        DIAG + "module_dependencies_agents.png",
+        "Agent layer in full: each agent imports only the model client and other agents' schemas",
+        width=5.6,
     )
     d.p(
-        "Agents never import routers or services; they depend only on the model client and their own schemas, which keeps them testable without HTTP or a database.",
+        "Agents never import routers or services; they depend only on the model client and on each other's schemas, which keeps them testable without HTTP or a database. The upward dependencies are small helper imports, listed in the table: some services reuse helper functions that live in router files (rubric_dimensions, current_rubric, hash_token, stage_label; 9 imports), and the model client imports the worker's deadline check (1 import). Moving these helpers into the service layer is a recorded clean-up for FYDP-II.",
         size=10.5,
     )
     # 3 use cases
@@ -398,12 +471,14 @@ def make(pages):
             first_bold=True,
         )
     # 4 structure
-    d.heading("4. Structural design")
-    d.heading("4.1 Class diagram", 2)
-    d.figure(
-        DIAG + "class_main.png",
-        "Main classes: job runner and handlers, claims and corroboration, the Verifier interface, aggregation and the interview kit inputs",
-        width=6.5,
+    d.figures_landscape(
+        heading=[("4. Structural design", 1), ("4.1 Class diagram", 2)],
+        figs=[
+            (
+                DIAG + "class_main.png",
+                "Main classes: job runner and handlers, claims and corroboration, the Verifier interface, aggregation and the interview kit inputs",
+            )
+        ],
     )
     d.heading("4.2 Database (generated from the ORM models)", 2)
     d.p(
@@ -412,14 +487,15 @@ def make(pages):
     )
     d.figure(
         DIAG + "er_overview.png",
-        "Database overview: 29 tables and their foreign keys",
-        width=5.6,
-        max_h=8.4,
+        "Database overview: 29 tables and their foreign keys (table names only; keys in the diagrams below, all columns in the data dictionary)",
+        width=6.46,
+        max_h=9.0,
     )
     for n, t in [
         ("er_jobs_applications", "Jobs, rubrics, applications and CV data (M1 to M3)"),
         ("er_screening_ranking", "Verification, assessment and ranking (M4 to M6)"),
-        ("er_interviews", "Interviews (M7)"),
+        ("er_interviews", "Interview plan and booking slots (M7)"),
+        ("er_interview_bookings", "Invitations, bookings, kits and scorecards (M7)"),
         (
             "er_decisions_platform",
             "Decisions, offers, feedback and platform tables (M8, M10, queue)",
@@ -427,10 +503,25 @@ def make(pages):
     ]:
         d.figure(
             DIAG + n + ".png",
-            "ER diagram: " + t + "; PK primary key, FK foreign key",
-            width=6.5,
-            max_h=8.4,
+            "ER diagram: " + t + "; PK primary key, FK foreign key, labels name the foreign key",
+            width=6.46,
+            max_h=8.6,
         )
+    import json as _json
+
+    dd = _json.load(open(DIAG + "data_dictionary.json"))
+    d.table(
+        ["Table", "Primary key", "Foreign keys", "Other columns (type)"],
+        [
+            [t["table"], ", ".join(t["pk"]), "\n".join(t["fk"]) or "-", ", ".join(t["columns"])]
+            for t in dd
+        ],
+        [1.35, 0.7, 1.75, 2.8],
+        "Data dictionary: every table and column, generated from backend/app/models.py",
+        size=8,
+        align="llll",
+        first_bold=True,
+    )
     d.heading("4.3 Agent packages", 2)
     d.table(
         ["Package", "Entry points", "Model use"],
@@ -463,62 +554,92 @@ def make(pages):
         "Agent packages",
     )
     # 5 behaviour
-    d.heading("5. Interaction and state design")
-    d.heading("5.1 Sequence diagrams", 2)
-    d.figure(
-        DIAG + "seq_apply_to_rank.png",
-        "Sequence: apply, parse, verify, assess and rank (UC-04 to UC-08)",
-        width=6.0,
-        max_h=8.7,
+    d.figures_landscape(
+        heading=[("5. Interaction and state design", 1), ("5.1 Sequence diagrams", 2)],
+        figs=[
+            (DIAG + "seq_apply_parse.png", "Sequence, part 1: apply and parse (UC-04, UC-05)"),
+            (
+                DIAG + "seq_interview_kit.png",
+                "Sequence: invitation and interview kit generation (UC-09, UC-12)",
+            ),
+        ],
     )
     d.figure(
-        DIAG + "seq_interview.png",
-        "Sequence: interview booking and scorecards (UC-09 to UC-13)",
-        width=6.0,
-        max_h=8.7,
+        DIAG + "seq_verify_assess_rank.png",
+        "Sequence, part 2: verify, assess and rank (UC-06 to UC-08)",
+        width=6.46,
+        max_h=9.0,
     )
     d.figure(
-        DIAG + "seq_decision_offer.png",
-        "Sequence: decision and four-eyes offer approval (UC-14, UC-15)",
-        width=6.0,
-        max_h=8.7,
+        DIAG + "seq_booking_scorecard.png",
+        "Sequence: slot booking and scorecards (UC-10, UC-11, UC-13)",
+        width=5.8,
+        max_h=9.0,
+    )
+    d.figure(
+        DIAG + "seq_decision.png",
+        "Sequence: decision packet and four-eyes approval (UC-14)",
+        width=6.2,
+        max_h=9.0,
+    )
+    d.figure(
+        DIAG + "seq_offer.png",
+        "Sequence: offer letter and the candidate's answer (UC-15)",
+        width=5.8,
+        max_h=9.0,
     )
     d.heading("5.2 State diagrams", 2)
     d.figure(
         DIAG + "state_application.png",
         "State machine: application stages (one table of allowed moves, FR-54)",
-        width=5.2,
-        max_h=6.5,
+        width=6.46,
+        max_h=9.0,
     )
     d.figure(DIAG + "state_queue.png", "State machine: background job (FR-73, FR-74)", width=5.0)
     d.figure(DIAG + "state_rubric.png", "State machine: rubric versions (FR-07)", width=3.4)
     # 6 module detail
-    d.heading("6. Module design and algorithms")
-    d.heading("6.1 M2: dynamic rubric generator", 2)
-    d.figure(
-        DIAG + "m2_pipeline.png",
-        "M2 end to end pipeline: prepare and gate, synthesis, guardrails, critic and lint",
-        width=6.5,
+    d.figures_landscape(
+        heading=[("6. Module design and algorithms", 1), ("6.1 M2: dynamic rubric generator", 2)],
+        figs=[
+            (
+                DIAG + "m2_pipeline.png",
+                "M2 end to end pipeline: prepare and gate, synthesis, guardrails, critic and lint",
+            )
+        ],
     )
-    d.figure(DIAG + "m2_modes_fallback.png", "M2 synthesis modes and fallback tree", width=6.0)
     d.figure(
-        DIAG + "m2_critic_loop.png",
-        "M2 bounded critic loop with the monotonic revision guard (FR-86, NFR-33)",
-        width=5.0,
-        max_h=8.7,
+        DIAG + "m2_modes_single.png", "M2 synthesis, single mode, with its fallback", width=5.0
+    )
+    d.figure(
+        DIAG + "m2_modes_per_dimension.png",
+        "M2 synthesis, per-dimension mode, with its fallback",
+        width=6.46,
+        max_h=9.0,
+    )
+    d.figure(
+        DIAG + "m2_critic_review.png",
+        "M2 bounded critic loop, part 1: review within the time budget (FR-86, NFR-33)",
+        width=5.6,
+        max_h=9.0,
+    )
+    d.figure(
+        DIAG + "m2_critic_revise.png",
+        "M2 bounded critic loop, part 2: revise flagged dimensions with the monotonic revision guard",
+        width=5.6,
+        max_h=9.0,
     )
     d.figure(
         DIAG + "m2_runtime_sequence.png",
         "M2 runtime sequence from the recruiter's request to the stored rubric",
-        width=6.0,
-        max_h=8.7,
+        width=6.46,
+        max_h=9.0,
     )
     d.heading("6.2 M3: CV parsing and CV security", 2)
     d.figure(
         DIAG + "m3_pipeline.png",
         "M3 pipeline: upload checks and the four layers (extraction, security and rules, model, reconciliation)",
-        width=4.6,
-        max_h=7.6,
+        width=6.46,
+        max_h=9.0,
     )
     d.table(
         ["Threat", "Control", "Requirement"],
