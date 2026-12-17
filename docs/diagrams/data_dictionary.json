@@ -1,0 +1,566 @@
+[
+ {
+  "table": "candidates",
+  "pk": [
+   "id"
+  ],
+  "fk": [],
+  "columns": [
+   "name (varchar)",
+   "email (varchar)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "jobs",
+  "pk": [
+   "id"
+  ],
+  "fk": [],
+  "columns": [
+   "title (varchar)",
+   "description (text)",
+   "department (varchar)",
+   "location (varchar)",
+   "employment_type (varchar)",
+   "status (varchar)",
+   "closes_at (date)",
+   "created_at (datetime)",
+   "published_at (datetime)",
+   "closed_at (datetime)",
+   "shortlist_target (integer)"
+  ]
+ },
+ {
+  "table": "queue_jobs",
+  "pk": [
+   "id"
+  ],
+  "fk": [],
+  "columns": [
+   "kind (varchar)",
+   "target_id (integer)",
+   "status (varchar)",
+   "priority (integer)",
+   "attempts (integer)",
+   "max_attempts (integer)",
+   "last_error (text)",
+   "payload (json)",
+   "created_at (datetime)",
+   "started_at (datetime)",
+   "finished_at (datetime)"
+  ]
+ },
+ {
+  "table": "users",
+  "pk": [
+   "id"
+  ],
+  "fk": [],
+  "columns": [
+   "email (varchar)",
+   "full_name (varchar)",
+   "role (varchar)",
+   "password_hash (varchar)",
+   "is_active (boolean)",
+   "must_change_password (boolean)",
+   "created_at (datetime)",
+   "last_login_at (datetime)"
+  ]
+ },
+ {
+  "table": "applications",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "job_id -> jobs",
+   "candidate_id -> candidates"
+  ],
+  "columns": [
+   "cv_path (varchar)",
+   "consent_given (boolean)",
+   "consent_at (datetime)",
+   "consent_version (varchar)",
+   "phone (varchar)",
+   "form_links (json)",
+   "status_token_hash (varchar)",
+   "stage (varchar)",
+   "created_at (datetime)",
+   "updated_at (datetime)",
+   "anonymised_at (datetime)",
+   "anonymised_reason (varchar)"
+  ]
+ },
+ {
+  "table": "audit_log",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "actor_user_id -> users"
+  ],
+  "columns": [
+   "actor (varchar)",
+   "actor_email (varchar)",
+   "action (varchar)",
+   "entity_type (varchar)",
+   "entity_id (integer)",
+   "detail (json)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "interview_stages",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "job_id -> jobs"
+  ],
+  "columns": [
+   "name (varchar)",
+   "position (integer)",
+   "duration_minutes (integer)",
+   "dimension_keys (text)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "job_interviewers",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "job_id -> jobs",
+   "user_id -> users"
+  ],
+  "columns": [
+   "assigned_by (varchar)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "ranking_snapshots",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "job_id -> jobs"
+  ],
+  "columns": [
+   "created_at (datetime)",
+   "rubric_version (integer)",
+   "mode (varchar)",
+   "shortlist_target (integer)",
+   "trigger (varchar)",
+   "items (json)",
+   "suggested_ids (json)",
+   "config (json)"
+  ]
+ },
+ {
+  "table": "rubrics",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "job_id -> jobs"
+  ],
+  "columns": [
+   "version (integer)",
+   "status (varchar)",
+   "source (varchar)",
+   "dimensions (json)",
+   "notes (json)",
+   "warnings (json)",
+   "error (text)",
+   "created_at (datetime)",
+   "approved_at (datetime)",
+   "approved_by (varchar)"
+  ]
+ },
+ {
+  "table": "sessions",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "user_id -> users"
+  ],
+  "columns": [
+   "token_hash (varchar)",
+   "created_at (datetime)",
+   "expires_at (datetime)",
+   "last_seen_at (datetime)",
+   "user_agent (varchar)"
+  ]
+ },
+ {
+  "table": "assessments",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "rubric_id -> rubrics"
+  ],
+  "columns": [
+   "status (varchar)",
+   "rubric_version (integer)",
+   "model (varchar)",
+   "mode (varchar)",
+   "started_at (datetime)",
+   "finished_at (datetime)",
+   "error (text)",
+   "overall_fit (float)",
+   "coverage (float)",
+   "fit_adjusted (float)",
+   "flags (json)",
+   "notes (json)"
+  ]
+ },
+ {
+  "table": "decisions",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "proposed_by_id -> users",
+   "approved_by_id -> users"
+  ],
+  "columns": [
+   "outcome (varchar)",
+   "reason (text)",
+   "proposed_by (varchar)",
+   "proposed_at (datetime)",
+   "packet (json)",
+   "status (varchar)",
+   "against_panel (boolean)",
+   "approved_by (varchar)",
+   "approved_at (datetime)",
+   "approval_note (text)"
+  ]
+ },
+ {
+  "table": "demographic_responses",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications"
+  ],
+  "columns": [
+   "gender (varchar)",
+   "age_band (varchar)",
+   "disability (varchar)",
+   "first_generation_graduate (varchar)",
+   "submitted_at (datetime)"
+  ]
+ },
+ {
+  "table": "dimension_scores",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "rubric_id -> rubrics"
+  ],
+  "columns": [
+   "dimension (varchar)",
+   "name (varchar)",
+   "weight (float)",
+   "must_have (boolean)",
+   "level (integer)",
+   "confidence (float)",
+   "citations (json)",
+   "rationales (json)",
+   "source (varchar)",
+   "notes (json)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "evidence_records",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications"
+  ],
+  "columns": [
+   "claim (text)",
+   "source_type (varchar)",
+   "source_ref (text)",
+   "verdict (varchar)",
+   "confidence (float)",
+   "produced_by (varchar)",
+   "created_at (datetime)",
+   "claim_id (varchar)",
+   "section (varchar)",
+   "source (varchar)",
+   "reason (text)",
+   "verified_by (text)",
+   "verifications (json)",
+   "refs (json)",
+   "notes (json)"
+  ]
+ },
+ {
+  "table": "interview_invitations",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "stage_id -> interview_stages"
+  ],
+  "columns": [
+   "invited_by (varchar)",
+   "token_hash (varchar)",
+   "candidate_reschedules (integer)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "interview_kits",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "stage_id -> interview_stages"
+  ],
+  "columns": [
+   "version (integer)",
+   "status (varchar)",
+   "source (varchar)",
+   "dimensions (json)",
+   "notes (json)",
+   "dropped (json)",
+   "model (varchar)",
+   "error (text)",
+   "seconds (float)",
+   "created_by (varchar)",
+   "created_at (datetime)",
+   "finished_at (datetime)",
+   "assessment_id (integer)",
+   "assessment_at (datetime)",
+   "verification_at (datetime)"
+  ]
+ },
+ {
+  "table": "interview_slots",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "stage_id -> interview_stages",
+   "interviewer_id -> users"
+  ],
+  "columns": [
+   "starts_at (datetime)",
+   "ends_at (datetime)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "interview_stage_interviewers",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "stage_id -> interview_stages",
+   "user_id -> users"
+  ],
+  "columns": []
+ },
+ {
+  "table": "notes",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "author_id -> users"
+  ],
+  "columns": [
+   "body (text)",
+   "visibility (varchar)",
+   "created_at (datetime)",
+   "edited_at (datetime)"
+  ]
+ },
+ {
+  "table": "profiles",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications"
+  ],
+  "columns": [
+   "data (json)",
+   "links (json)"
+  ]
+ },
+ {
+  "table": "review_requests",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "resolved_by_id -> users"
+  ],
+  "columns": [
+   "message (text)",
+   "status (varchar)",
+   "created_at (datetime)",
+   "resolved_by (varchar)",
+   "resolved_at (datetime)",
+   "outcome (varchar)",
+   "response (text)"
+  ]
+ },
+ {
+  "table": "shortlist_decisions",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "job_id -> jobs",
+   "snapshot_id -> ranking_snapshots"
+  ],
+  "columns": [
+   "decision (varchar)",
+   "decided_by (varchar)",
+   "reason (text)",
+   "suggested (boolean)",
+   "created_at (datetime)"
+  ]
+ },
+ {
+  "table": "verifications",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications"
+  ],
+  "columns": [
+   "status (varchar)",
+   "mode (varchar)",
+   "started_at (datetime)",
+   "finished_at (datetime)",
+   "error (text)",
+   "counts (json)",
+   "results (json)"
+  ]
+ },
+ {
+  "table": "candidate_feedback",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "decision_id -> decisions"
+  ],
+  "columns": [
+   "strengths (json)",
+   "development (json)",
+   "status (varchar)",
+   "edited (boolean)",
+   "prepared_by (varchar)",
+   "prepared_at (datetime)",
+   "approved_by (varchar)",
+   "approved_at (datetime)"
+  ]
+ },
+ {
+  "table": "interview_bookings",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "stage_id -> interview_stages",
+   "invitation_id -> interview_invitations",
+   "slot_id -> interview_slots",
+   "active_slot_id -> interview_slots"
+  ],
+  "columns": [
+   "active_key (varchar)",
+   "status (varchar)",
+   "panel_ids (json)",
+   "starts_at (datetime)",
+   "ends_at (datetime)",
+   "booked_by (varchar)",
+   "created_at (datetime)",
+   "ended_at (datetime)",
+   "ended_by (varchar)",
+   "end_reason (text)",
+   "replaced_by_id (integer)"
+  ]
+ },
+ {
+  "table": "offers",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "application_id -> applications",
+   "decision_id -> decisions"
+  ],
+  "columns": [
+   "job_title (varchar)",
+   "start_date (date)",
+   "employment_type (varchar)",
+   "location (varchar)",
+   "compensation_text (text)",
+   "response_deadline (datetime)",
+   "status (varchar)",
+   "letter_text (text)",
+   "letter_path (varchar)",
+   "token_hash (varchar)",
+   "created_by (varchar)",
+   "created_at (datetime)",
+   "responded_at (datetime)",
+   "decline_reason (varchar)",
+   "withdrawn_by (varchar)",
+   "withdrawn_at (datetime)",
+   "withdraw_reason (text)"
+  ]
+ },
+ {
+  "table": "scorecards",
+  "pk": [
+   "id"
+  ],
+  "fk": [
+   "booking_id -> interview_bookings",
+   "application_id -> applications",
+   "stage_id -> interview_stages",
+   "interviewer_id -> users",
+   "kit_id -> interview_kits"
+  ],
+  "columns": [
+   "status (varchar)",
+   "ratings (json)",
+   "recommendation (varchar)",
+   "summary (text)",
+   "kit_version (integer)",
+   "lint_warnings (json)",
+   "created_at (datetime)",
+   "updated_at (datetime)",
+   "submitted_at (datetime)",
+   "unlocked_at (datetime)",
+   "unlocked_by (varchar)",
+   "unlock_reason (text)"
+  ]
+ }
+]
