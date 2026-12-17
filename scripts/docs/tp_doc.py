@@ -180,7 +180,8 @@ def make(pages):
         )
         for k, x in zip(
             ["fr", "impl", "tc", "ex", "ps", "f", "at"],
-            [v["fr"], v["impl"], len(g), len(ex), len(ps), len(ex) - len(ps), v["tests"]], strict=False,
+            [v["fr"], v["impl"], len(g), len(ex), len(ps), len(ex) - len(ps), v["tests"]],
+            strict=False,
         ):
             tot[k] += x
     rows.append(
