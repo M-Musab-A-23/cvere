@@ -1,0 +1,21 @@
+sequenceDiagram
+    actor C as Candidate
+    participant FE as Frontend
+    participant API as applications router
+    participant Q as queue_jobs
+    participant MW as Model worker
+    participant LLM as Ollama
+    participant DB as Database
+
+    C->>FE: Fill in the form, attach the CV (PDF, Word or image), give consent
+    FE->>API: POST /api/jobs/{id}/applications (multipart)
+    Note over API: Check job open, consent, email, file type from bytes, 5 MB, safety check, duplicate
+    API->>DB: Store candidate, application (consent v4, token hash), CV file
+    API->>Q: enqueue parse (priority 20)
+    API-->>FE: 202 with reference, status token (once), queue position
+    MW->>Q: claim_next (model lane)
+    Note over MW: extract_document (pdfplumber or Word reader, OCR if needed, columns, hyphenation, hidden text and injection quarantine)
+    Note over MW: parse_rules: contacts, sections and links (no model)
+    MW->>LLM: structure_profile_detailed (clean_text chunks, validated JSON, retry, grounding)
+    MW->>DB: finish_parse: profile, links, parse_quality, parse_status
+    MW->>Q: mark_done and enqueue verify (same transaction)

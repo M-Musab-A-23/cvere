@@ -1,0 +1,25 @@
+sequenceDiagram
+    participant Q as queue_jobs
+    participant MW as Model worker
+    participant OW as Other worker
+    participant LLM as Ollama
+    participant PUB as Public sources
+    participant DB as Database
+
+    OW->>Q: claim_next (other lane)
+    Note over OW: extract_claims, run_verifiers in VERIFICATION_MODE
+    OW->>PUB: HttpClient requests (online mode only)
+    OW->>DB: verifications row, request log in audit_log
+    OW->>Q: mark_done and enqueue assess if an approved rubric exists
+    MW->>Q: claim_next
+    Note over MW: assess_profile: claims, corroborate, merge, blind
+    loop each section, each batch of dimensions
+        MW->>LLM: blinded prompt (holistic or checklist questions)
+        LLM-->>MW: JSON answer, validated, unknown ids dropped
+    end
+    Note over MW: features, hybrid adjustment, skill only cap, aggregate
+    MW->>DB: evidence_records, dimension_scores, assessment, stage screened
+    MW->>Q: mark_done and enqueue rank for the job (priority 30)
+    OW->>Q: claim_next
+    Note over OW: build_inputs, rank_candidates (pure)
+    OW->>DB: ranking_snapshots row (history kept)
