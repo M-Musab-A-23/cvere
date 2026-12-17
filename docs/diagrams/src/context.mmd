@@ -1,0 +1,31 @@
+flowchart TB
+    subgraph People
+        C([Candidate])
+        R([Recruiter])
+        I([Interviewer])
+        A([Admin])
+    end
+    subgraph CVere["CVere (system boundary)"]
+        FE[React frontend]
+        BE[FastAPI backend and workers]
+        DB[(Database)]
+        FILES[(data/ folder)]
+    end
+    LLM[Ollama model server, same host]
+    GH[api.github.com]
+    CR[api.crossref.org]
+    AX[export.arxiv.org]
+    WEB[Pages linked in the CV]
+
+    C -->|careers site, status link| FE
+    R -->|workspace| FE
+    I -->|my interviews, kits, scorecards| FE
+    A -->|users, approvals, fairness| FE
+    FE <-->|REST JSON over HTTP, session cookie, CSRF header| BE
+    BE <--> DB
+    BE <--> FILES
+    BE <-->|JSON prompts, localhost| LLM
+    BE -.->|online verification only| GH
+    BE -.-> CR
+    BE -.-> AX
+    BE -.-> WEB

@@ -1,0 +1,6 @@
+flowchart TD
+  G[Evidence goal] --> F[Filter approved tools by capability and permission]
+  F --> P[Preferred: MCP server or official API]
+  P -->|no sufficient evidence| H[Fallback: HTTP retrieval of a permitted public document]
+  H -->|no sufficient evidence| B[Fallback: browser, with accessibility snapshot and screenshot]
+  B -->|no sufficient evidence| U[Unverifiable: interview follow up or human review]

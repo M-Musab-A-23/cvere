@@ -1,0 +1,14 @@
+flowchart LR
+    subgraph App["Application host (laptop or lab server)"]
+        FE[Frontend build or dev server]
+        BE[uvicorn: API and workers]
+        DATA[(data/)]
+    end
+    subgraph GPU["Laboratory GPU machine"]
+        OLL["Ollama, 7B or larger model"]
+    end
+    PG[("PostgreSQL 16")]
+    FE --> BE
+    BE -->|LLM_BASE_URL over the lab network| OLL
+    BE -->|DATABASE_URL=postgresql+psycopg://...| PG
+    BE --> DATA

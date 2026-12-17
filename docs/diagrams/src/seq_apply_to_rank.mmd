@@ -1,0 +1,41 @@
+sequenceDiagram
+    autonumber
+    actor C as Candidate
+    participant FE as Frontend
+    participant API as applications router
+    participant Q as queue_jobs
+    participant MW as Model worker
+    participant OW as Other worker
+    participant LLM as Ollama
+    participant PUB as Public sources
+    participant DB as Database
+
+    C->>FE: Fill in the form, attach the CV (PDF, Word or image), give consent
+    FE->>API: POST /api/jobs/{id}/applications (multipart)
+    API->>API: Check job open, consent, email, file type from bytes, 5 MB, safety check, duplicate
+    API->>DB: Store candidate, application (consent v4, token hash), CV file
+    API->>Q: enqueue parse (priority 20)
+    API-->>FE: 202 with reference, status token (once), queue position
+    MW->>Q: claim_next (model lane)
+    MW->>MW: extract_document (pdfplumber or Word reader, OCR if needed, columns, hyphenation, hidden text and injection quarantine)
+    MW->>MW: parse_rules: contacts, sections and links (no model)
+    MW->>LLM: structure_profile_detailed (clean_text chunks, validated JSON, retry, grounding)
+    MW->>DB: finish_parse: profile, links, parse_quality, parse_status
+    MW->>Q: mark_done and enqueue verify (same transaction)
+    OW->>Q: claim_next (other lane)
+    OW->>OW: extract_claims, run_verifiers in VERIFICATION_MODE
+    OW->>PUB: HttpClient requests (online mode only)
+    OW->>DB: verifications row, request log in audit_log
+    OW->>Q: mark_done and enqueue assess if an approved rubric exists
+    MW->>Q: claim_next
+    MW->>MW: assess_profile: claims, corroborate, merge, blind
+    loop each section, each batch of dimensions
+        MW->>LLM: blinded prompt (holistic or checklist questions)
+        LLM-->>MW: JSON answer, validated, unknown ids dropped
+    end
+    MW->>MW: features, hybrid adjustment, skill only cap, aggregate
+    MW->>DB: evidence_records, dimension_scores, assessment, stage screened
+    MW->>Q: mark_done and enqueue rank for the job (priority 30)
+    OW->>Q: claim_next
+    OW->>OW: build_inputs, rank_candidates (pure)
+    OW->>DB: ranking_snapshots row (history kept)

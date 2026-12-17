@@ -1,0 +1,10 @@
+flowchart TD
+  A[Approved rubric, parsed CV and links<br/>from M2 and M3] --> B[Supervisor and planner<br/>claims, evidence needs, capabilities]
+  B --> C[Agent factory and tool registry<br/>validate specs, resolve permitted tools]
+  C --> D1[Worker: repository]
+  C --> D2[Worker: visual portfolio]
+  C --> D3[Worker: publications]
+  C --> D4[Worker: technical document]
+  D1 & D2 & D3 & D4 --> E[Tool execution layer<br/>MCP, official APIs, HTTP, browser]
+  E --> F[Evidence validator and aggregator<br/>citations, verdicts, limits, bounded replanning]
+  F --> G[Shared evidence records<br/>M6 scoring, M7 follow up, human review]

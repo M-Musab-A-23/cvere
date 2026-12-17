@@ -1,0 +1,32 @@
+flowchart TB
+    subgraph Frontend["frontend/src"]
+        PAGES[pages: candidate, recruiter, admin]
+        COMP[components, auth, utils]
+        APIJS[api.js: fetch client, CSRF header]
+    end
+    subgraph Backend["backend/app"]
+        ROUTERS[routers: HTTP, validation, require_role]
+        SERVICES[services: *_service.py, fairness/, access, audit]
+        QUEUE[queue_service, worker, handlers]
+        MODELS[models.py: SQLAlchemy tables]
+        LLMC[llm.py: model client]
+    end
+    subgraph Agents["agents"]
+        RUB[rubric]
+        PAR[parsing]
+        ASS[assessment]
+        VER[verification]
+        RAN[ranking]
+        INT[interview]
+        DEC[decision]
+    end
+    PAGES --> COMP --> APIJS --> ROUTERS
+    ROUTERS --> SERVICES
+    ROUTERS --> QUEUE
+    QUEUE --> SERVICES
+    SERVICES --> MODELS
+    SERVICES --> Agents
+    RUB --> LLMC
+    PAR --> LLMC
+    ASS --> LLMC
+    INT --> LLMC

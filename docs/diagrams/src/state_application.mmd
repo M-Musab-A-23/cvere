@@ -1,0 +1,23 @@
+stateDiagram-v2
+    [*] --> applied: application received
+    applied --> screened: assessment done
+    screened --> shortlisted: shortlist
+    screened --> rejected: reject at shortlisting
+    shortlisted --> screened: undo
+    rejected --> screened: undo rejection, or review changed (no decision yet)
+    shortlisted --> interview_scheduled: first booking
+    interview_scheduled --> shortlisted: every booking cancelled
+    interview_scheduled --> interviewed: every scorecard of every invited stage submitted
+    interviewed --> interview_scheduled: new invitation or booking still open
+    interviewed --> decision_pending: offer proposed
+    decision_pending --> offered: offer approved by another admin
+    decision_pending --> interviewed: offer returned
+    interviewed --> rejected: rejected after interviews
+    interviewed --> on_hold: put on hold
+    on_hold --> interviewed: hold released
+    offered --> hired: offer accepted
+    offered --> offer_declined: offer declined
+    offered --> interviewed: offer withdrawn or expired
+    rejected --> interviewed: review changed the decision
+    hired --> [*]
+    offer_declined --> [*]

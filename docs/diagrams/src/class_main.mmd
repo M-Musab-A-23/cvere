@@ -1,0 +1,126 @@
+classDiagram
+    class JobRunner {
+        +name
+        +kinds
+        +handlers
+        +timeouts
+        +start()
+        +stop()
+        +run_one()
+        +drain()
+        +run_periodic()
+    }
+    class Handler {
+        +run(ctx)
+        +fail(ctx, error)
+        +reset(ctx)
+    }
+    class JobContext {
+        +job_id
+        +kind
+        +target_id
+        +attempt
+        +max_attempts
+        +payload
+    }
+    class Followup {
+        +kind
+        +target_id
+        +payload
+    }
+    JobRunner "1" o-- "*" Handler : by kind
+    JobRunner ..> JobContext : creates
+    Handler ..> Followup : returns
+
+    class Claim {
+        +id
+        +kind
+        +section
+        +text
+        +source
+        +refs
+        +meta
+    }
+    class Corroboration {
+        +verdict
+        +confidence
+        +reason
+        +verified_by
+        +verifications
+        +externally_supported
+    }
+    class VerificationResult {
+        +verifier
+        +verdict
+        +confidence
+        +reason
+        +evidence
+        +notes
+        +flags
+        +needs_network
+    }
+    class Verifier {
+        <<interface>>
+        +name
+        +needs_network
+        +applies_to(claim)
+        +verify(claim, ctx)
+    }
+    class Evidence {
+        +verdict
+        +confidence
+        +external
+        +section
+        +flags
+    }
+    class DimensionOutcome {
+        +dimension_key
+        +weight
+        +must_have
+        +level
+        +confidence
+        +cited_claims
+        +source
+        +notes
+    }
+    class Aggregate {
+        +outcomes
+        +flags
+        +overall_fit
+        +coverage
+        +fit_adjusted
+    }
+    Verifier ..> VerificationResult : produces
+    Claim ..> Corroboration : corroborate()
+    Corroboration ..> Corroboration : merge(results)
+    Aggregate "1" *-- "*" DimensionOutcome
+
+    class CandidateInput {
+        +application_id
+        +fit_adjusted
+        +coverage
+        +dimensions
+        +flags
+    }
+    class DimInput {
+        +key
+        +weight
+        +level
+        +confidence
+        +must_have
+    }
+    CandidateInput "1" *-- "*" DimInput
+
+    class KitInput {
+        +stage
+        +job_title
+        +duration_minutes
+        +dimensions
+    }
+    class KitResult {
+        +dimensions
+        +source
+        +notes
+        +dropped
+    }
+    KitInput ..> KitResult : generate_kit()

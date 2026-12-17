@@ -1,0 +1,42 @@
+sequenceDiagram
+    participant Gen as generate_rubric
+    participant Critic as run_critic_loop (critic.py)
+    participant Qual as QualityEvaluator (quality.py)
+    participant LLM as OllamaLLM (agents/llm.py)
+    participant Guard as Guardrails
+
+    Gen->>Critic: Enter with initial best draft, max_iters=2, budget=300s
+    Critic->>Qual: Compute baseline best_quality and best_lint_count
+
+    loop iteration 1 to RUBRIC_CRITIC_MAX_ITERS
+        Critic->>Critic: Check _has_budget(t0, budget_s)
+        alt Budget exhausted before review
+            Critic-->>Gen: Stop loop and return best
+        else Budget available
+            Critic->>Qual: Deterministic checks (observability below 0.45, evidence_infeasible, overlap, caps)
+            Critic->>LLM: Critic review prompt (CRITIC_SYSTEM_PROMPT)
+            LLM-->>Critic: Verdicts per dimension_key
+            Note right of Critic: Record TraceEntry stage='critic', action='critic_review', llm_calls=1
+
+            alt No flagged_keys and no must_have change
+                Critic-->>Gen: outcome='all_ok' -> break early and return best
+            else One or more dimensions flagged
+                loop For each flagged dim (skip unflagged dims)
+                    alt Budget remaining
+                        Critic->>LLM: Targeted single-dimension revise (REVISE_SYSTEM_PROMPT)
+                        LLM-->>Critic: Revised 7-field Dimension JSON
+                    else Budget exhausted mid-loop
+                        Critic->>Critic: Keep prior dimension unchanged
+                    end
+                end
+                Critic->>Guard: Rebuild RubricDraft and apply guardrails
+                Critic->>Qual: Score candidate (cand_quality, cand_lint_count)
+                alt Non-regressing vs best
+                    Critic->>Critic: Accept candidate as new best (outcome='accepted')
+                else Regression detected
+                    Critic->>Critic: Discard candidate and keep prior best (outcome='rejected')
+                end
+            end
+        end
+    end
+    Critic-->>Gen: Return best RubricDraft

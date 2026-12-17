@@ -1,0 +1,25 @@
+sequenceDiagram
+    actor Recruiter as Recruiter UI (RubricPanel.tsx)
+    participant API as FastAPI Router (rubrics.py)
+    participant Worker as Job Worker (handlers.py)
+    participant Pipeline as M2 Pipeline (generate_rubric)
+    participant DB as Database (Rubric + AuditLog)
+
+    Recruiter->>API: POST generate rubric
+    API->>DB: Create Rubric(status='generating') & enqueue job
+    API-->>Recruiter: HTTP 202 Accepted
+
+    Worker->>DB: Load Rubric + Job(title, description)
+    Worker->>Pipeline: generate_rubric(title, description)
+    Pipeline-->>Worker: RubricDraft(dimensions, notes, warnings, source, is_sparse_posting, clarification_requests, trace)
+
+    Worker->>DB: Update Rubric (7-field dimensions, notes, warnings, source, status='draft')
+    Worker->>DB: Insert AuditLog(action='rubric_generated', detail={rubric_id, version, source, is_sparse_posting, clarification_count, trace})
+    Note right of DB: Raw JD text is never stored inside AuditLog.detail.trace
+
+    Recruiter->>API: Poll / fetch current rubric
+    API-->>Recruiter: Rubric draft JSON (dimensions, warnings, status, source)
+    alt warnings contains sparse prefix
+        Recruiter->>Recruiter: Render non-blocking Sparse Posting Badge & clarification prompts
+    end
+    Recruiter->>API: Recruiter reviews, edits (PUT), and approves
