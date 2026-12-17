@@ -44,7 +44,7 @@ export function CvTab({ applicationId, application, identity, onShowIdentity, bu
           {application.parse_error ?? "The file may be a scanned image or damaged. What was read is shown below."}
         </Callout>
       )}
-      {read && <CvSecurityPanel flags={application.parse_flags} profile={application.profile} />}
+      {read && <CvSecurityPanel flags={application.parse_flags ?? (application.profile?.parse_flags as typeof application.parse_flags)} profile={application.profile} />}
       <Body
         loading={loading && !data}
         error={error?.message ?? null}
