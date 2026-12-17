@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant Critic as run_critic_loop (critic.py)
+    participant LLM as OllamaLLM (agents/llm.py)
+    participant Guard as Guardrails
+    participant Qual as QualityEvaluator (quality.py)
+
+    loop For each flagged dimension (unflagged dimensions are skipped)
+        alt Budget remaining
+            Critic->>LLM: Targeted single-dimension revise (REVISE_SYSTEM_PROMPT)
+            LLM-->>Critic: Revised 7-field Dimension JSON
+        else Budget exhausted mid-loop
+            Note over Critic: Keep prior dimension unchanged
+        end
+    end
+    Critic->>Guard: Rebuild RubricDraft and apply guardrails
+    Critic->>Qual: Score candidate (cand_quality, cand_lint_count)
+    alt Non-regressing vs best
+        Note over Critic: Accept candidate as new best (outcome='accepted')
+    else Regression detected
+        Note over Critic: Discard candidate, keep prior best (outcome='rejected')
+    end

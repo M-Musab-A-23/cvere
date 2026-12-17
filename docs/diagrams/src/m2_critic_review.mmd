@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant Gen as generate_rubric
+    participant Critic as run_critic_loop (critic.py)
+    participant Qual as QualityEvaluator (quality.py)
+    participant LLM as OllamaLLM (agents/llm.py)
+
+    Gen->>Critic: Enter with initial best draft, max_iters=2, budget=300s
+    Critic->>Qual: Compute baseline best_quality and best_lint_count
+
+    loop iteration 1 to RUBRIC_CRITIC_MAX_ITERS
+        Note over Critic: Check _has_budget(t0, budget_s)
+        alt Budget exhausted before review
+            Critic-->>Gen: Stop loop and return best
+        else Budget available
+            Critic->>Qual: Deterministic checks (observability below 0.45, evidence_infeasible, overlap, caps)
+            Critic->>LLM: Critic review prompt (CRITIC_SYSTEM_PROMPT)
+            LLM-->>Critic: Verdicts per dimension_key
+            Note right of Critic: TraceEntry stage='critic', action='critic_review', llm_calls=1
+            alt No flagged_keys and no must_have change
+                Critic-->>Gen: outcome='all_ok': break early, return best
+            else One or more dimensions flagged
+                Note over Critic: Revise the flagged dimensions (next figure)
+            end
+        end
+    end
+    Critic-->>Gen: Return best RubricDraft
