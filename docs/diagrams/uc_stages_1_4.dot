@@ -1,0 +1,39 @@
+digraph uc {
+graph [rankdir=LR fontname="Times-Roman" fontsize=18 labelloc=t label="Use case diagram: stages 1 to 4 (job posting to shortlisting)" nodesep=0.25 ranksep=1.1 splines=true];
+node [fontname="Times-Roman" fontsize=13]; edge [arrowhead=none color="#44546A"];
+"Recruiter" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Recruiter</font></td></tr></table>>];
+"Candidate" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Candidate</font></td></tr></table>>];
+"Local model" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nLocal model"];
+"Job queue" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nJob queue"];
+"Public sources" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nPublic sources"];
+subgraph cluster_sys { label="CVere" fontsize=16 style="rounded" color="#1F3864" penwidth=1.6;
+"UC-01" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-01\nCreate and publish a job"];
+"UC-02" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-02\nGenerate and approve a rubric"];
+"UC-03" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-03\nBrowse open jobs"];
+"UC-04" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-04\nApply for a job"];
+"UC-05" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-05\nParse and secure a CV"];
+"UC-06" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-06\nVerify credentials"];
+"UC-07" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-07\nAssess a candidate against the rubric"];
+"UC-08" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-08\nReview the ranking and shortlist"];
+"UC-17" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-17\nTrack status and self-identify"];
+"UC-22" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-22\nRun background jobs"];
+}
+{rank=min; "Recruiter"; "Candidate";}
+{rank=max; "Local model"; "Job queue"; "Public sources";}
+"Recruiter" -> "UC-01";
+"Recruiter" -> "UC-02";
+"UC-02" -> "Local model";
+"Candidate" -> "UC-03";
+"Candidate" -> "UC-04";
+"UC-05" -> "Job queue";
+"UC-05" -> "Local model";
+"UC-06" -> "Job queue";
+"UC-06" -> "Public sources";
+"UC-07" -> "Job queue";
+"UC-07" -> "Local model";
+"Recruiter" -> "UC-08";
+"Candidate" -> "UC-17";
+"UC-22" -> "Job queue";
+"UC-22" -> "Local model";
+"UC-01" -> "UC-02" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=11 fontname="Times-Roman"];
+}
