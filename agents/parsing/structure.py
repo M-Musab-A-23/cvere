@@ -294,10 +294,10 @@ def _tidy_model_payload(value, key: str | None = None):
     """
     if isinstance(value, dict):
         tidy = {}
-        for field, item in value.items():
-            if item is None or field in PROGRAM_FIELDS:
+        for name, item in value.items():
+            if item is None or name in PROGRAM_FIELDS:
                 continue  # every Profile field has a default; program fields are not the model's
-            tidy[field] = _tidy_model_payload(item, field)
+            tidy[name] = _tidy_model_payload(item, name)
         return tidy
     if isinstance(value, list):
         if key in _LIST_OF_STRINGS:
