@@ -1,10 +1,10 @@
 digraph uc {
 graph [rankdir=LR fontname="Times-Roman" fontsize=18 labelloc=t label="Use case diagram: stages 5 to 7 and cross-cutting" nodesep=0.25 ranksep=1.1 splines=true];
 node [fontname="Times-Roman" fontsize=13]; edge [arrowhead=none color="#44546A"];
-"Recruiter" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Recruiter</font></td></tr></table>>];
-"Interviewer" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Interviewer</font></td></tr></table>>];
-"Candidate" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Candidate</font></td></tr></table>>];
-"Admin" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="/home/claude/cvere/docs/diagrams/actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Admin</font></td></tr></table>>];
+"Recruiter" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Recruiter</font></td></tr></table>>];
+"Interviewer" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Interviewer</font></td></tr></table>>];
+"Candidate" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Candidate</font></td></tr></table>>];
+"Admin" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Admin</font></td></tr></table>>];
 "Local model" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nLocal model"];
 subgraph cluster_sys { label="CVere" fontsize=16 style="rounded" color="#1F3864" penwidth=1.6;
 "UC-09" [shape=ellipse style="filled" fillcolor="#DCE6F2" color="#1F3864" label="UC-09\nPlan interviews and invite"];
