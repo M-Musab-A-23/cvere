@@ -12,6 +12,7 @@ Graphviz (`dot`) must be on the PATH.
 from __future__ import annotations
 
 import ast
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -45,14 +46,22 @@ DOMAINS: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "er_interviews": (
-        "Interviews (M7)",
+        "Interview plan and booking (M7)",
         [
             "jobs",
-            "applications",
             "users",
             "job_interviewers",
             "interview_stages",
             "interview_stage_interviewers",
+            "interview_slots",
+        ],
+    ),
+    "er_interview_bookings": (
+        "Invitations, bookings, kits and scorecards (M7)",
+        [
+            "applications",
+            "interview_stages",
+            "users",
             "interview_invitations",
             "interview_slots",
             "interview_bookings",
@@ -93,32 +102,60 @@ def _type(col) -> str:
 
 
 def _table_node(table, detailed: bool, focus: bool = True) -> str:
+    """detailed: the key columns (PK, FK) and the number of other columns; the full column
+    list is in the data dictionary of the SDS. Not detailed: the table name only."""
     head = (
         f'<tr><td bgcolor="{NAVY}" colspan="2">'
         f'<font color="white"><b>{table.name}</b></font></td></tr>'
     )
     rows = []
     if detailed:
-        for col in table.columns:
-            key = "PK" if col.primary_key else ("FK" if col.foreign_keys else "")
-            label = f"<b>{col.name}</b>" if key else col.name
+        keys = [c for c in table.columns if c.primary_key or c.foreign_keys]
+        for col in keys:
+            key = "PK" if col.primary_key else "FK"
             rows.append(
-                f'<tr><td align="left">{label}</td><td align="left"><font color="#555555">'
-                f"{key + ' ' if key else ''}{_type(col)}</font></td></tr>"
+                f'<tr><td align="left"><b>{col.name}</b></td><td align="left"><font color="#555555">'
+                f"{key}</font></td></tr>"
             )
-    else:
-        rows.append(
-            f'<tr><td colspan="2"><font color="#555555">'
-            f"{len(table.columns)} columns</font></td></tr>"
-        )
+        other = len(table.columns) - len(keys)
+        if other:
+            rows.append(
+                f'<tr><td colspan="2" align="left"><font color="#555555"><i>+ {other} more columns</i>'
+                "</font></td></tr>"
+            )
     bg = "white" if focus else "#F2F2F2"
     return (
         f'"{table.name}" [shape=plain label=<<table border="0" cellborder="1" cellspacing="0" '
-        f'cellpadding="3" bgcolor="{bg}">{head}{"".join(rows)}</table>>];'
+        f'cellpadding="4" bgcolor="{bg}">{head}{"".join(rows)}</table>>];'
     )
 
 
-def _edges(tables) -> list[str]:
+def data_dictionary() -> Path:
+    """Every table with all its columns, for the data dictionary table of the SDS."""
+    rows = []
+    for t in _metadata().sorted_tables:
+        rows.append(
+            {
+                "table": t.name,
+                "pk": [c.name for c in t.columns if c.primary_key],
+                "fk": [
+                    f"{c.name} -> {next(iter(c.foreign_keys)).column.table.name}"
+                    for c in t.columns
+                    if c.foreign_keys
+                ],
+                "columns": [
+                    f"{c.name} ({_type(c)})"
+                    for c in t.columns
+                    if not (c.primary_key or c.foreign_keys)
+                ],
+            }
+        )
+    path = OUT / "data_dictionary.json"
+    path.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    return path
+
+
+def _edges(tables, labels: bool = True) -> list[str]:
     names = {t.name for t in tables}
     out = []
     for t in tables:
@@ -126,20 +163,29 @@ def _edges(tables) -> list[str]:
             for fk in col.foreign_keys:
                 parent = fk.column.table.name
                 if parent in names and parent != t.name:
+                    label = (
+                        f'label=" {col.name} " fontsize=13 fontcolor="#1F3864"' if labels else ""
+                    )
                     out.append(
-                        f'"{parent}" -> "{t.name}" [arrowhead=crow arrowtail=tee dir=both '
-                        f'label=" {col.name} " fontsize=9];'
+                        f'"{parent}" -> "{t.name}" [arrowhead=crow arrowtail=tee dir=both {label}];'
                     )
     return out
 
 
-def _dot(name: str, title: str, body: list[str], rankdir: str = "LR", ranksep: float = 0.6) -> Path:
+def _dot(
+    name: str,
+    title: str,
+    body: list[str],
+    rankdir: str = "LR",
+    ranksep: float = 0.6,
+    fontsize: int = 10,
+) -> Path:
     src = "\n".join(
         [
             f"digraph {name} {{",
             f'  graph [rankdir={rankdir} fontname="{FONT}" fontsize=16 labelloc=t '
             f'label="{title}" nodesep=0.35 ranksep={ranksep} splines=true];',
-            f'  node [fontname="{FONT}" fontsize=10];',
+            f'  node [fontname="{FONT}" fontsize={fontsize}];',
             f'  edge [fontname="{FONT}" color="#555555"];',
             *("  " + line for line in body),
             "}",
@@ -165,7 +211,9 @@ def er_diagrams() -> list[Path]:
         _dot(
             "er_overview",
             f"Database overview: {len(tables)} tables (from backend/app/models.py)",
-            [_table_node(t, detailed=False) for t in tables] + _edges(tables),
+            [_table_node(t, detailed=False) for t in tables] + _edges(tables, labels=False),
+            fontsize=18,
+            ranksep=0.45,
         )
     ]
     by_name = {t.name: t for t in tables}
@@ -176,7 +224,7 @@ def er_diagrams() -> list[Path]:
             _table_node(t, detailed=True, focus=(t.name in own or len(own) == len(members)))
             for t in ts
         ]
-        made.append(_dot(name, title, nodes + _edges(ts)))
+        made.append(_dot(name, title, nodes + _edges(ts), fontsize=14))
     return made
 
 
@@ -253,7 +301,8 @@ def _group(module: str) -> str | None:
     return _NODE_OF[best] if best else None
 
 
-def dependency_diagram() -> Path:
+def dependency_edges() -> dict[tuple[str, str], int]:
+    """Imports between the diagram's nodes: (importing node, imported node) -> number of imports."""
     edges: dict[tuple[str, str], int] = {}
     files = [
         p
@@ -285,39 +334,123 @@ def dependency_diagram() -> Path:
                 if dst and dst != src_group:
                     edges[(src_group, dst)] = edges.get((src_group, dst), 0) + 1
                     break
-    body = ["newrank=true;"]
+    return edges
+
+
+LAYER_OF = {label: layer for layer, nodes in LAYERS.items() for label in nodes}
+_ORDER = list(LAYERS)
+
+
+def _one_line(label: str) -> str:
+    return label.split("\n")[0]
+
+
+def dependency_overview(edges: dict[tuple[str, str], int]) -> Path:
+    """One box per layer listing its parts; one arrow per pair of layers, labelled with the
+    number of imports. Arrows that point upwards (a lower layer importing a higher one) are
+    dashed. Imports inside a layer are written under the layer's name."""
+    agg: dict[tuple[str, str], int] = {}
+    inner: dict[str, int] = {}
+    for (a, b), n in edges.items():
+        la, lb = LAYER_OF[a], LAYER_OF[b]
+        if la == lb:
+            inner[la] = inner.get(la, 0) + n
+        else:
+            agg[(la, lb)] = agg.get((la, lb), 0) + n
+    body = [
+        'node [shape=box style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" '
+        'fontsize=17 margin="0.25,0.15"];',
+        'edge [fontsize=16 color="#1F3864" fontcolor="#1F3864" penwidth=1.6 arrowsize=1.1];',
+    ]
     for i, (layer, nodes) in enumerate(LAYERS.items()):
-        body.append(
-            f'subgraph cluster_{i} {{ label="{layer}" style="rounded,filled" '
-            f'fillcolor="{LIGHT}" color="{NAVY}" fontsize=13;'
+        parts = "<BR/>".join(_one_line(n) for n in nodes)
+        extra = (
+            f'<BR/><FONT POINT-SIZE="14"><I>{inner[layer]} imports inside the layer</I></FONT>'
+            if layer in inner
+            else ""
         )
-        for label in nodes:
-            body.append(f'  "{label}" [shape=box style="rounded,filled" fillcolor=white];')
-        body.append("}")
-    # Invisible edges stack the layers top to bottom; the real edges do not move them.
-    layer_nodes = [list(nodes) for nodes in LAYERS.values()]
-    for upper, lower in zip(layer_nodes, layer_nodes[1:], strict=False):
-        body.append(f'"{upper[0]}" -> "{lower[len(lower) // 2]}" [style=invis weight=20];')
-        for a, b in zip(lower, lower[1:], strict=False):
-            body.append(f'"{a}" -> "{b}" [style=invis weight=5];')
-        body.append("{ rank=same; " + " ".join(f'"{n}";' for n in lower) + " }")
-    for (a, b), n in sorted(edges.items()):
         body.append(
-            f'"{a}" -> "{b}" [constraint=false penwidth={min(0.7 + n / 8, 3.5):.1f} '
-            f'tooltip="{n} imports"];'
+            f'L{i} [label=<<B>{layer}</B><BR/><FONT POINT-SIZE="15">{parts}</FONT>{extra}>];'
         )
+    for (la, lb), n in sorted(
+        agg.items(), key=lambda kv: (_ORDER.index(kv[0][0]), _ORDER.index(kv[0][1]))
+    ):
+        ia, ib = _ORDER.index(la), _ORDER.index(lb)
+        up = ib < ia
+        style = " style=dashed constraint=false" if up else ""
+        skip = " constraint=false" if ib - ia > 1 else ""
+        word = "import" if n == 1 else "imports"
+        body.append(f'L{ia} -> L{ib} [label="  {n} {word}  "{style}{skip}];')
     return _dot(
         "module_dependencies",
-        "Module dependencies (from the import statements)",
+        "Module dependencies by layer (from the import statements)",
         body,
         rankdir="TB",
-        ranksep=1.6,
+        ranksep=0.9,
     )
+
+
+def dependency_detail(edges: dict[tuple[str, str], int], layer: str, name: str, title: str) -> Path:
+    """The parts of one layer on the left and everything they import on the right."""
+    src = [n for n in LAYERS[layer]]
+    mine = {(a, b): n for (a, b), n in edges.items() if a in src}
+    dst = [n for lay in LAYERS.values() for n in lay if any(b == n for _, b in mine)]
+    body = [
+        'node [shape=box style="rounded,filled" fillcolor=white color="#1F3864" fontsize=16 '
+        'margin="0.2,0.1"];',
+        'edge [fontsize=14 color="#1F3864" fontcolor="#1F3864" penwidth=1.3];',
+        f'subgraph cluster_s {{ label="{layer}" style="rounded,filled" fillcolor="{LIGHT}" '
+        f'color="{NAVY}" fontsize=18;',
+        *(f'  "s:{n}" [label="{_one_line(n)}"];' for n in src),
+        "}",
+        'subgraph cluster_d { label="imports from" style="rounded" color="#7F7F7F" fontsize=18;',
+        *(f'  "d:{n}" [label="{_one_line(n)}\\n({LAYER_OF[n].lower()})"];' for n in dst),
+        "}",
+    ]
+    for (a, b), n in sorted(
+        mine.items(), key=lambda kv: (src.index(kv[0][0]), dst.index(kv[0][1]))
+    ):
+        body.append(f'"s:{a}" -> "d:{b}" [label="{n}" headlabel="" ];')
+    return _dot(name, title, body, rankdir="LR", ranksep=2.2)
+
+
+def dependency_table(edges: dict[tuple[str, str], int]) -> Path:
+    rows = [
+        {
+            "from": _one_line(a),
+            "from_layer": LAYER_OF[a],
+            "to": _one_line(b),
+            "to_layer": LAYER_OF[b],
+            "imports": n,
+        }
+        for (a, b), n in sorted(
+            edges.items(),
+            key=lambda kv: (_ORDER.index(LAYER_OF[kv[0][0]]), kv[0][0], -kv[1]),
+        )
+    ]
+    path = OUT / "module_dependencies.json"
+    path.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    return path
+
+
+def dependency_diagrams() -> list[Path]:
+    edges = dependency_edges()
+    dependency_table(edges)
+    return [
+        dependency_overview(edges),
+        dependency_detail(
+            edges,
+            "Agent layer",
+            "module_dependencies_agents",
+            "Agent layer: what each agent imports",
+        ),
+    ]
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for path in [*er_diagrams(), dependency_diagram()]:
+    data_dictionary()
+    for path in [*er_diagrams(), *dependency_diagrams()]:
         render(path)
         print(path.with_suffix(".svg").relative_to(ROOT))
 

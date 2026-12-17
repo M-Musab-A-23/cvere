@@ -1,0 +1,33 @@
+digraph module_dependencies_agents {
+  graph [rankdir=LR fontname="Times-Roman" fontsize=16 labelloc=t label="Agent layer: what each agent imports" nodesep=0.35 ranksep=2.2 splines=true];
+  node [fontname="Times-Roman" fontsize=10];
+  edge [fontname="Times-Roman" color="#555555"];
+  node [shape=box style="rounded,filled" fillcolor=white color="#1F3864" fontsize=16 margin="0.2,0.1"];
+  edge [fontsize=14 color="#1F3864" fontcolor="#1F3864" penwidth=1.3];
+  subgraph cluster_s { label="Agent layer" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=18;
+    "s:agents/rubric" [label="agents/rubric"];
+    "s:agents/parsing" [label="agents/parsing"];
+    "s:agents/verification" [label="agents/verification"];
+    "s:agents/assessment" [label="agents/assessment"];
+    "s:agents/ranking" [label="agents/ranking"];
+    "s:agents/interview" [label="agents/interview"];
+    "s:agents/decision" [label="agents/decision"];
+  }
+  subgraph cluster_d { label="imports from" style="rounded" color="#7F7F7F" fontsize=18;
+    "d:agents/rubric" [label="agents/rubric\n(agent layer)"];
+    "d:agents/parsing" [label="agents/parsing\n(agent layer)"];
+    "d:agents/verification" [label="agents/verification\n(agent layer)"];
+    "d:agents/assessment" [label="agents/assessment\n(agent layer)"];
+    "d:model client (Ollama)" [label="model client (Ollama)\n(platform layer)"];
+  }
+  "s:agents/rubric" -> "d:model client (Ollama)" [label="3" headlabel="" ];
+  "s:agents/parsing" -> "d:model client (Ollama)" [label="1" headlabel="" ];
+  "s:agents/verification" -> "d:agents/assessment" [label="12" headlabel="" ];
+  "s:agents/assessment" -> "d:agents/parsing" [label="2" headlabel="" ];
+  "s:agents/assessment" -> "d:agents/verification" [label="2" headlabel="" ];
+  "s:agents/assessment" -> "d:model client (Ollama)" [label="2" headlabel="" ];
+  "s:agents/interview" -> "d:agents/rubric" [label="1" headlabel="" ];
+  "s:agents/interview" -> "d:model client (Ollama)" [label="1" headlabel="" ];
+  "s:agents/decision" -> "d:agents/rubric" [label="1" headlabel="" ];
+  "s:agents/decision" -> "d:agents/assessment" [label="1" headlabel="" ];
+}

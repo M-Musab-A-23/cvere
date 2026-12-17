@@ -1,0 +1,387 @@
+[
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 53
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "auth, access, audit",
+  "to_layer": "Platform layer",
+  "imports": 25
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "pipeline services",
+  "to_layer": "Service layer",
+  "imports": 17
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "job queue",
+  "to_layer": "Service layer",
+  "imports": 8
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "decision services",
+  "to_layer": "Service layer",
+  "imports": 7
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "interview services",
+  "to_layer": "Service layer",
+  "imports": 6
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "agents/parsing",
+  "to_layer": "Agent layer",
+  "imports": 5
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "file safety and storage",
+  "to_layer": "Platform layer",
+  "imports": 4
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "fairness and retention",
+  "to_layer": "Service layer",
+  "imports": 4
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "agents/assessment",
+  "to_layer": "Agent layer",
+  "imports": 2
+ },
+ {
+  "from": "routers (27 routers)",
+  "from_layer": "API layer",
+  "to": "agents/rubric",
+  "to_layer": "Agent layer",
+  "imports": 2
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "auth, access, audit",
+  "to_layer": "Platform layer",
+  "imports": 4
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 4
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "routers (27 routers)",
+  "to_layer": "API layer",
+  "imports": 3
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "agents/decision",
+  "to_layer": "Agent layer",
+  "imports": 2
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "file safety and storage",
+  "to_layer": "Platform layer",
+  "imports": 1
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "pipeline services",
+  "to_layer": "Service layer",
+  "imports": 1
+ },
+ {
+  "from": "decision services",
+  "from_layer": "Service layer",
+  "to": "interview services",
+  "to_layer": "Service layer",
+  "imports": 1
+ },
+ {
+  "from": "fairness and retention",
+  "from_layer": "Service layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 3
+ },
+ {
+  "from": "fairness and retention",
+  "from_layer": "Service layer",
+  "to": "decision services",
+  "to_layer": "Service layer",
+  "imports": 3
+ },
+ {
+  "from": "fairness and retention",
+  "from_layer": "Service layer",
+  "to": "routers (27 routers)",
+  "to_layer": "API layer",
+  "imports": 3
+ },
+ {
+  "from": "fairness and retention",
+  "from_layer": "Service layer",
+  "to": "interview services",
+  "to_layer": "Service layer",
+  "imports": 2
+ },
+ {
+  "from": "fairness and retention",
+  "from_layer": "Service layer",
+  "to": "auth, access, audit",
+  "to_layer": "Platform layer",
+  "imports": 1
+ },
+ {
+  "from": "fairness and retention",
+  "from_layer": "Service layer",
+  "to": "pipeline services",
+  "to_layer": "Service layer",
+  "imports": 1
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "auth, access, audit",
+  "to_layer": "Platform layer",
+  "imports": 3
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 3
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "routers (27 routers)",
+  "to_layer": "API layer",
+  "imports": 2
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "agents/rubric",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "agents/assessment",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "agents/interview",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "interview services",
+  "from_layer": "Service layer",
+  "to": "pipeline services",
+  "to_layer": "Service layer",
+  "imports": 1
+ },
+ {
+  "from": "job queue",
+  "from_layer": "Service layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 5
+ },
+ {
+  "from": "job queue",
+  "from_layer": "Service layer",
+  "to": "agents/parsing",
+  "to_layer": "Agent layer",
+  "imports": 3
+ },
+ {
+  "from": "job queue",
+  "from_layer": "Service layer",
+  "to": "agents/rubric",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "job queue",
+  "from_layer": "Service layer",
+  "to": "pipeline services",
+  "to_layer": "Service layer",
+  "imports": 1
+ },
+ {
+  "from": "job queue",
+  "from_layer": "Service layer",
+  "to": "routers (27 routers)",
+  "to_layer": "API layer",
+  "imports": 1
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 7
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "auth, access, audit",
+  "to_layer": "Platform layer",
+  "imports": 4
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "agents/verification",
+  "to_layer": "Agent layer",
+  "imports": 3
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "agents/parsing",
+  "to_layer": "Agent layer",
+  "imports": 3
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "agents/assessment",
+  "to_layer": "Agent layer",
+  "imports": 2
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "agents/ranking",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "pipeline services",
+  "from_layer": "Service layer",
+  "to": "job queue",
+  "to_layer": "Service layer",
+  "imports": 1
+ },
+ {
+  "from": "agents/assessment",
+  "from_layer": "Agent layer",
+  "to": "model client (Ollama)",
+  "to_layer": "Platform layer",
+  "imports": 2
+ },
+ {
+  "from": "agents/assessment",
+  "from_layer": "Agent layer",
+  "to": "agents/verification",
+  "to_layer": "Agent layer",
+  "imports": 2
+ },
+ {
+  "from": "agents/assessment",
+  "from_layer": "Agent layer",
+  "to": "agents/parsing",
+  "to_layer": "Agent layer",
+  "imports": 2
+ },
+ {
+  "from": "agents/decision",
+  "from_layer": "Agent layer",
+  "to": "agents/assessment",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "agents/decision",
+  "from_layer": "Agent layer",
+  "to": "agents/rubric",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "agents/interview",
+  "from_layer": "Agent layer",
+  "to": "agents/rubric",
+  "to_layer": "Agent layer",
+  "imports": 1
+ },
+ {
+  "from": "agents/interview",
+  "from_layer": "Agent layer",
+  "to": "model client (Ollama)",
+  "to_layer": "Platform layer",
+  "imports": 1
+ },
+ {
+  "from": "agents/parsing",
+  "from_layer": "Agent layer",
+  "to": "model client (Ollama)",
+  "to_layer": "Platform layer",
+  "imports": 1
+ },
+ {
+  "from": "agents/rubric",
+  "from_layer": "Agent layer",
+  "to": "model client (Ollama)",
+  "to_layer": "Platform layer",
+  "imports": 3
+ },
+ {
+  "from": "agents/verification",
+  "from_layer": "Agent layer",
+  "to": "agents/assessment",
+  "to_layer": "Agent layer",
+  "imports": 12
+ },
+ {
+  "from": "auth, access, audit",
+  "from_layer": "Platform layer",
+  "to": "models and db",
+  "to_layer": "Platform layer",
+  "imports": 4
+ },
+ {
+  "from": "model client (Ollama)",
+  "from_layer": "Platform layer",
+  "to": "job queue",
+  "to_layer": "Service layer",
+  "imports": 1
+ }
+]

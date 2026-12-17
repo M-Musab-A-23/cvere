@@ -1,161 +1,19 @@
 digraph module_dependencies {
-  graph [rankdir=TB fontname="Times-Roman" fontsize=16 labelloc=t label="Module dependencies (from the import statements)" nodesep=0.35 ranksep=1.6 splines=true];
+  graph [rankdir=TB fontname="Times-Roman" fontsize=16 labelloc=t label="Module dependencies by layer (from the import statements)" nodesep=0.35 ranksep=0.9 splines=true];
   node [fontname="Times-Roman" fontsize=10];
   edge [fontname="Times-Roman" color="#555555"];
-  newrank=true;
-  subgraph cluster_0 { label="API layer" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=13;
-    "routers (27 routers)" [shape=box style="rounded,filled" fillcolor=white];
-  }
-  subgraph cluster_1 { label="Service layer" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=13;
-    "pipeline services
-parse, verify, assess, rank, shortlist" [shape=box style="rounded,filled" fillcolor=white];
-    "job queue
-queue, worker, handlers" [shape=box style="rounded,filled" fillcolor=white];
-    "interview services
-kits, scheduling, scorecards" [shape=box style="rounded,filled" fillcolor=white];
-    "decision services
-decisions, offers, feedback, reviews" [shape=box style="rounded,filled" fillcolor=white];
-    "fairness and retention" [shape=box style="rounded,filled" fillcolor=white];
-  }
-  subgraph cluster_2 { label="Agent layer" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=13;
-    "agents/rubric" [shape=box style="rounded,filled" fillcolor=white];
-    "agents/parsing" [shape=box style="rounded,filled" fillcolor=white];
-    "agents/verification" [shape=box style="rounded,filled" fillcolor=white];
-    "agents/assessment" [shape=box style="rounded,filled" fillcolor=white];
-    "agents/ranking" [shape=box style="rounded,filled" fillcolor=white];
-    "agents/interview" [shape=box style="rounded,filled" fillcolor=white];
-    "agents/decision" [shape=box style="rounded,filled" fillcolor=white];
-  }
-  subgraph cluster_3 { label="Platform layer" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=13;
-    "models and db" [shape=box style="rounded,filled" fillcolor=white];
-    "model client (Ollama)" [shape=box style="rounded,filled" fillcolor=white];
-    "auth, access, audit" [shape=box style="rounded,filled" fillcolor=white];
-    "file safety and storage" [shape=box style="rounded,filled" fillcolor=white];
-  }
-  "routers (27 routers)" -> "interview services
-kits, scheduling, scorecards" [style=invis weight=20];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "job queue
-queue, worker, handlers" [style=invis weight=5];
-  "job queue
-queue, worker, handlers" -> "interview services
-kits, scheduling, scorecards" [style=invis weight=5];
-  "interview services
-kits, scheduling, scorecards" -> "decision services
-decisions, offers, feedback, reviews" [style=invis weight=5];
-  "decision services
-decisions, offers, feedback, reviews" -> "fairness and retention" [style=invis weight=5];
-  { rank=same; "pipeline services
-parse, verify, assess, rank, shortlist"; "job queue
-queue, worker, handlers"; "interview services
-kits, scheduling, scorecards"; "decision services
-decisions, offers, feedback, reviews"; "fairness and retention"; }
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "agents/assessment" [style=invis weight=20];
-  "agents/rubric" -> "agents/parsing" [style=invis weight=5];
-  "agents/parsing" -> "agents/verification" [style=invis weight=5];
-  "agents/verification" -> "agents/assessment" [style=invis weight=5];
-  "agents/assessment" -> "agents/ranking" [style=invis weight=5];
-  "agents/ranking" -> "agents/interview" [style=invis weight=5];
-  "agents/interview" -> "agents/decision" [style=invis weight=5];
-  { rank=same; "agents/rubric"; "agents/parsing"; "agents/verification"; "agents/assessment"; "agents/ranking"; "agents/interview"; "agents/decision"; }
-  "agents/rubric" -> "auth, access, audit" [style=invis weight=20];
-  "models and db" -> "model client (Ollama)" [style=invis weight=5];
-  "model client (Ollama)" -> "auth, access, audit" [style=invis weight=5];
-  "auth, access, audit" -> "file safety and storage" [style=invis weight=5];
-  { rank=same; "models and db"; "model client (Ollama)"; "auth, access, audit"; "file safety and storage"; }
-  "agents/assessment" -> "agents/parsing" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "agents/assessment" -> "agents/verification" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "agents/assessment" -> "model client (Ollama)" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "agents/decision" -> "agents/assessment" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "agents/decision" -> "agents/rubric" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "agents/interview" -> "agents/rubric" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "agents/interview" -> "model client (Ollama)" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "agents/parsing" -> "model client (Ollama)" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "agents/rubric" -> "model client (Ollama)" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "agents/verification" -> "agents/assessment" [constraint=false penwidth=2.2 tooltip="12 imports"];
-  "auth, access, audit" -> "models and db" [constraint=false penwidth=1.2 tooltip="4 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "agents/decision" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "auth, access, audit" [constraint=false penwidth=1.2 tooltip="4 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "file safety and storage" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "interview services
-kits, scheduling, scorecards" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "models and db" [constraint=false penwidth=1.2 tooltip="4 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "pipeline services
-parse, verify, assess, rank, shortlist" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "decision services
-decisions, offers, feedback, reviews" -> "routers (27 routers)" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "fairness and retention" -> "auth, access, audit" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "fairness and retention" -> "decision services
-decisions, offers, feedback, reviews" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "fairness and retention" -> "interview services
-kits, scheduling, scorecards" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "fairness and retention" -> "models and db" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "fairness and retention" -> "pipeline services
-parse, verify, assess, rank, shortlist" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "fairness and retention" -> "routers (27 routers)" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "agents/assessment" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "agents/interview" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "agents/rubric" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "auth, access, audit" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "models and db" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "pipeline services
-parse, verify, assess, rank, shortlist" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "interview services
-kits, scheduling, scorecards" -> "routers (27 routers)" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "job queue
-queue, worker, handlers" -> "agents/parsing" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "job queue
-queue, worker, handlers" -> "agents/rubric" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "job queue
-queue, worker, handlers" -> "models and db" [constraint=false penwidth=1.3 tooltip="5 imports"];
-  "job queue
-queue, worker, handlers" -> "pipeline services
-parse, verify, assess, rank, shortlist" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "job queue
-queue, worker, handlers" -> "routers (27 routers)" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "model client (Ollama)" -> "job queue
-queue, worker, handlers" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "agents/assessment" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "agents/parsing" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "agents/ranking" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "agents/verification" [constraint=false penwidth=1.1 tooltip="3 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "auth, access, audit" [constraint=false penwidth=1.2 tooltip="4 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "job queue
-queue, worker, handlers" [constraint=false penwidth=0.8 tooltip="1 imports"];
-  "pipeline services
-parse, verify, assess, rank, shortlist" -> "models and db" [constraint=false penwidth=1.6 tooltip="7 imports"];
-  "routers (27 routers)" -> "agents/assessment" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "routers (27 routers)" -> "agents/parsing" [constraint=false penwidth=1.3 tooltip="5 imports"];
-  "routers (27 routers)" -> "agents/rubric" [constraint=false penwidth=0.9 tooltip="2 imports"];
-  "routers (27 routers)" -> "auth, access, audit" [constraint=false penwidth=3.5 tooltip="25 imports"];
-  "routers (27 routers)" -> "decision services
-decisions, offers, feedback, reviews" [constraint=false penwidth=1.6 tooltip="7 imports"];
-  "routers (27 routers)" -> "fairness and retention" [constraint=false penwidth=1.2 tooltip="4 imports"];
-  "routers (27 routers)" -> "file safety and storage" [constraint=false penwidth=1.2 tooltip="4 imports"];
-  "routers (27 routers)" -> "interview services
-kits, scheduling, scorecards" [constraint=false penwidth=1.4 tooltip="6 imports"];
-  "routers (27 routers)" -> "job queue
-queue, worker, handlers" [constraint=false penwidth=1.7 tooltip="8 imports"];
-  "routers (27 routers)" -> "models and db" [constraint=false penwidth=3.5 tooltip="53 imports"];
-  "routers (27 routers)" -> "pipeline services
-parse, verify, assess, rank, shortlist" [constraint=false penwidth=2.8 tooltip="17 imports"];
+  node [shape=box style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=17 margin="0.25,0.15"];
+  edge [fontsize=16 color="#1F3864" fontcolor="#1F3864" penwidth=1.6 arrowsize=1.1];
+  L0 [label=<<B>API layer</B><BR/><FONT POINT-SIZE="15">routers (27 routers)</FONT>>];
+  L1 [label=<<B>Service layer</B><BR/><FONT POINT-SIZE="15">pipeline services<BR/>job queue<BR/>interview services<BR/>decision services<BR/>fairness and retention</FONT><BR/><FONT POINT-SIZE="14"><I>11 imports inside the layer</I></FONT>>];
+  L2 [label=<<B>Agent layer</B><BR/><FONT POINT-SIZE="15">agents/rubric<BR/>agents/parsing<BR/>agents/verification<BR/>agents/assessment<BR/>agents/ranking<BR/>agents/interview<BR/>agents/decision</FONT><BR/><FONT POINT-SIZE="14"><I>19 imports inside the layer</I></FONT>>];
+  L3 [label=<<B>Platform layer</B><BR/><FONT POINT-SIZE="15">models and db<BR/>model client (Ollama)<BR/>auth, access, audit<BR/>file safety and storage</FONT><BR/><FONT POINT-SIZE="14"><I>4 imports inside the layer</I></FONT>>];
+  L0 -> L1 [label="  42 imports  "];
+  L0 -> L2 [label="  9 imports  " constraint=false];
+  L0 -> L3 [label="  82 imports  " constraint=false];
+  L1 -> L0 [label="  9 imports  " style=dashed constraint=false];
+  L1 -> L2 [label="  18 imports  "];
+  L1 -> L3 [label="  35 imports  " constraint=false];
+  L2 -> L3 [label="  7 imports  "];
+  L3 -> L1 [label="  1 import  " style=dashed constraint=false];
 }
