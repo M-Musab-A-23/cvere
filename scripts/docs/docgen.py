@@ -281,6 +281,19 @@ class Doc:
         r = h.add_run(text)
         _font(r, {1: 14, 2: 12, 3: 11}[level], True, color=BLACK)
         self.heads.append((level, text))
+        # a bookmark around the heading, so that the contents page can link to it
+        n = len(self.heads)
+        name = f"_Toc{100000 + n}"
+        if not hasattr(self, "marks"):
+            self.marks = {}
+        self.marks[len(self.heads) - 1] = name
+        bs = OxmlElement("w:bookmarkStart")
+        bs.set(qn("w:id"), str(n))
+        bs.set(qn("w:name"), name)
+        be = OxmlElement("w:bookmarkEnd")
+        be.set(qn("w:id"), str(n))
+        r._r.addprevious(bs)
+        r._r.addnext(be)
         return h
 
     def p(self, text, size=11, align=None, after=6, italic=False):
@@ -417,6 +430,29 @@ class Doc:
         par.add_run().add_picture(path, width=Inches(wi))
         self.caption("Figure", caption)
 
+    def _new_section(self, landscape):
+        from docx.enum.section import WD_ORIENT, WD_SECTION
+
+        sec = self.d.add_section(WD_SECTION.NEW_PAGE)
+        sec.orientation = WD_ORIENT.LANDSCAPE if landscape else WD_ORIENT.PORTRAIT
+        long, short = Cm(29.7), Cm(21.0)
+        sec.page_width, sec.page_height = (long, short) if landscape else (short, long)
+        sec.different_first_page_header_footer = False
+        return sec
+
+    def figures_landscape(self, figs, width=9.6, max_h=5.75, heading=None):
+        """One or more wide figures, each on a landscape page, then back to portrait. A heading
+        given here goes on the landscape page, above the first figure."""
+        self._new_section(True)
+        for h in [heading] if heading and isinstance(heading[0], str) else heading or []:
+            self.heading(*h)
+            max_h -= 0.45
+        for i, (path, caption) in enumerate(figs):
+            if i:
+                self.page_break()
+            self.figure(path, caption, width=width, max_h=max_h)
+        self._new_section(False)
+
     def page_break(self):
         self.d.add_page_break()
 
@@ -429,7 +465,7 @@ class Doc:
 
     def fill_toc(self, pages):
         anchor = self.toc_par
-        for lvl, txt in self.heads:
+        for idx, (lvl, txt) in enumerate(self.heads):
             if lvl > 2:
                 continue
             par = OxmlElement("w:p")
@@ -444,10 +480,14 @@ class Doc:
             P.paragraph_format.tab_stops.add_tab_stop(
                 Inches(6.35), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
             )
-            r = P.add_run(txt)
-            _font(r, 11 if lvl == 1 else 10.5, lvl == 1)
-            r = P.add_run("\t" + str(pages.get(txt, "")))
-            _font(r, 11 if lvl == 1 else 10.5, lvl == 1)
+            hl = OxmlElement("w:hyperlink")
+            hl.set(qn("w:anchor"), self.marks[idx])
+            hl.set(qn("w:history"), "1")
+            P._p.append(hl)
+            for t in (txt, "\t" + str(pages.get(txt, ""))):
+                r = P.add_run(t)
+                _font(r, 11 if lvl == 1 else 10.5, lvl == 1)
+                hl.append(r._r)
 
     def save(self, path):
         self.d.save(path)
