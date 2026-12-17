@@ -48,7 +48,7 @@ def draw(name, title, ucs):
     ]
     for a in left:
         L.append(
-            f'"{a}" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="{OUT}actor.png" scale="true"/></td></tr><tr><td><font point-size="14">{a}</font></td></tr></table>>];'
+            f'"{a}" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">{a}</font></td></tr></table>>];'
         )
     for a in right:
         L.append(
@@ -83,7 +83,9 @@ def draw(name, title, ucs):
     p = OUT + name + ".dot"
     open(p, "w").write("\n".join(L))
     for fmt, x in (("svg", []), ("png", ["-Gdpi=170"])):
-        subprocess.run(["dot", "-T" + fmt, *x, p, "-o", OUT + name + "." + fmt], check=True)
+        subprocess.run(
+            ["dot", "-T" + fmt, *x, name + ".dot", "-o", name + "." + fmt], check=True, cwd=OUT
+        )
 
 
 U = {u[0]: u for u in meta.UC}

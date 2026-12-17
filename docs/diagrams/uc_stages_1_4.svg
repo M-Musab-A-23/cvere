@@ -18,7 +18,7 @@
 <!-- Recruiter -->
 <g id="node1" class="node">
 <title>Recruiter</title>
-<image xlink:href="/home/claude/cvere/docs/diagrams/actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="16.5" y="-639.5"/>
+<image xlink:href="actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="16.5" y="-639.5"/>
 <text text-anchor="start" x="3.5" y="-548.8" font-family="Times,serif" font-size="14.00">Recruiter</text>
 </g>
 <!-- UC&#45;01 -->
@@ -60,7 +60,7 @@
 <!-- Candidate -->
 <g id="node2" class="node">
 <title>Candidate</title>
-<image xlink:href="/home/claude/cvere/docs/diagrams/actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="17" y="-225.5"/>
+<image xlink:href="actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="17" y="-225.5"/>
 <text text-anchor="start" x="1.5" y="-134.8" font-family="Times,serif" font-size="14.00">Candidate</text>
 </g>
 <!-- UC&#45;03 -->

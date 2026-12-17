@@ -18,7 +18,7 @@
 <!-- Recruiter -->
 <g id="node1" class="node">
 <title>Recruiter</title>
-<image xlink:href="/home/claude/cvere/docs/diagrams/actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22" y="-619.5"/>
+<image xlink:href="actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22" y="-619.5"/>
 <text text-anchor="start" x="9" y="-528.8" font-family="Times,serif" font-size="14.00">Recruiter</text>
 </g>
 <!-- UC&#45;09 -->
@@ -120,7 +120,7 @@
 <!-- Interviewer -->
 <g id="node2" class="node">
 <title>Interviewer</title>
-<image xlink:href="/home/claude/cvere/docs/diagrams/actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22" y="-478.5"/>
+<image xlink:href="actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22" y="-478.5"/>
 <text text-anchor="start" x="1" y="-387.8" font-family="Times,serif" font-size="14.00">Interviewer</text>
 </g>
 <!-- UC&#45;10 -->
@@ -160,7 +160,7 @@
 <!-- Candidate -->
 <g id="node3" class="node">
 <title>Candidate</title>
-<image xlink:href="/home/claude/cvere/docs/diagrams/actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22.5" y="-271.5"/>
+<image xlink:href="actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22.5" y="-271.5"/>
 <text text-anchor="start" x="7" y="-180.8" font-family="Times,serif" font-size="14.00">Candidate</text>
 </g>
 <!-- UC&#45;11 -->
@@ -188,7 +188,7 @@
 <!-- Admin -->
 <g id="node4" class="node">
 <title>Admin</title>
-<image xlink:href="/home/claude/cvere/docs/diagrams/actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22" y="-156.5"/>
+<image xlink:href="actor.png" width="42px" height="77px" preserveAspectRatio="xMinYMin meet" x="22" y="-156.5"/>
 <text text-anchor="start" x="20" y="-65.8" font-family="Times,serif" font-size="14.00">Admin</text>
 </g>
 <!-- Admin&#45;&gt;UC&#45;15 -->
