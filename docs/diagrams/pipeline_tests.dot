@@ -1,0 +1,35 @@
+digraph pm { graph [rankdir=LR fontname="Times-Roman" fontsize=18 labelloc=t label="Pipeline stages, modules and their verification (test run of 17 December 2026)" nodesep=0.25 ranksep=0.35 newrank=true];
+node [fontname="Times-Roman" fontsize=12]; edge [color="#44546A"];
+subgraph cluster_s0 { label="Stage 1\nJob posting" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=14;
+"M1" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M1</b></font></td></tr><tr><td><font point-size="11">Job posting and careers portal</font></td></tr><tr><td><font point-size="11">8 FR, 35 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>8 of 8 FR passed</b></font></td></tr></table>>];
+"M2" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M2</b></font></td></tr><tr><td><font point-size="11">Dynamic rubric generator</font></td></tr><tr><td><font point-size="11">9 FR, 58 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>9 of 9 FR passed</b></font></td></tr></table>>];
+}
+subgraph cluster_s1 { label="Stage 2\nApplication" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=14;
+"M3" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M3</b></font></td></tr><tr><td><font point-size="11">CV parsing, links and CV security</font></td></tr><tr><td><font point-size="11">9 FR, 114 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>9 of 9 FR passed</b></font></td></tr></table>>];
+}
+"M2" -> "M3" [penwidth=1.6];
+subgraph cluster_s2 { label="Stage 3\nScreening" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=14;
+"M5" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M5</b></font></td></tr><tr><td><font point-size="11">Credential verification</font></td></tr><tr><td><font point-size="11">6 FR, 39 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>6 of 6 FR passed</b></font></td></tr></table>>];
+"M4" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M4</b></font></td></tr><tr><td><font point-size="11">Section agents (assessment)</font></td></tr><tr><td><font point-size="11">10 FR, 52 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>10 of 10 FR passed</b></font></td></tr></table>>];
+}
+"M3" -> "M5" [penwidth=1.6];
+subgraph cluster_s3 { label="Stage 4\nShortlisting" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=14;
+"M6" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M6</b></font></td></tr><tr><td><font point-size="11">Scoring, ranking and shortlist</font></td></tr><tr><td><font point-size="11">9 FR, 50 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>9 of 9 FR passed</b></font></td></tr></table>>];
+}
+"M4" -> "M6" [penwidth=1.6];
+subgraph cluster_s4 { label="Stage 5 and 6\nInterviews" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=14;
+"M7" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M7</b></font></td></tr><tr><td><font point-size="11">Interview scheduling, kits and scorecards</font></td></tr><tr><td><font point-size="11">13 FR, 61 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>13 of 13 FR passed</b></font></td></tr></table>>];
+}
+"M6" -> "M7" [penwidth=1.6];
+subgraph cluster_s5 { label="Stage 7\nDecision and offer" style="rounded,filled" fillcolor="#DCE6F2" color="#1F3864" fontsize=14;
+"M8" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M8</b></font></td></tr><tr><td><font point-size="11">Decision, offer and feedback</font></td></tr><tr><td><font point-size="11">8 FR, 52 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>8 of 8 FR passed</b></font></td></tr></table>>];
+}
+"M7" -> "M8" [penwidth=1.6];
+subgraph cluster_x { label="Cross-cutting (all stages)" style="rounded,dashed" color="#1F3864" fontsize=14;
+"M9" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M9</b></font></td></tr><tr><td><font point-size="11">Fairness monitor</font></td></tr><tr><td><font point-size="11">4 FR, 32 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>4 of 4 FR passed</b></font></td></tr></table>>];
+"M10" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>M10</b></font></td></tr><tr><td><font point-size="11">Recruiter workspace, login and roles</font></td></tr><tr><td><font point-size="11">9 FR, 60 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>9 of 9 FR passed</b></font></td></tr></table>>];
+"Platform" [shape=plain label=<<table border="1" color="#1F3864" cellborder="0" cellspacing="0" cellpadding="3" bgcolor="white"><tr><td bgcolor="#1F3864"><font color="white"><b>Platform</b></font></td></tr><tr><td><font point-size="11">Background job queue</font></td></tr><tr><td><font point-size="11">3 FR, 19 automated tests</font></td></tr><tr><td><font point-size="11" color="#1E6B34"><b>3 of 3 FR passed</b></font></td></tr></table>>];
+}
+"M1" -> "M9" [style=invis]; "M3" -> "M10" [style=invis]; "M6" -> "Platform" [style=invis];
+{rank=same; "M9"; "M1";}
+}
