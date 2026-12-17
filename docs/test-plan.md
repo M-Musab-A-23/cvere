@@ -55,7 +55,10 @@ matrix](traceability.md) maps each requirement to the test functions that verify
 ## 3. Features to be tested
 
 Every functional requirement FR-01 to FR-88 and every non-functional requirement NFR-01 to
-NFR-33 of the SRS (version 1.1), grouped as:
+NFR-33 of the SRS (version 2.0), grouped as below. For the 15 requirements whose status is
+*Partial (rule-based)* (FR-14, FR-15, FR-20, FR-24 to FR-35) the tests verify the rule-based
+baseline; passing them does not make the requirement complete, and the LLM-driven versions get
+their own test cases when they are built in FYDP-II.
 
 | Group | Requirements |
 |---|---|

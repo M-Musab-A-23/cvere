@@ -19,9 +19,14 @@ the `pytest backend` CI command; they are run with `pytest agents`.
 
 ## 1. Summary
 
+Partial requirements (FR-14, FR-15, FR-20, FR-24 to FR-35) stay in the matrix because their
+rule-based baselines are tested, but they are not counted as complete; see the SRS, Section 4.
+
 | | Functional (FR) | Non-functional (NFR) | Total |
 |---|---|---|---|
-| Requirements | 88 | 33 | 121 |
+| Requirements in the matrix | 88 | 33 | 121 |
+| of which implemented | 73 | 33 | 106 |
+| of which partial (rule-based baseline tested, LLM-driven version not built) | 15 | 0 | 15 |
 | Traced to at least one automated test | 88 | 29 | 117 |
 | Verified only by inspection, demonstration or evaluation | 0 | 4 | 4 |
 | Test references in the matrix | 527 | 146 | 673 |
