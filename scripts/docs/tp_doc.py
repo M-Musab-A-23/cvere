@@ -50,7 +50,7 @@ def make(pages):
                 "2.0",
                 "17 Dec 2026",
                 "Team",
-                "After the advisors' review: test cases grouped by module and by FR and NFR with executed results; dashboard of counts; coverage matrix; evaluation results; defect log; schedule and risks",
+                "After the advisors' review: test cases grouped by module and by FR and NFR with executed results; dashboard of counts; coverage matrix; evaluation results; defect log; schedule and risks; partial requirements shown as Pass (baseline); clickable contents",
             ],
         ],
         [0.6, 1.2, 1.5, 3.3],
@@ -130,7 +130,10 @@ def make(pages):
     d.table(
         ["Measure", "Value"],
         [
-            ["Requirements", f"96 FR ({stats.totals()['impl']} done, {stats.totals()['partial']} partial: rule-based baseline only, {stats.totals()['planned']} planned) and 33 NFR"],
+            [
+                "Requirements",
+                f"96 FR ({stats.totals()['impl']} done, {stats.totals()['partial']} partial: rule-based baseline only, {stats.totals()['planned']} planned) and 33 NFR",
+            ],
             ["Use cases", "23 (22 implemented, 1 planned)"],
             [
                 "Test cases",
@@ -181,7 +184,16 @@ def make(pages):
         )
         for k, x in zip(
             ["fr", "impl", "part", "tc", "ex", "ps", "f", "at"],
-            [v["fr"], v["impl"], v["partial"], len(g), len(ex), len(ps), len(ex) - len(ps), v["tests"]],
+            [
+                v["fr"],
+                v["impl"],
+                v["partial"],
+                len(g),
+                len(ex),
+                len(ps),
+                len(ex) - len(ps),
+                v["tests"],
+            ],
             strict=False,
         ):
             tot[k] += x
@@ -201,7 +213,19 @@ def make(pages):
         ]
     )
     d.table(
-        ["Module", "Owner", "FR", "Done", "Partial", "UC", "TCs", "Run", "Pass", "Fail", "Auto tests"],
+        [
+            "Module",
+            "Owner",
+            "FR",
+            "Done",
+            "Partial",
+            "UC",
+            "TCs",
+            "Run",
+            "Pass",
+            "Fail",
+            "Auto tests",
+        ],
         rows,
         [0.85, 1.25, 0.38, 0.45, 0.52, 0.38, 0.45, 0.42, 0.45, 0.38, 0.6],
         "Functional requirements, use cases and test cases by module",
@@ -249,10 +273,13 @@ def make(pages):
     )
     d.figure(DIAG + "chart_nfr.png", "Non-functional requirements and their test cases", width=6.0)
     d.figure(DIAG + "chart_tests_by_level.png", "Executed automated tests by level", width=6.0)
-    d.figure(
-        DIAG + "pipeline_tests.png",
-        "Pipeline stages mapped to modules, requirements and test results",
-        width=6.5,
+    d.figures_landscape(
+        [
+            (
+                DIAG + "pipeline_tests.png",
+                "Pipeline stages mapped to modules, requirements and test results",
+            )
+        ]
     )
     # 3 strategy
     d.heading("3. Test strategy")
