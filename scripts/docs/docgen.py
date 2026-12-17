@@ -1,0 +1,492 @@
+import os
+import re
+import subprocess
+
+import config  # noqa: F401  (sets the paths)
+from docx import Document
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Inches, Pt, RGBColor
+from PIL import Image
+
+NAVY = RGBColor(0x1F, 0x38, 0x64)
+UNI = RGBColor(0x15, 0x3D, 0x63)
+BLACK = RGBColor(0, 0, 0)
+GREY = RGBColor(0x40, 0x40, 0x40)
+FONT = "Times New Roman"
+DIAG = config.DIAG
+LOGO = config.LOGO
+
+
+def _font(run, size=None, bold=None, italic=None, color=None, name=FONT):
+    run.font.name = name
+    rpr = run._element.get_or_add_rPr()
+    rf = rpr.find(qn("w:rFonts"))
+    if rf is None:
+        rf = OxmlElement("w:rFonts")
+        rpr.insert(0, rf)
+    for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rf.set(qn(a), name)
+    if size:
+        run.font.size = Pt(size)
+    if bold is not None:
+        run.bold = bold
+    if italic is not None:
+        run.italic = italic
+    if color is not None:
+        run.font.color.rgb = color
+
+
+def shade(cell, hexcolor):
+    tcPr = cell._element.get_or_add_tcPr()
+    s = OxmlElement("w:shd")
+    s.set(qn("w:val"), "clear")
+    s.set(qn("w:color"), "auto")
+    s.set(qn("w:fill"), hexcolor)
+    tcPr.append(s)
+
+
+def cell_margins(table, top=40, bottom=40, left=80, right=80):
+    tblPr = table._tbl.tblPr
+    m = OxmlElement("w:tblCellMar")
+    for k, v in (("top", top), ("left", left), ("bottom", bottom), ("right", right)):
+        e = OxmlElement("w:" + k)
+        e.set(qn("w:w"), str(v))
+        e.set(qn("w:type"), "dxa")
+        m.append(e)
+    tblPr.append(m)
+
+
+def borders(table, color="7F7F7F", sz=4):
+    tblPr = table._tbl.tblPr
+    b = OxmlElement("w:tblBorders")
+    for e in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        x = OxmlElement("w:" + e)
+        x.set(qn("w:val"), "single")
+        x.set(qn("w:sz"), str(sz))
+        x.set(qn("w:color"), color)
+        b.append(x)
+    tblPr.append(b)
+
+
+def set_widths(t, widths):
+    tbl = t._tbl
+    tblPr = tbl.tblPr
+    lay = OxmlElement("w:tblLayout")
+    lay.set(qn("w:type"), "fixed")
+    tblPr.append(lay)
+    tw = tblPr.find(qn("w:tblW"))
+    if tw is None:
+        tw = OxmlElement("w:tblW")
+        tblPr.append(tw)
+    tw.set(qn("w:w"), str(int(sum(widths) * 1440)))
+    tw.set(qn("w:type"), "dxa")
+    grid = tbl.tblGrid
+    for gc, w in zip(grid.findall(qn("w:gridCol")), widths, strict=False):
+        gc.set(qn("w:w"), str(int(w * 1440)))
+    for row in t.rows:
+        for i, w in enumerate(widths):
+            row.cells[i].width = Inches(w)
+
+
+def repeat_header(row):
+    trPr = row._tr.get_or_add_trPr()
+    e = OxmlElement("w:tblHeader")
+    e.set(qn("w:val"), "true")
+    trPr.append(e)
+
+
+def no_split(row):
+    trPr = row._tr.get_or_add_trPr()
+    e = OxmlElement("w:cantSplit")
+    e.set(qn("w:val"), "true")
+    trPr.append(e)
+
+
+def add_field(par, instr, size=11):
+    r = par.add_run()
+    _font(r, size)
+    f1 = OxmlElement("w:fldChar")
+    f1.set(qn("w:fldCharType"), "begin")
+    r._element.append(f1)
+    r2 = par.add_run()
+    _font(r2, size)
+    it = OxmlElement("w:instrText")
+    it.set(qn("xml:space"), "preserve")
+    it.text = instr
+    r2._element.append(it)
+    r3 = par.add_run()
+    _font(r3, size)
+    f2 = OxmlElement("w:fldChar")
+    f2.set(qn("w:fldCharType"), "end")
+    r3._element.append(f2)
+
+
+INL = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)")
+
+
+def rich(par, text, size=11, color=BLACK, bold=False, italic=False):
+    for part in INL.split(text):
+        if not part:
+            continue
+        if part.startswith("**"):
+            r = par.add_run(part[2:-2])
+            _font(r, size, True, italic, color)
+        elif part.startswith("`"):
+            r = par.add_run(part[1:-1])
+            _font(r, size - 1, bold, italic, RGBColor(0x1F, 0x38, 0x64), name="Courier New")
+        elif part.startswith("*") and len(part) > 2:
+            r = par.add_run(part[1:-1])
+            _font(r, size, bold, True, color)
+        else:
+            r = par.add_run(part)
+            _font(r, size, bold, italic, color)
+    return par
+
+
+class Doc:
+    def __init__(self, title, short):
+        self.d = Document()
+        self.title = title
+        self.short = short
+        self.tn = 0
+        self.fn = 0
+        self.heads = []
+        st = self.d.styles["Normal"]
+        st.font.name = FONT
+        st.font.size = Pt(11)
+        st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
+        pf = st.paragraph_format
+        pf.space_before = Pt(6)
+        pf.space_after = Pt(6)
+        pf.line_spacing = 1.15
+        for name, size in (("Heading 1", 14), ("Heading 2", 12), ("Heading 3", 11)):
+            h = self.d.styles[name]
+            h.font.name = FONT
+            h.font.size = Pt(size)
+            h.font.bold = True
+            h.font.color.rgb = BLACK
+            h.font.italic = False
+            rpr = h.element.get_or_add_rPr()
+            rf = rpr.find(qn("w:rFonts"))
+            if rf is None:
+                rf = OxmlElement("w:rFonts")
+                rpr.insert(0, rf)
+            for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                rf.set(qn(a), FONT)
+            for a in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+                if rf.get(qn(a)) is not None:
+                    del rf.attrib[qn(a)]
+            h.paragraph_format.space_before = Pt(14 if size == 14 else 10)
+            h.paragraph_format.space_after = Pt(6)
+            h.paragraph_format.keep_with_next = True
+        s = self.d.sections[0]
+        s.page_height = Cm(29.7)
+        s.page_width = Cm(21.0)
+        for side in ("left_margin", "right_margin"):
+            setattr(s, side, Cm(2.3))
+        s.top_margin = Cm(2.2)
+        s.bottom_margin = Cm(2.2)
+        self._border(s)
+        self._footer(s)
+
+    def _border(self, s):
+        sp = s._sectPr
+        pb = OxmlElement("w:pgBorders")
+        pb.set(qn("w:offsetFrom"), "page")
+        for e in ("top", "left", "bottom", "right"):
+            x = OxmlElement("w:" + e)
+            x.set(qn("w:val"), "single")
+            x.set(qn("w:sz"), "18")
+            x.set(qn("w:space"), "24")
+            x.set(qn("w:color"), "1F3864")
+            pb.append(x)
+        sp.append(pb)
+
+    def _footer(self, s):
+        s.different_first_page_header_footer = True
+        p = s.footer.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        r = p.add_run(f"CVere {self.short}  |  Page ")
+        _font(r, 9, color=GREY)
+        add_field(p, "PAGE", 9)
+
+    # ---- cover (Lab 12 style, without the watermark)
+    def cover(self, doc_title, date, rows):
+        d = self.d
+        for t in (
+            "NATIONAL UNIVERSITY OF SCIENCES & TECHNOLOGY",
+            "SCHOOL OF ELECTRICAL ENGINEERING & COMPUTER SCIENCE",
+        ):
+            p = d.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.space_after = Pt(4)
+            r = p.add_run(t)
+            _font(r, 16, color=UNI)
+        p = d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run("Department of Computing")
+        _font(r, 13, color=UNI)
+        p = d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(14)
+        p.paragraph_format.space_after = Pt(14)
+        p.add_run().add_picture(LOGO, width=Inches(1.9))
+        p = d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(2)
+        r = p.add_run("Final Year Design Project (FYDP-I): Mid Defense")
+        _font(r, 13, True)
+        p = d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(4)
+        r = p.add_run(doc_title)
+        _font(r, 20, True, color=NAVY)
+        p = d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(2)
+        r = p.add_run("CVere: Beyond Automation")
+        _font(r, 15, True)
+        p = d.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(16)
+        r = p.add_run("Leveraging Agentic AI to Optimize Talent Acquisition Pipelines")
+        _font(r, 13, italic=True, color=NAVY)
+        t = d.add_table(rows=0, cols=2)
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        borders(t, "FFFFFF", 8)
+        cell_margins(t, 70, 70, 100, 100)
+        for k, v in rows + [("DATE", date)]:
+            c = t.add_row().cells
+            shade(c[0], "4F81BD")
+            shade(c[1], "BDD7EE")
+            for i, (txt) in enumerate((k, v)):
+                c[i].vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                lines = txt.split("\n")
+                p = c[i].paragraphs[0]
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p.paragraph_format.space_after = Pt(0)
+                for j, l in enumerate(lines):
+                    r = p.add_run(l)
+                    _font(r, 11.5, True, color=RGBColor(0xFF, 0xFF, 0xFF) if i == 0 else BLACK)
+                    if j < len(lines) - 1:
+                        r.add_break()
+        set_widths(t, [1.8, 4.0])
+        d.add_page_break()
+
+    def heading(self, text, level=1):
+        h = self.d.add_heading(level=level)
+        r = h.add_run(text)
+        _font(r, {1: 14, 2: 12, 3: 11}[level], True, color=BLACK)
+        self.heads.append((level, text))
+        return h
+
+    def p(self, text, size=11, align=None, after=6, italic=False):
+        par = self.d.add_paragraph()
+        par.paragraph_format.space_before = Pt(6)
+        par.paragraph_format.space_after = Pt(max(after, 6))
+        if align == "c":
+            par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if align == "j":
+            par.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        return rich(par, text, size, italic=italic)
+
+    def bullets(self, items, size=11, numbered=False):
+        for i, it in enumerate(items):
+            par = self.d.add_paragraph(style="List Number" if numbered else "List Bullet")
+            par.paragraph_format.space_before = Pt(4)
+            par.paragraph_format.space_after = Pt(4)
+            par.paragraph_format.line_spacing = 1.15
+            rich(par, it, size)
+
+    def caption(self, kind, text, before=False):
+        par = self.d.add_paragraph()
+        par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        par.paragraph_format.space_after = Pt(4 if before else 10)
+        par.paragraph_format.space_before = Pt(6 if before else 2)
+        if before:
+            par.paragraph_format.keep_with_next = True
+        if kind == "Table":
+            self.tn += 1
+            n = self.tn
+        else:
+            self.fn += 1
+            n = self.fn
+        r = par.add_run(f"{kind} {n}. ")
+        _font(r, 10, True)
+        rich(par, text, 10)
+        return n
+
+    def table(
+        self,
+        header,
+        rows,
+        widths,
+        caption=None,
+        size=9.5,
+        head_fill="1F3864",
+        first_bold=False,
+        align=None,
+        zebra=False,
+    ):
+        if caption:
+            self.caption("Table", caption, before=True)
+        t = self.d.add_table(rows=1, cols=len(header))
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        borders(t)
+        cell_margins(t)
+        t.autofit = False
+        hdr = t.rows[0]
+        repeat_header(hdr)
+        no_split(hdr)
+        for i, h in enumerate(header):
+            c = hdr.cells[i]
+            shade(c, head_fill)
+            par = c.paragraphs[0]
+            par.paragraph_format.space_before = Pt(3)
+            par.paragraph_format.space_after = Pt(3)
+            r = par.add_run(h)
+            _font(r, size, True, color=RGBColor(0xFF, 0xFF, 0xFF))
+        for ri, row in enumerate(rows):
+            cells = t.add_row().cells
+            no_split(t.rows[-1])
+            for i, v in enumerate(row):
+                par = cells[i].paragraphs[0]
+                par.paragraph_format.space_before = Pt(3)
+                par.paragraph_format.space_after = Pt(3)
+                par.paragraph_format.line_spacing = 1.1
+                if align and align[i] == "c":
+                    par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                txt = str(v)
+                color = BLACK
+                if txt.startswith("Pass"):
+                    color = RGBColor(0x1E, 0x6B, 0x34)
+                elif txt in ("Fail", "Open"):
+                    color = RGBColor(0xC0, 0x00, 0x00)
+                lines = txt.split("\n")
+                for j, l in enumerate(lines):
+                    rich(
+                        par,
+                        l,
+                        size,
+                        color=color,
+                        bold=(first_bold and i == 0) or txt.startswith("Pass"),
+                    )
+                    if j < len(lines) - 1:
+                        par.add_run().add_break()
+                if zebra and ri % 2:
+                    shade(cells[i], "F2F2F2")
+        set_widths(t, widths)
+        sp = self.d.add_paragraph()
+        sp.paragraph_format.space_after = Pt(4)
+        return t
+
+    def figure(self, path, caption, width=6.3, max_h=8.0):
+        im = Image.open(path)
+        w, h = im.size
+        import hashlib
+
+        os.makedirs(str(config.BUILD / "figcache"), exist_ok=True)
+        p2 = (
+            str(config.BUILD / "figcache")
+            + "/"
+            + hashlib.md5((path + str(os.path.getmtime(path))).encode()).hexdigest()
+            + ".png"
+        )
+        if not os.path.exists(p2):
+            if w > 2400 or h > 3000:
+                k = min(2400 / w, 3000 / h)
+                im = im.resize((int(w * k), int(h * k)), Image.LANCZOS)
+            bg = Image.new("RGB", im.size, "white")
+            bg.paste(im, mask=im.split()[-1] if im.mode in ("RGBA", "LA") else None)
+            bg.quantize(colors=96, method=Image.Quantize.MEDIANCUT).save(p2, optimize=True)
+        path = p2
+        w, h = Image.open(p2).size
+        wi = width
+        hi = wi * h / w
+        if hi > max_h:
+            wi = max_h * w / h
+        par = self.d.add_paragraph()
+        par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        par.paragraph_format.keep_with_next = True
+        par.paragraph_format.space_after = Pt(2)
+        par.add_run().add_picture(path, width=Inches(wi))
+        self.caption("Figure", caption)
+
+    def page_break(self):
+        self.d.add_page_break()
+
+    def toc_placeholder(self):
+        self.heading_toc = self.d.add_paragraph()
+        r = self.heading_toc.add_run("Contents")
+        _font(r, 14, True)
+        self.toc_par = self.d.add_paragraph()
+        self.d.add_page_break()
+
+    def fill_toc(self, pages):
+        anchor = self.toc_par
+        for lvl, txt in self.heads:
+            if lvl > 2:
+                continue
+            par = OxmlElement("w:p")
+            anchor._p.addnext(par)
+            from docx.text.paragraph import Paragraph
+
+            P = Paragraph(par, anchor._parent)
+            anchor = P
+            P.paragraph_format.space_before = Pt(2 if lvl == 2 else 5)
+            P.paragraph_format.space_after = Pt(2 if lvl == 2 else 3)
+            P.paragraph_format.left_indent = Inches(0.3 * (lvl - 1))
+            P.paragraph_format.tab_stops.add_tab_stop(
+                Inches(6.35), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
+            )
+            r = P.add_run(txt)
+            _font(r, 11 if lvl == 1 else 10.5, lvl == 1)
+            r = P.add_run("\t" + str(pages.get(txt, "")))
+            _font(r, 11 if lvl == 1 else 10.5, lvl == 1)
+
+    def save(self, path):
+        self.d.save(path)
+
+
+def to_pdf(docx_path, outdir):
+    subprocess.run(
+        ["soffice", "--headless", "--convert-to", "pdf", "--outdir", outdir, docx_path],
+        capture_output=True,
+        timeout=300,
+    )
+    return os.path.join(outdir, os.path.basename(docx_path)[:-5] + ".pdf")
+
+
+def build_with_toc(make, out_docx):
+    """make(pages) returns a Doc. Run twice: the second time with the page of each heading."""
+    import pdfplumber
+
+    tmp = str(config.BUILD / "toc")
+    os.makedirs(tmp, exist_ok=True)
+    d = make(None)
+    sum(1 for l, _ in d.heads if l <= 2)
+    fake = {t: "00" for _, t in d.heads}
+    d = make(fake)
+    d.save(tmp + "/pass.docx")
+    pdf = to_pdf(tmp + "/pass.docx", tmp)
+    pages = {}
+    with pdfplumber.open(pdf) as P:
+        texts = [(i + 1, (pg.extract_text() or "")) for i, pg in enumerate(P.pages)]
+    start = 3
+    for lvl, t in d.heads:
+        if lvl > 2:
+            continue
+        for i, tx in texts:
+            if i < start or "....." in tx or "Contents" in tx.split("\n")[0]:
+                continue
+            lines = [l.strip() for l in tx.split("\n")]
+            if t in lines or any(l.startswith(t) and len(l) < len(t) + 3 for l in lines):
+                pages[t] = i
+                start = i
+                break
+    d = make(pages)
+    d.save(out_docx)
+    return pages
