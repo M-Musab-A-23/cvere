@@ -31,7 +31,14 @@ part = [pm[m]["partial"] for m in mods]
 plan = [pm[m]["planned"] for m in mods]
 x = [lab(m) for m in mods]
 ax.bar(x, impl, color=N, label="Implemented")
-ax.bar(x, part, bottom=impl, color=L, edgecolor=N, label="Partial: rule-based baseline, LLM version planned")
+ax.bar(
+    x,
+    part,
+    bottom=impl,
+    color=L,
+    edgecolor=N,
+    label="Partial: rule-based baseline, LLM version planned",
+)
 ax.bar(
     x,
     plan,
@@ -42,7 +49,13 @@ ax.bar(
     label="Planned (FYDP-II)",
 )
 for i, _ in enumerate(mods):
-    ax.text(i, impl[i] + part[i] + plan[i] + 0.2, str(impl[i] + part[i] + plan[i]), ha="center", fontsize=10)
+    ax.text(
+        i,
+        impl[i] + part[i] + plan[i] + 0.2,
+        str(impl[i] + part[i] + plan[i]),
+        ha="center",
+        fontsize=10,
+    )
 ax.set_ylabel("Functional requirements")
 ax.set_ylim(0, 17)
 ax.legend(frameon=False, loc="upper left", fontsize=9.5)
