@@ -57,7 +57,7 @@ def make(pages):
                 "2.0",
                 "17 Dec 2026",
                 "Team",
-                "After the advisors' review: priorities, stakeholder sources, objectives, use cases and test case links added to every requirement; module key, module summary and counts; constraints table; literature review moved into this document. Every FR now has a status: rule-based baselines (FR-14, FR-15, FR-20, FR-24 to FR-35) are Partial and not counted as done",
+                "After the advisors' review: priorities, stakeholder sources, objectives, use cases and test case links added to every requirement; module key, module summary and counts; constraints table; literature review moved into this document. Every FR now has a status: rule-based baselines (FR-14, FR-15, FR-20, FR-24 to FR-35) are Partial and not counted as done; v1.0 to v2.0 comparison; clickable contents",
             ],
         ],
         [0.6, 1.0, 1.3, 3.6],
@@ -220,8 +220,8 @@ def make(pages):
     d.p(
         "CVere is a self-contained web application: a React frontend, a FastAPI backend with background workers, a database and a local model server (Ollama). The only outside services are the public sources used to verify credentials, and only in online verification mode."
     )
-    d.figure(
-        DIAG + "context.png", "System context: users, CVere and the systems it uses", width=6.3
+    d.figures_landscape(
+        [(DIAG + "context.png", "System context: users, CVere and the systems it uses")]
     )
     d.heading("2.2 Modules", 2)
     pm = stats.per_module()
@@ -258,7 +258,17 @@ def make(pages):
         ]
     )
     d.table(
-        ["ID", "Module", "Owner", "FR", "NFR", "Must / Should / Could", "Done", "Partial", "Planned"],
+        [
+            "ID",
+            "Module",
+            "Owner",
+            "FR",
+            "NFR",
+            "Must / Should / Could",
+            "Done",
+            "Partial",
+            "Planned",
+        ],
         rows,
         [0.8, 1.75, 1.3, 0.4, 0.45, 0.75, 0.5, 0.55, 0.6],
         "Modules, owners, requirement counts and FR status at the Mid Defense",
@@ -273,7 +283,9 @@ def make(pages):
     rows = []
     for mid, name, *_ in meta.MODULES:
         a, b = v1[mid], pm[mid]["fr"]
-        rows.append([mid, name, str(a), str(b), f"+{b - a}" if b > a else "-", str(pm[mid]["impl"])])
+        rows.append(
+            [mid, name, str(a), str(b), f"+{b - a}" if b > a else "-", str(pm[mid]["impl"])]
+        )
     rows.append(["", "Total FR", "75", str(tot["fr"]), f"+{tot['fr'] - 75}", str(tot["impl"])])
     rows.append(["", "Total NFR", "32", "33", "+1", "33"])
     d.table(
@@ -466,7 +478,7 @@ def make(pages):
         ],
         [1.3, 0.65, 0.65, 0.65, 0.65, 0.7, 0.7, 0.7],
         "Requirements by type, priority and status",
-        align="lcccccc",
+        align="lccccccc",
         first_bold=True,
     )
     # ---------- 4 FR
