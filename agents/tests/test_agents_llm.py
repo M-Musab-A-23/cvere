@@ -16,6 +16,30 @@ from agents.tests.test_jd_parser import _valid_llm_payload
 from backend.app.config import settings as backend_settings
 from evaluation.m2 import eval_jd_parser
 
+REMOTE_ENV_LINES = (
+    "LLM_BASE_URL=http://10.202.37.250:11434",
+    "LLM_MODEL=qwen35-4b:latest",
+    "LLM_THINK=false",
+    "LLM_MAX_TOKENS=3072",
+    "LLM_TIMEOUT=240",
+)
+
+
+@pytest.fixture
+def remote_agents_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point `agents.llm` at a temporary agents/.env for a remote Ollama server.
+
+    The tests that use it used to read the developer's own agents/.env, so they failed on a
+    clean checkout and in CI. The file and the cleared LLM_* variables make them independent
+    of the machine.
+    """
+    for key in ("LLM_BASE_URL", "LLM_MODEL", "LLM_THINK", "LLM_MAX_TOKENS", "LLM_TIMEOUT"):
+        monkeypatch.delenv(key, raising=False)
+    env_file = tmp_path / "agents.env"
+    env_file.write_text("\n".join(REMOTE_ENV_LINES), encoding="utf-8")
+    monkeypatch.setattr(agents_llm, "AGENTS_ENV_PATH", env_file)
+    return env_file
+
 
 def test_load_config_reads_agents_env_without_mutating_env_or_backend_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -81,7 +105,7 @@ def test_load_config_falls_back_to_env_and_defaults(
     assert from_env.think is True
 
 
-def test_real_agents_env_config_targets_remote_ollama():
+def test_real_agents_env_config_targets_remote_ollama(remote_agents_env: Path):
     cfg = agents_llm.get_config()
     assert cfg.base_url.startswith("http://")
     assert cfg.base_url.endswith(":11434")
@@ -92,7 +116,9 @@ def test_real_agents_env_config_targets_remote_ollama():
     assert cfg.timeout >= 180.0
 
 
-def test_generate_json_sends_think_false_and_retries_5xx(monkeypatch: pytest.MonkeyPatch):
+def test_generate_json_sends_think_false_and_retries_5xx(
+    monkeypatch: pytest.MonkeyPatch, remote_agents_env: Path
+):
     calls: list[dict] = []
     expected_base = agents_llm.get_config().base_url
 
@@ -200,7 +226,7 @@ def test_eval_jd_parser_fallback_and_limit_subsetting():
 
 
 def test_eval_jd_parser_ollama_mode_wires_agents_env_and_restores_parser(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, remote_agents_env: Path
 ):
     captured_payloads: list[dict] = []
     orig_generate = parser_mod.llm.generate_json
