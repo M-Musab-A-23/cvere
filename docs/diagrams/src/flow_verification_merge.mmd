@@ -1,5 +1,5 @@
 flowchart LR
-    A[CV-only verdict] --> M{merge}
+    A[CV-only verdict] --> M{{"merge"}}
     R1[verifier results] --> B[best_result: contradicted over supported over partly over unverifiable, then confidence] --> M
     M -->|external contradicted| X[contradicted]
     M -->|external supported| S[supported, external]

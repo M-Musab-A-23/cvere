@@ -3,25 +3,25 @@ flowchart LR
         direction TB
         In["Input: title, description, requirements, source"] --> S1["Stage 1: receive_job_description (strip boilerplate)"]
         S1 --> S2["Stage 2: parse_job_description (LLM + fallback)"]
-        S2 --> SparseQ{"RUBRIC_SPARSE_GATE_ENABLED?"}
+        S2 --> SparseQ{{"RUBRIC_SPARSE_GATE_ENABLED?"}}
         SparseQ -- "true" --> Sparse["Phase 3: assess_sparsity"]
     end
 
     subgraph Synth["2. Stage 3B Synthesis"]
         direction TB
-        ModeQ{"RUBRIC_MODE?"} -- "single" --> Single["Single-shot LLM (_from_model)"]
+        ModeQ{{"RUBRIC_MODE?"}} -- "single" --> Single["Single-shot LLM (_from_model)"]
         ModeQ -- "per_dimension" --> PerDim["Skeleton + per-slot LLM"]
-        Single --> SynthOK{"Draft OK?"}
+        Single --> SynthOK{{"Draft OK?"}}
         PerDim --> SynthOK
         SynthOK -- "None" --> FB["fallback_rubric"]
     end
 
     subgraph Finalize["3. Guardrails, Critic & Lint"]
         direction TB
-        G1["Pre-Critic Guardrails (notes, soft-skills, must-have cap)"] --> CriticQ{"RUBRIC_CRITIC_ENABLED?"}
+        G1["Pre-Critic Guardrails (notes, soft-skills, must-have cap)"] --> CriticQ{{"RUBRIC_CRITIC_ENABLED?"}}
         CriticQ -- "true" --> Critic["Phase 2: run_critic_loop"]
         Critic --> G2["Post-Critic Guardrails"]
-        CriticQ -- "false" --> MergeSparse{"is_sparse?"}
+        CriticQ -- "false" --> MergeSparse{{"is_sparse?"}}
         G2 --> MergeSparse
         MergeSparse -- "true" --> AttachSparse["Attach clarifications + sparse warnings"]
         MergeSparse -- "false" --> Lint["Stage 3A: lint_posting + apply_lint"]

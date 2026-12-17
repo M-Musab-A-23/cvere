@@ -1,5 +1,5 @@
 flowchart TB
-  U["Upload: PDF, Word or PNG/JPEG<br/>at most 5 MB"] --> T{"Type read<br/>from the bytes"}
+  U["Upload: PDF, Word or PNG/JPEG<br/>at most 5 MB"] --> T{{"Type read<br/>from the bytes"}}
   T -->|PDF| PS["pdf_safety: scripts, launch<br/>actions, embedded files, pages"]
   T -->|Word| DS["docx_safety: macros, remote<br/>templates, zip bomb"]
   T -->|Image| IM["image_cv: re-encode without<br/>metadata to a 1 page PDF<br/>(needs OCR, else 422)"]
