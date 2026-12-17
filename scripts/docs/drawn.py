@@ -380,7 +380,8 @@ box(
     head=True,
     fs=8.6,
 )
-tot_fr = sum(v["fr"] for k, v in pm.items() if k != "Orchestration")
+tot_fr = sum(v["impl"] for v in pm.values())
+tot_part = sum(v["partial"] for v in pm.values())
 box(
     ax,
     12.3,
@@ -388,7 +389,7 @@ box(
     3.2,
     1.55,
     "Totals (MVS)",
-    f"{tot_fr} FR implemented, all passed\n33 NFR verified\n{sum(1 for t in tc.TCS if t['result'] != 'Planned')} test cases executed\n3,091 automated tests",
+    f"{tot_fr} FR done, {tot_part} partial\n(rule-based baseline)\n33 NFR verified\n{sum(1 for t in tc.TCS if t['result'] != 'Planned')} test cases executed\n3,091 automated tests",
     fill="white",
     head=True,
     fs=8.6,

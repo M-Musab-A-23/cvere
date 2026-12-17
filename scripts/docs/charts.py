@@ -27,25 +27,31 @@ def lab(m):
 # 1 FR per module
 f, ax = plt.subplots(figsize=(9, 3.6))
 impl = [pm[m]["impl"] for m in mods]
+part = [pm[m]["partial"] for m in mods]
 plan = [pm[m]["planned"] for m in mods]
-b1 = ax.bar([lab(m) for m in mods], impl, color=N, label="Implemented (MVS)")
-b2 = ax.bar(
-    [lab(m) for m in mods],
+x = [lab(m) for m in mods]
+ax.bar(x, impl, color=N, label="Implemented")
+ax.bar(x, part, bottom=impl, color=L, edgecolor=N, label="Partial: rule-based baseline, LLM version planned")
+ax.bar(
+    x,
     plan,
-    bottom=impl,
+    bottom=[a + b for a, b in zip(impl, part, strict=True)],
     color=P,
     edgecolor=N,
     hatch="//",
     label="Planned (FYDP-II)",
 )
-for i, m in enumerate(mods):
-    ax.text(i, impl[i] + plan[i] + 0.2, str(impl[i] + plan[i]), ha="center", fontsize=10)
+for i, _ in enumerate(mods):
+    ax.text(i, impl[i] + part[i] + plan[i] + 0.2, str(impl[i] + part[i] + plan[i]), ha="center", fontsize=10)
 ax.set_ylabel("Functional requirements")
-ax.set_ylim(0, 15)
-ax.legend(frameon=False, loc="upper left")
+ax.set_ylim(0, 17)
+ax.legend(frameon=False, loc="upper left", fontsize=9.5)
 ax.spines[["top", "right"]].set_visible(False)
 ax.set_title(
-    "Functional requirements per module (96 in total, 88 implemented)", fontsize=12, color=N
+    f"Functional requirements per module ({sum(impl) + sum(part) + sum(plan)} in total: "
+    f"{sum(impl)} implemented, {sum(part)} partial, {sum(plan)} planned)",
+    fontsize=12,
+    color=N,
 )
 f.tight_layout()
 f.savefig(OUT + "chart_fr_per_module.png", dpi=200)

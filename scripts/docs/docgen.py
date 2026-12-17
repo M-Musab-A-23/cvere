@@ -361,7 +361,9 @@ class Doc:
                     par.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 txt = str(v)
                 color = BLACK
-                if txt.startswith("Pass"):
+                if txt == "Pass (baseline)" or txt == "Partial":
+                    color = RGBColor(0x9C, 0x57, 0x00)
+                elif txt.startswith("Pass"):
                     color = RGBColor(0x1E, 0x6B, 0x34)
                 elif txt in ("Fail", "Open"):
                     color = RGBColor(0xC0, 0x00, 0x00)
@@ -372,7 +374,7 @@ class Doc:
                         l,
                         size,
                         color=color,
-                        bold=(first_bold and i == 0) or txt.startswith("Pass"),
+                        bold=(first_bold and i == 0) or txt.startswith("Pass") or txt == "Partial",
                     )
                     if j < len(lines) - 1:
                         par.add_run().add_break()

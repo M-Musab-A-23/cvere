@@ -131,6 +131,8 @@ def result(r):
         )
     if any(t["status"] == "failed" for t in ts):
         return "Fail"
+    if r["status"].lower().startswith("partial"):
+        return "Pass (baseline)"
     return "Pass"
 
 

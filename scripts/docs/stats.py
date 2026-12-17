@@ -22,6 +22,7 @@ def per_module():
         refs = {t["ref"] for r in frs for t in r.get("tests", [])}
         [t["status"] for r in frs for t in r.get("tests", [])]
         impl = [r for r in frs if r["status"].lower().startswith("impl")]
+        part = [r for r in frs if r["status"].lower().startswith("partial")]
         tcs = len(frs)
         tc_pass = sum(
             1
@@ -31,7 +32,8 @@ def per_module():
         out[mid] = dict(
             fr=len(frs),
             impl=len(impl),
-            planned=len(frs) - len(impl),
+            partial=len(part),
+            planned=len(frs) - len(impl) - len(part),
             tests=len(refs),
             tc=tcs,
             tc_pass=tc_pass,
@@ -44,3 +46,31 @@ if __name__ == "__main__":
     for k, v in per_module().items():
         print(k, {a: b for a, b in v.items() if a != "ids"})
     print(sum(v["fr"] for v in per_module().values()), len(FR), len(NFR))
+
+
+def totals():
+    """Functional requirement counts by status: implemented, partial, planned."""
+    pm = per_module().values()
+    return {k: sum(v[k] for v in pm) for k in ("fr", "impl", "partial", "planned")}
+
+
+def nfr_by_module():
+    """NFR ids per module, from the module table of docs/traceability.md."""
+    import re
+
+    tr = open(str(config.ROOT / "docs" / "traceability.md")).read()
+    sec = tr.split("## 2. Requirements by module")[1].split("## 3.")[0]
+    out = {}
+    for line in sec.split("\n"):
+        m = re.match(r"\| (M\d+|Platform) \| (.*) \|$", line)
+        if m:
+            out[m.group(1)] = re.findall(r"NFR-\d+", m.group(2))
+    return out
+
+
+def v1_by_module():
+    """FR count per module in SRS version 1.0 (FR-01 to FR-75)."""
+    return {
+        mid: sum(1 for r in FR if mod_of(r) == mid and int(r["id"][3:]) <= 75)
+        for mid, *_ in meta.MODULES
+    }

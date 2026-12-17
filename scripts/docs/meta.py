@@ -627,3 +627,39 @@ NTITLE = {
     "NFR-32": "Runs on the 8 GB reference laptop offline",
     "NFR-33": "Optional M2 extensions bounded",
 }
+
+# What each module does, for the module key at the start of the SRS
+MODULE_DESC = {
+    "M1": "Creates and publishes jobs; careers site and the application form",
+    "M2": "Drafts a weighted, role-specific rubric from the posting with the local model",
+    "M3": "Checks the uploaded CV for unsafe content and parses it into a profile with links",
+    "M4": "Section agents score each rubric dimension from blinded CV claims, with citations",
+    "M5": "Checks claims against public sources (GitHub, Crossref, arXiv, certificate pages)",
+    "M6": "Ranks candidates with uncertainty bands, tiers and a suggested shortlist",
+    "M7": "Interview stages, slot booking, interview kits and independent scorecards",
+    "M8": "Decision packet, four-eyes offer approval, offer letter, feedback and review requests",
+    "M9": "Selection rates by group, impact ratios and counterfactual fairness checks",
+    "M10": "Login, roles, dashboard, pipeline board, candidate page, notes and activity log",
+    "Platform": "Shared background job queue that runs the slow work of M2 to M8; no hiring logic",
+    "Orchestration": "Planned: a supervisor that creates the agents and tools each candidate needs",
+}
+
+# Requirements whose rule-based or formula-based baseline works and is tested, but whose
+# LLM-driven version is not built: (what runs today, the LLM-driven target in FYDP-II)
+PARTIAL = {
+    "FR-14": ("Claims cut from the parsed profile by fixed code rules", "Section agents extract claims with the model, each tied to its CV passage"),
+    "FR-15": ("First verdict from one fixed rule table", "The model judges each claim against the CV; the table stays only as the fallback"),
+    "FR-20": ("Hybrid evidence features counted by code", "Evidence features read by the model from the cited claims"),
+    "FR-24": ("Fixed verification modes and a fixed list of verifiers", "Supervisor plans which checks each claim needs (FR-89)"),
+    "FR-25": ("Hard-coded verifiers: GitHub, Crossref, arXiv, certificate pages", "Tool registry and generic workers created per claim (FR-90 to FR-92)"),
+    "FR-26": ("Each verifier returns unverifiable by a fixed rule", "Validator agent decides with the cited source (FR-93); the rule is kept"),
+    "FR-27": ("Verdicts merged by a fixed table", "Evidence validator merges cited results (FR-93)"),
+    "FR-28": ("Fixed confidence values for outside support", "Confidence set by the validator from the evidence found"),
+    "FR-29": ("Fixed order: parse, verify, assess", "Supervisor replans within limits (FR-94)"),
+    "FR-30": ("Uncertainty band from a fixed formula", "Band also reflects agreement between agent judgements"),
+    "FR-31": ("Tiers from fixed thresholds", "Thresholds applied after LLM re-ranking"),
+    "FR-32": ("Ties from overlapping bands", "The model compares tied candidates pairwise on cited evidence"),
+    "FR-33": ("Weights perturbed 50 times", "Kept as the robustness check of the LLM ranking"),
+    "FR-34": ("Explanation filled into a template", "The model writes the explanation, citing evidence"),
+    "FR-35": ("Shortlist suggested by a fixed rule", "LLM-assisted shortlist; the recruiter still decides"),
+}

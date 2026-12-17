@@ -280,6 +280,10 @@ def make(pages):
         "Components mapped to requirements and code",
         size=8.5,
     )
+    d.p(
+        "**Implementation status.** M4 claim extraction and its first verdict table (FR-14, FR-15, FR-20), the M5 verifiers (FR-24 to FR-29) and the M6 scoring and ranking steps (FR-30 to FR-35) run as rule-based or formula-based baselines in the MVS. Their tests pass, but the SRS counts them as Partial, not done: the LLM-driven versions are part of the orchestration design in Section 10 and of FYDP-II.",
+        size=10.5,
+    )
     d.heading("2.4 Module dependencies (generated from the code)", 2)
     d.figure(
         DIAG + "module_dependencies.png",

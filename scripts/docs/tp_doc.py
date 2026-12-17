@@ -70,7 +70,7 @@ def make(pages):
             [
                 "TO-1",
                 "Show that every implemented requirement is met",
-                "Every test case of the 88 implemented FRs and 33 NFRs passes",
+                f"Every test case of the {stats.totals()['impl']} done FRs, of the rule-based baselines of the {stats.totals()['partial']} partial FRs and of the 33 NFRs passes",
             ],
             [
                 "TO-2",
@@ -130,7 +130,7 @@ def make(pages):
     d.table(
         ["Measure", "Value"],
         [
-            ["Requirements", "96 FR (88 implemented, 8 planned) and 33 NFR"],
+            ["Requirements", f"96 FR ({stats.totals()['impl']} done, {stats.totals()['partial']} partial: rule-based baseline only, {stats.totals()['planned']} planned) and 33 NFR"],
             ["Use cases", "23 (22 implemented, 1 planned)"],
             [
                 "Test cases",
@@ -170,6 +170,7 @@ def make(pages):
                 owner.replace("Muhammad ", "M. "),
                 str(v["fr"]),
                 str(v["impl"]),
+                str(v["partial"]) if v["partial"] else "-",
                 str(ucs),
                 str(len(g)),
                 str(len(ex)),
@@ -179,8 +180,8 @@ def make(pages):
             ]
         )
         for k, x in zip(
-            ["fr", "impl", "tc", "ex", "ps", "f", "at"],
-            [v["fr"], v["impl"], len(g), len(ex), len(ps), len(ex) - len(ps), v["tests"]],
+            ["fr", "impl", "part", "tc", "ex", "ps", "f", "at"],
+            [v["fr"], v["impl"], v["partial"], len(g), len(ex), len(ps), len(ex) - len(ps), v["tests"]],
             strict=False,
         ):
             tot[k] += x
@@ -190,6 +191,7 @@ def make(pages):
             "",
             str(tot["fr"]),
             str(tot["impl"]),
+            str(tot["part"]),
             "23",
             str(tot["tc"]),
             str(tot["ex"]),
@@ -199,16 +201,16 @@ def make(pages):
         ]
     )
     d.table(
-        ["Module", "Owner", "FR", "Done", "UC", "TCs", "Run", "Pass", "Fail", "Auto tests"],
+        ["Module", "Owner", "FR", "Done", "Partial", "UC", "TCs", "Run", "Pass", "Fail", "Auto tests"],
         rows,
-        [0.85, 1.35, 0.4, 0.45, 0.4, 0.45, 0.45, 0.45, 0.4, 0.75],
+        [0.85, 1.25, 0.38, 0.45, 0.52, 0.38, 0.45, 0.42, 0.45, 0.38, 0.6],
         "Functional requirements, use cases and test cases by module",
         size=8.5,
-        align="llcccccccc",
+        align="llccccccccc",
         first_bold=True,
     )
     d.p(
-        "Auto tests: distinct automated test functions referenced by the module's requirements in the traceability matrix; a test can verify several requirements.",
+        "Auto tests: distinct automated test functions referenced by the module's requirements in the traceability matrix; a test can verify several requirements. Partial: requirements whose rule-based baseline passes its test cases (marked Pass (baseline)) but whose LLM-driven version is not built, so they are not counted as done (SRS Section 4.0).",
         size=9,
     )
     d.figure(DIAG + "chart_tc_per_module.png", "Functional test cases per module", width=6.0)

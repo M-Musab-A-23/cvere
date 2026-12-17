@@ -5,6 +5,11 @@ from common import *
 from docgen import DIAG, Doc, build_with_toc
 
 
+def status_word(status):
+    s = status.lower()
+    return "Done" if s.startswith("impl") else ("Partial" if s.startswith("partial") else "Planned")
+
+
 def make(pages):
     d = Doc("Software Requirements Specification", "SRS")
     d.cover(
@@ -52,7 +57,7 @@ def make(pages):
                 "2.0",
                 "17 Dec 2026",
                 "Team",
-                "After the advisors' review: priorities, stakeholder sources, objectives, use cases and test case links added to every requirement; module summary and counts; constraints table; literature review moved into this document",
+                "After the advisors' review: priorities, stakeholder sources, objectives, use cases and test case links added to every requirement; module key, module summary and counts; constraints table; literature review moved into this document. Every FR now has a status: rule-based baselines (FR-14, FR-15, FR-20, FR-24 to FR-35) are Partial and not counted as done",
             ],
         ],
         [0.6, 1.0, 1.3, 3.6],
@@ -115,6 +120,22 @@ def make(pages):
         ],
         [1.3, 4.4, 0.9],
         "Pipeline stages in scope",
+    )
+    d.p(
+        "The modules are referred to by their codes (M1 to M10, Platform, Orchestration) in the rest of this document, the SDS and the Test Plan:",
+        size=10.5,
+    )
+    d.table(
+        ["Code", "Module", "What it does", "Stage"],
+        [[mid, name, meta.MODULE_DESC[mid], stage] for mid, name, _, stage in meta.MODULES],
+        [0.95, 1.85, 3.25, 0.55],
+        "Module key: what M1 to M10, Platform and Orchestration stand for",
+        align="cllc",
+        first_bold=True,
+    )
+    d.p(
+        "**Why Platform is a module of its own:** the job queue does not belong to one stage. M2 to M8 hand their slow work to it (parsing, rubric generation, verification, assessment, ranking, interview kits and offer expiry), and it calls them back; it holds no hiring logic. Making it a shared module keeps retries, timeouts and restart recovery in one place (FR-73 to FR-75) instead of repeating them in every module.",
+        size=10.5,
     )
     d.p(
         "**Out of scope:** sending email (the system produces the text and links), integration with other applicant tracking systems, payroll and onboarding, and any automatic rejection of a candidate.",
@@ -204,6 +225,8 @@ def make(pages):
     )
     d.heading("2.2 Modules", 2)
     pm = stats.per_module()
+    nfr_mod = stats.nfr_by_module()
+    tot = stats.totals()
     rows = []
     for mid, name, owner, stage in meta.MODULES:
         v = pm[mid]
@@ -212,21 +235,58 @@ def make(pages):
             [
                 mid,
                 name,
-                stage,
                 owner,
                 str(v["fr"]),
+                str(len(nfr_mod.get(mid, []))),
                 f"{pr['M']} / {pr['S']} / {pr['C']}",
-                "Planned" if v["impl"] == 0 else f"{v['impl']} of {v['fr']} done",
+                str(v["impl"]),
+                str(v["partial"]) if v["partial"] else "-",
+                str(v["planned"]) if v["planned"] else "-",
             ]
         )
-    rows.append(["", "Total", "", "", str(len(meta.FRMETA)), "", "88 of 96 done"])
+    rows.append(
+        [
+            "",
+            "Total",
+            "",
+            str(tot["fr"]),
+            "33",
+            "",
+            str(tot["impl"]),
+            str(tot["partial"]),
+            str(tot["planned"]),
+        ]
+    )
     d.table(
-        ["ID", "Module", "Stage", "Owner", "FR", "Must / Should / Could", "MVS status"],
+        ["ID", "Module", "Owner", "FR", "NFR", "Must / Should / Could", "Done", "Partial", "Planned"],
         rows,
-        [0.75, 2.05, 0.5, 1.35, 0.4, 0.85, 0.8],
-        "Modules, owners, functional requirements and their status at the Mid Defense",
-        align="cllcccc",
+        [0.8, 1.75, 1.3, 0.4, 0.45, 0.75, 0.5, 0.55, 0.6],
+        "Modules, owners, requirement counts and FR status at the Mid Defense",
+        align="cllcccccc",
         first_bold=True,
+    )
+    d.p(
+        f"**Done** counts only requirements that work as specified. **Partial** requirements have a tested rule-based or formula-based baseline, but the LLM-driven version the project aims for is not built, so they are not counted as complete (Section 4.0). An NFR can apply to several modules, so the NFR column adds up to more than 33. In total {tot['impl']} of {tot['fr']} FRs are done, {tot['partial']} are partial and {tot['planned']} are planned; all 33 NFRs are verified.",
+        size=10,
+    )
+    v1 = stats.v1_by_module()
+    rows = []
+    for mid, name, *_ in meta.MODULES:
+        a, b = v1[mid], pm[mid]["fr"]
+        rows.append([mid, name, str(a), str(b), f"+{b - a}" if b > a else "-", str(pm[mid]["impl"])])
+    rows.append(["", "Total FR", "75", str(tot["fr"]), f"+{tot['fr'] - 75}", str(tot["impl"])])
+    rows.append(["", "Total NFR", "32", "33", "+1", "33"])
+    d.table(
+        ["ID", "Module", "FR in v1.0", "FR in v2.0", "Change", "Done in v2.0"],
+        rows,
+        [0.9, 2.6, 0.8, 0.8, 0.7, 0.85],
+        "Requirements in SRS version 1.0 (5 Nov 2026) and version 2.0 (this document)",
+        align="clcccc",
+        first_bold=True,
+    )
+    d.p(
+        f"Version 1.0 had 75 FRs and 32 NFRs and counted every FR as implemented. Version 2.0 adds the Word and image CV and CV security requirements (M1 and M3, FR-76 to FR-83), the M2 receiver, parser, bounded hybrid and trace (FR-84 to FR-88, NFR-33) and the planned orchestration (FR-89 to FR-96). It also stops counting rule-based baselines as done: {tot['partial']} FRs of M4, M5 and M6 that version 1.0 counted as implemented are now Partial. So the requirements grew from 75 to {tot['fr']} FRs while the number done went from 75 to {tot['impl']}.",
+        size=10,
     )
     d.p(
         "Owners designed their modules; the first implementation of the whole pipeline was written by Muhammad Musab Abdullah so that it ran end to end early, and each owner is now improving their modules (for example the M2 hybrid generator by Abdul Manan and the M3 security layer by Abdul Rehman).",
@@ -360,7 +420,7 @@ def make(pages):
         "Sources of the requirements",
     )
     d.p(
-        "**Validation.** Requirements were reviewed with the advisors at each milestone, each has a measurable acceptance criterion (turned into test cases in the Test Plan), and 117 of the 121 implemented requirements are checked by automated tests that run on every change; the other 4 by inspection, demonstration or evaluation.",
+        "**Validation.** Requirements were reviewed with the advisors at each milestone, each has a measurable acceptance criterion (turned into test cases in the Test Plan), and 117 of the 121 requirements of the MVS (88 FRs, of which 15 are partial, and 33 NFRs) are checked by automated tests that run on every change; the other 4 by inspection, demonstration or evaluation.",
         size=10.5,
     )
     d.heading("3.2 Prioritisation", 2)
@@ -371,7 +431,7 @@ def make(pages):
     fr_pr = collections.Counter(v[0] for v in meta.FRMETA.values())
     nf_pr = collections.Counter(meta.NFRPRI.values())
     d.table(
-        ["Type", "Total", "Must", "Should", "Could", "Implemented", "Planned"],
+        ["Type", "Total", "Must", "Should", "Could", "Done", "Partial", "Planned"],
         [
             [
                 "Functional",
@@ -379,8 +439,9 @@ def make(pages):
                 str(fr_pr["M"]),
                 str(fr_pr["S"]),
                 str(fr_pr["C"]),
-                "88",
-                "8",
+                str(stats.totals()["impl"]),
+                str(stats.totals()["partial"]),
+                str(stats.totals()["planned"]),
             ],
             [
                 "Non-functional",
@@ -390,6 +451,7 @@ def make(pages):
                 str(nf_pr.get("C", 0)),
                 "33",
                 "0",
+                "0",
             ],
             [
                 "Total",
@@ -397,11 +459,12 @@ def make(pages):
                 str(fr_pr["M"] + nf_pr["M"]),
                 str(fr_pr["S"] + nf_pr["S"]),
                 str(fr_pr["C"] + nf_pr.get("C", 0)),
-                "121",
-                "8",
+                str(stats.totals()["impl"] + 33),
+                str(stats.totals()["partial"]),
+                str(stats.totals()["planned"]),
             ],
         ],
-        [1.3, 0.8, 0.75, 0.75, 0.75, 1.05, 0.85],
+        [1.3, 0.65, 0.65, 0.65, 0.65, 0.7, 0.7, 0.7],
         "Requirements by type, priority and status",
         align="lcccccc",
         first_bold=True,
@@ -409,8 +472,26 @@ def make(pages):
     # ---------- 4 FR
     d.heading("4. Functional requirements")
     d.p(
-        "Grouped by module. **Pri.**: M = Must, S = Should, C = Could. **TC**: the test cases in the Test Plan that verify the requirement; their acceptance conditions are listed there.",
+        "Grouped by module. **Pri.**: M = Must, S = Should, C = Could. **TC**: the test cases in the Test Plan that verify the requirement; their acceptance conditions are listed there. **Status**: Done, Partial or Planned, as defined in Section 4.0.",
         size=10,
+    )
+    d.heading("4.0 Requirement status: what counts as done", 2)
+    d.bullets(
+        [
+            "**Done:** the requirement works as specified. Where it is an agent task, the agent uses the local model. Deterministic code counts as done only where the requirement itself is deterministic: storage, roles, scheduling, statistics, security checks and guardrails.",
+            "**Partial (rule-based):** a rule-based or formula-based baseline works and its tests pass, but the LLM-driven version the project aims for is not built. Partial requirements are **not counted as complete**.",
+            "**Planned:** specified for FYDP-II, not built (FR-89 to FR-96).",
+        ],
+        size=10.5,
+    )
+    d.table(
+        ["ID", "Module", "What runs today (rule-based)", "LLM-driven version (FYDP-II)"],
+        [[k, D[k]["module"], a, b] for k, (a, b) in meta.PARTIAL.items()],
+        [0.55, 0.5, 2.6, 2.95],
+        f"The {len(meta.PARTIAL)} partial requirements and the version that will complete them",
+        size=9,
+        align="ccll",
+        first_bold=True,
     )
     for mid, name, owner, stage in meta.MODULES:
         ids = fr_ids(mid)
@@ -426,16 +507,17 @@ def make(pages):
                 meta.FRMETA[k][2],
                 UC_OF.get(k, ""),
                 tc_range(k),
+                status_word(D[k]["status"]),
             ]
             for k in ids
         ]
         d.table(
-            ["ID", "Requirement", "Pri.", "Source", "Obj.", "UC", "TC"],
+            ["ID", "Requirement", "Pri.", "Source", "Obj.", "UC", "TC", "Status"],
             rows,
-            [0.5, 3.35, 0.35, 0.85, 0.5, 0.5, 0.75],
+            [0.5, 2.9, 0.35, 0.8, 0.45, 0.45, 0.7, 0.6],
             f"{mid} functional requirements ({len(ids)}){' : planned for FYDP-II' if mid == 'Orchestration' else ''}",
             size=8.5,
-            align="clclccl",
+            align="clclcclc",
             first_bold=True,
         )
     # ---------- 5 NFR
