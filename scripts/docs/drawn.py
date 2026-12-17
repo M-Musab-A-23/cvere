@@ -22,8 +22,9 @@ T = "#14263B"
 OUT = config.DIAG
 
 
-def fig(w, h):
-    f = plt.figure(figsize=(w, h))
+def fig(w, h, k=1.0):
+    """k below 1 draws the same layout on a smaller canvas, so the text is relatively larger."""
+    f = plt.figure(figsize=(w * k, h * k))
     ax = f.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, w)
     ax.set_ylim(0, h)
@@ -134,190 +135,161 @@ def save(f, name):
 
 
 # ---------- architecture ----------
-W, H = 16, 12.2
+# Drawn at 11 x 8.2 inches so that it prints near full size on a landscape page: small canvas,
+# large type. The cross-cutting concerns are a table in the SDS, next to this figure.
+W, H = 11.0, 8.2
 f, ax = fig(W, H)
-ax.text(
-    W / 2,
-    H - 0.25,
-    "CVere system architecture: layered, with an asynchronous agent pipeline",
-    ha="center",
-    va="top",
-    fontsize=15,
-    fontweight="bold",
-    color=N,
-)
-# users
-y = 10.6
-band(ax, 0.3, y, 11.2, 1.0, "Users (web browser)", fill="white")
-box(ax, 2.2, y + 0.1, 3.2, 0.62, "Candidate", "no account: secret status link", fs=9)
-box(ax, 6.6, y + 0.1, 4.4, 0.62, "Staff", "Recruiter, Interviewer, Admin (roles)", fs=9)
-# presentation
-y = 9.0
-band(ax, 0.3, y, 11.2, 1.35, "Presentation layer: React + TypeScript single page app")
-box(
-    ax,
-    1.2,
-    y + 0.12,
-    4.9,
-    0.88,
+FS = 9.2  # body text
+
+
+def lbox(x, y, w, h, title, body="", fill="white", head=False):
+    box(ax, x, y, w, h, title, body, fill=fill, head=head, fs=FS)
+
+
+def elabel(x, y, text, ha="left"):
+    ax.text(
+        x,
+        y,
+        text,
+        fontsize=9,
+        color=N,
+        ha=ha,
+        va="center",
+        style="italic",
+        bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"),
+    )
+
+
+LW = 7.55  # width of the layered stack
+band(ax, 0.1, 7.05, LW, 1.05, "Users (web browser)")
+lbox(1.0, 7.12, 2.6, 0.62, "Candidate", "no account: secret status link")
+lbox(4.2, 7.12, 3.1, 0.62, "Staff", "Recruiter, Interviewer, Admin (roles)")
+band(ax, 0.1, 5.55, LW, 1.35, "Presentation: React + TypeScript single page app")
+lbox(
+    0.25,
+    5.63,
+    3.55,
+    0.92,
     "Careers site and status page",
-    "open jobs, apply form, interview booking,\noffer answer, feedback, self-identification",
-    fs=8.8,
+    "open jobs, apply, book interview,\nanswer offer, feedback, self-identification",
 )
-box(
-    ax,
-    6.4,
-    y + 0.12,
-    4.9,
-    0.88,
+lbox(
+    3.95,
+    5.63,
+    3.55,
+    0.92,
     "Recruiter workspace",
-    "dashboard, pipeline board, candidate page, jobs,\nrubric editor, ranking, interviews, admin pages",
-    fs=8.8,
+    "dashboard, pipeline board, candidate page,\njobs, rubric editor, ranking, interviews, admin",
 )
-# api
-y = 7.45
-band(ax, 0.3, y, 11.2, 1.3, "API layer: FastAPI (HTTPS, JSON)")
-box(
-    ax,
-    1.2,
-    y + 0.12,
-    4.9,
-    0.82,
+band(ax, 0.1, 4.05, LW, 1.35, "API: FastAPI (HTTPS, JSON)")
+lbox(
+    0.25,
+    4.13,
+    3.55,
+    0.92,
     "27 routers",
-    "REST endpoints, Pydantic validation,\nqueued work answered with 202",
-    fs=8.8,
+    "REST endpoints, Pydantic validation,\nslow work answered 202 and queued",
 )
-box(
-    ax,
-    6.4,
-    y + 0.12,
-    4.9,
-    0.82,
+lbox(
+    3.95,
+    4.13,
+    3.55,
+    0.92,
     "Security",
     "session cookie and CSRF token, require_role,\nlogin rate limits, security headers",
-    fs=8.8,
 )
-# services
-y = 5.6
-band(ax, 0.3, y, 11.2, 1.6, "Service layer")
-box(
-    ax,
-    0.6,
-    y + 0.12,
-    3.9,
-    1.08,
+band(ax, 0.1, 2.4, LW, 1.5, "Services")
+lbox(
+    0.25,
+    2.48,
+    2.55,
+    1.07,
     "Domain services",
-    "parse, verify, assess, rank,\nshortlist, interviews, scorecards,\ndecisions, offers, feedback, retention",
-    fs=8.6,
+    "parse, verify, assess, rank,\nshortlist, interviews, decisions,\noffers, feedback, retention",
 )
-box(
-    ax,
-    4.7,
-    y + 0.12,
-    3.7,
-    1.08,
+lbox(
+    2.9,
+    2.48,
+    2.6,
+    1.07,
     "Job queue (Platform)",
-    "queue_jobs table, priorities\nmodel lane: parse, rubric, assess, kit\nother lane: verify, rank, expire offers",
-    fs=8.6,
+    "queue_jobs table, priorities;\nmodel lane: parse, rubric, assess, kit;\nother lane: verify, rank, expiry",
 )
-box(
-    ax, 8.6, y + 0.12, 2.7, 1.08, "Audit log", "every state change,\nactor from the session", fs=8.6
-)
-# agents
-y = 2.75
-band(ax, 0.3, y, 11.2, 2.55, "Agent layer: one package per task, blinded input, validated output")
-ag = [
+lbox(5.6, 2.48, 1.9, 1.07, "Audit log", "every state change,\nactor from the session")
+band(ax, 0.1, 0.1, LW, 2.15, "Agents (blinded input, validated output)")
+agents = [
     ("M2 Rubric", "receiver, parser,\ncritic, lint"),
     ("M3 Parsing", "extract, OCR,\nquarantine, links"),
+    ("M4 Section agents", "claims, blinding,\nscoring"),
     ("M5 Verification", "GitHub, Crossref,\narXiv, links"),
-    ("M4 Section agents", "claims, blinding,\nhybrid scoring"),
     ("M6 Ranking", "bands, tiers,\nshortlist"),
     ("M7 Interview kit", "questions from\nblinded input"),
     ("M8 Decision", "packet, combined\nlevels, brief"),
     ("M9 Fairness", "selection rates,\nimpact ratio, Fisher"),
 ]
-for i, (t, b) in enumerate(ag):
+for i, (t, b) in enumerate(agents):
     r, c = divmod(i, 4)
-    box(ax, 0.6 + c * 2.72, y + 1.27 - r * 1.17, 2.5, 1.0, t, b, head=True, fs=8.5)
-# infra
-band(ax, 12.0, 2.75, 3.7, 7.6, "Data and infrastructure\n(organisation's machine)", fill="white")
-box(
-    ax,
-    12.25,
-    7.7,
-    3.2,
-    1.25,
+    box(ax, 0.25 + c * 1.83, 1.1 - r * 0.92, 1.73, 0.8, t, b, head=True, fs=8.6)
+band(ax, 7.85, 0.1, 3.05, 8.0, "Data and infrastructure\n(the organisation's machine)")
+lbox(
+    8.0,
+    5.95,
+    2.75,
+    1.1,
     "Database",
     "SQLite or PostgreSQL 16\n29 tables\nAlembic migrations",
     fill=G,
-    fs=8.8,
 )
-box(
-    ax,
-    12.25,
-    6.05,
-    3.2,
-    1.25,
+lbox(
+    8.0,
+    4.45,
+    2.75,
+    1.1,
     "File storage",
     "CVs and offer letters\nrandom names, private\nsafety checked",
     fill=G,
-    fs=8.8,
 )
-box(
-    ax,
-    12.25,
-    4.4,
-    3.2,
-    1.25,
+lbox(
+    8.0,
+    2.95,
+    2.75,
+    1.1,
     "Ollama, qwen2.5:3b",
-    "self hosted model\none call at a time\nno external AI service",
+    "self-hosted model\none call at a time\nno external AI service",
     fill=G,
-    fs=8.8,
 )
-box(
-    ax,
-    12.25,
-    3.0,
-    3.2,
-    1.0,
+lbox(
+    8.0,
+    0.3,
+    2.75,
+    1.1,
     "Public sources (read only)",
-    "GitHub API, Crossref, arXiv",
+    "GitHub API, Crossref, arXiv,\ncertificate pages",
     fill=G,
-    fs=8.6,
 )
-# cross-cutting bottom
-y = 0.3
-band(ax, 0.3, y, 15.4, 2.1, "Cross-cutting concerns and where they are tested", fill=G, dashed=True)
-cc = [
-    ("Security", "CV quarantine, link blocking,\nSSRF-safe client, RBAC\n(security and M3 tests)"),
-    ("Privacy", "local model only, demographics\nisolated, hashed tokens\n(static isolation test)"),
-    ("Fairness", "blinding (168/168 identical),\nno automatic rejection\n(counterfactual checks)"),
-    ("Reliability", "fallback for every model call,\nretries, restart recovery\n(queue tests)"),
-    ("Quality", "CI gates, 95% coverage,\nmigrations on 2 databases\n(2,085 + 1,006 tests)"),
-]
-for i, (t, b) in enumerate(cc):
-    box(ax, 0.55 + i * 3.05, y + 0.12, 2.85, 1.35, t, b, fs=8.4)
-# arrows
-arrow(ax, (3.8, 10.7), (3.65, 10.0))
-arrow(ax, (8.8, 10.7), (8.85, 10.0))
-arrow(ax, (3.65, 9.12), (3.65, 8.5), " HTTPS")
-arrow(ax, (8.85, 9.12), (8.85, 8.5))
-arrow(ax, (3.65, 7.57), (2.55, 6.92))
-arrow(ax, (4.5, 6.25), (4.7, 6.25), "")
-arrow(ax, (6.55, 5.72), (6.55, 5.15), " run job")
-arrow(ax, (11.5, 6.4), (12.25, 8.2), "", rad=0.1)
-arrow(ax, (11.5, 6.1), (12.25, 6.6))
-arrow(ax, (11.5, 4.6), (12.25, 5.0), "")
-ax.text(11.62, 4.35, "blinded\nprompts", fontsize=8.5, color="#44546A", style="italic")
-arrow(ax, (11.5, 3.6), (12.25, 3.5), "")
-ax.text(11.62, 3.15, "SSRF-safe", fontsize=8.5, color="#44546A", style="italic")
+arrow(ax, (2.3, 7.12), (2.3, 6.55))
+arrow(ax, (5.75, 7.12), (5.75, 6.55))
+arrow(ax, (3.4, 5.63), (3.4, 5.05))
+elabel(3.5, 5.47, "HTTPS")
+arrow(ax, (5.75, 5.63), (5.75, 5.05))
+arrow(ax, (1.5, 4.13), (1.5, 3.55))
+arrow(ax, (2.8, 3.0), (2.9, 3.0))
+arrow(ax, (4.6, 2.48), (4.6, 1.9))
+elabel(4.7, 2.33, "run job")
+arrow(ax, (7.65, 3.2), (8.0, 6.3))
+elabel(7.75, 5.05, "SQL", ha="center")
+arrow(ax, (7.65, 3.0), (8.0, 4.85))
+arrow(ax, (7.65, 1.45), (8.0, 3.4))
+elabel(7.75, 2.2, "blinded\nprompts", ha="center")
+arrow(ax, (7.65, 0.7), (8.0, 0.85))
+elabel(7.75, 0.45, "SSRF-safe", ha="center")
 save(f, "architecture")
 
 # ---------- pipeline to tests ----------
 pm = stats.per_module()
 name = {m[0]: m[1] for m in meta.MODULES}
 W, H = 16, 7.6
-f, ax = fig(W, H)
+f, ax = fig(W, H, k=0.74)
 ax.text(
     W / 2,
     H - 0.2,
@@ -343,17 +315,32 @@ x0 = 0.3
 
 def mb(x, y, m, w=2.15):
     v = pm[m]
+    import textwrap
+
     box(
-        ax, x, y, w, 1.55, m, f"{name[m]}\n\n{v['fr']} FR  |  {v['tests']} tests", head=True, fs=8.6
+        ax,
+        x,
+        y,
+        w,
+        1.55,
+        m,
+        f"{textwrap.fill(name[m], 24)}\n{v['fr']} FR  |  {v['tests']} tests",
+        head=True,
+        fs=8.6,
+    )
+    status = (
+        f"{v['impl']} done, {v['partial']} partial"
+        if v["partial"]
+        else f"{v['tc_pass']} of {v['fr']} FR passed"
     )
     ax.text(
         x + w / 2,
         y + 0.18,
-        f"{v['tc_pass']} of {v['fr']} FR passed",
+        status,
         ha="center",
         fontsize=9,
         fontweight="bold",
-        color="#1E6B34",
+        color="#9C5700" if v["partial"] else "#1E6B34",
     )
 
 
