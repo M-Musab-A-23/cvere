@@ -9,3 +9,7 @@ ignore = [
     "B008",   # FastAPI idiom: Depends/File/Form in argument defaults
     "UP042",  # str+Enum -> StrEnum changes str() output; keep stored/serialised values stable
 ]
+
+[tool.coverage.run]
+# Test files are not product code: leave them out of the coverage total.
+omit = ["agents/tests/*", "backend/tests/*"]
