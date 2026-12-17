@@ -60,7 +60,7 @@ jobs:
           alembic upgrade head
           alembic check
       - name: Tests
-        run: pytest backend -q --cov=backend/app --cov=agents --cov-report=term-missing
+        run: pytest backend agents -q --cov=backend/app --cov=agents --cov-report=term-missing
 
   backend-postgres:
     name: backend-postgres
