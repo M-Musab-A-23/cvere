@@ -1,0 +1,10 @@
+flowchart TD
+    Parsed["Cleaned & Parsed JD Context"] --> Branch{{"RUBRIC_MODE"}}
+
+    subgraph SinglePath["Mode: single (Default)"]
+        Branch -- "single" --> BSP["build_synthesis_prompt"]
+        BSP --> Call1["llm.generate_json (temp=0.2, up to 3 attempts)"]
+        Call1 -- "ValidationError" --> Retry1["retry_prompt (with validation feedback)"] --> Call1
+        Call1 -- "Valid JSON" --> ValidSingle["RubricDraft (source='llm')"]
+        Call1 -- "Transport error / 3 failures" --> ReturnNone1["Return None -> full fallback_rubric"]
+    end
