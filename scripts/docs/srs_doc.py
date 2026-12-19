@@ -65,6 +65,7 @@ def make(pages):
         align="ccll",
     )
     # ---------- 1
+    d.page_break()
     d.heading("1. Introduction")
     d.heading("1.1 Purpose", 2)
     d.p(
@@ -700,6 +701,7 @@ def make(pages):
         align="lllllc",
     )
     # ---------- appendix A literature
+    d.page_break()
     d.heading("Appendix A. Literature review")
     d.p(
         "The requirements respond to five bodies of work. Sources were checked against their publisher or arXiv page.",
