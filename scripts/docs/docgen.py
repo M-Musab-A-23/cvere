@@ -523,11 +523,11 @@ class Doc:
                 return True
         return False
 
-    def _place(self, path, caption, wi):
+    def _place(self, path, caption, wi, before=None):
         par = self.d.add_paragraph()
         par.alignment = WD_ALIGN_PARAGRAPH.CENTER
         par.paragraph_format.keep_with_next = True
-        par.paragraph_format.space_before = Pt(6)
+        par.paragraph_format.space_before = Pt(6) if before is None else Pt(6 + before * 72)
         par.paragraph_format.space_after = Pt(0)
         if getattr(self, "_break_next", False):
             par.paragraph_format.page_break_before = True
@@ -535,9 +535,10 @@ class Doc:
         par.add_run().add_picture(path, width=Inches(wi))
         self.caption("Figure", caption)
 
-    def figure(self, path, caption, width=6.3, max_h=8.0):
+    def figure(self, path, caption, width=6.3, max_h=8.0, own_page=False):
+        """own_page: when laid out at the end of a chapter, never share a page with text."""
         if self.defer:
-            self.pending.append((path, caption))
+            self.pending.append((path, caption, own_page))
             return
         p2 = self._cached(path)
         w, h = Image.open(p2).size
@@ -589,7 +590,7 @@ class Doc:
             r = par.add_run(f"QQF{n}QQ")
             r.font.size = Pt(2)
         items = []
-        for path, caption in figs:
+        for path, caption, own in figs:
             p2 = self._cached(path)
             w, h = Image.open(p2).size
             PW, PH = self.AREA["P"]
@@ -597,22 +598,26 @@ class Doc:
             wp = self._fit(w, h, PW, PH, caption)
             wl = self._fit(w, h, LW, LH, caption)
             wh = self._fit(w, h, PW, PH / 2 - 0.05, caption)
-            items.append([p2, caption, w, h, {"P": wp, "L": wl, "H": wh}])
+            items.append([p2, caption, w, h, {"P": wp, "L": wl, "H": wh}, None, own])
         area = lambda it, k: it[4][k] ** 2 * it[3] / it[2]
         for it in items:
             best = max(area(it, "P"), area(it, "L"))
-            it.append("H" if area(it, "H") >= 0.85 * best else ("P" if area(it, "P") >= area(it, "L") else "L"))
+            it[5] = ("H" if area(it, "H") >= 0.85 * best else ("P" if area(it, "P") >= area(it, "L") else "L"))
+            if it[6] and it[5] == "H":
+                it[5] = "P" if area(it, "P") >= area(it, "L") else "L"
         i = 0
         free = self.room.get(n, 0) if self.orient == "P" else 0
         if free > 2.0:
             def score(it):
+                if it[6]:
+                    return 0, 0
                 wf = self._fit(it[2], it[3], self.AREA["P"][0], free, it[1])
                 return wf ** 2 * it[3] / it[2] / max(area(it, "P"), area(it, "L")), wf
             j = max(range(len(items)), key=lambda j: score(items[j])[0])
             sc, wf = score(items[j])
             if sc >= (0.7 if free < 3.5 else 0.4):
                 items.insert(0, items.pop(j))
-                p2, cap, w, h, ws, kind = items[0]
+                p2, cap, w, h, ws, kind, own = items[0]
                 self._place(p2, cap, wf)
                 i = 1
                 if kind == "H" and len(items) > 1 and items[1][5] == "H":
@@ -623,7 +628,7 @@ class Doc:
                         self._place(q[0], q[1], wq)
                         i = 2
         while i < len(items):
-            p2, cap, w, h, ws, kind = items[i]
+            p2, cap, w, h, ws, kind, own = items[i]
             if kind == "H" and i + 1 < len(items) and items[i + 1][5] == "H":
                 self._start_page("P")
                 self._place(p2, cap, ws["H"])
@@ -632,19 +637,24 @@ class Doc:
                 i += 2
                 continue
             orient = "L" if kind == "L" else "P"
-            self._start_page(orient)
-            self._place(p2, cap, ws[orient])
+            group = [items[i]]
             used = ws[orient] * h / w + self._cap_h(cap, self.AREA[orient][0]) + 0.1
             i += 1
             # stack the next figures of the same orientation while they fit at full size
-            while i < len(items) and items[i][5] == kind and kind != "H":
+            while not own and i < len(items) and items[i][5] == kind and not items[i][6]:
                 q = items[i]
                 need = q[4][orient] * q[3] / q[2] + self._cap_h(q[1], self.AREA[orient][0]) + 0.1
                 if used + need > self.AREA[orient][1] - 0.3:
                     break
-                self._place(q[0], q[1], q[4][orient])
+                group.append(q)
                 used += need
                 i += 1
+            self._start_page(orient)
+            # centre the figures on the page: equal white space above and below
+            spare = self.AREA[orient][1] - 0.45 - used
+            top = max(0.0, spare / 2) if spare > 0.25 else 0.0
+            for k, q in enumerate(group):
+                self._place(q[0], q[1], q[4][orient], before=top if k == 0 else None)
 
     def _new_section(self, landscape):
         from docx.enum.section import WD_ORIENT, WD_SECTION
