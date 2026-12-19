@@ -202,6 +202,13 @@ class Doc:
         self.tn = 0
         self.fn = 0
         self.heads = []
+        # figure layout: with defer on, figures wait until the end of their chapter and are then
+        # laid out a full page (or half a page) each, in the orientation that shows them largest
+        self.defer = False
+        self.chapter_pages = False
+        self.pending = []
+        self.orient = "P"
+        self._h1 = 0
         st = self.d.styles["Normal"]
         st.font.name = FONT
         st.font.size = Pt(12)
@@ -342,7 +349,18 @@ class Doc:
         d.sections[-1].different_first_page_header_footer = False
 
     def heading(self, text, level=1):
+        if level == 1 and self.chapter_pages:
+            self.flush_figures()
+            if self.orient == "L":
+                self._start_page("P")
+                self._break_next = False
+            brk = self.orient == "P" and self._h1 and self._last_was_fig()
+            self._h1 += 1
+        else:
+            brk = False
         h = self.d.add_heading(level=level)
+        if brk:
+            h.paragraph_format.page_break_before = True
         r = h.add_run(text)
         _font(r, {1: 18, 2: 16, 3: 14}[level], True, color=BLACK)
         self.heads.append((level, text))
@@ -468,7 +486,7 @@ class Doc:
         set_widths(t, widths)
         return t
 
-    def figure(self, path, caption, width=6.3, max_h=8.0):
+    def _cached(self, path):
         im = Image.open(path)
         w, h = im.size
         import hashlib
@@ -477,29 +495,156 @@ class Doc:
         p2 = (
             str(config.BUILD / "figcache")
             + "/"
-            + hashlib.md5((path + str(os.path.getmtime(path))).encode()).hexdigest()
+            + hashlib.md5((path + str(os.path.getmtime(path)) + "trim").encode()).hexdigest()
             + ".png"
         )
         if not os.path.exists(p2):
-            if w > 2400 or h > 3000:
-                k = min(2400 / w, 3000 / h)
+            if w > 2600 or h > 3400:
+                k = min(2600 / w, 3400 / h)
                 im = im.resize((int(w * k), int(h * k)), Image.LANCZOS)
             bg = Image.new("RGB", im.size, "white")
             bg.paste(im, mask=im.split()[-1] if im.mode in ("RGBA", "LA") else None)
+            # trim the empty margin round the drawing, so it can be printed larger
+            from PIL import ImageChops
+
+            diff = ImageChops.difference(bg, Image.new("RGB", bg.size, "white")).convert("L")
+            box = diff.point(lambda v: 255 if v > 12 else 0).getbbox()
+            if box:
+                pad = 12
+                bg = bg.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(bg.width, box[2] + pad), min(bg.height, box[3] + pad)))
             bg.quantize(colors=96, method=Image.Quantize.MEDIANCUT).save(p2, optimize=True)
-        path = p2
-        w, h = Image.open(p2).size
-        wi = width
-        hi = wi * h / w
-        if hi > max_h:
-            wi = max_h * w / h
+        return p2
+
+    def _last_was_fig(self):
+        body = self.d.element.body
+        kids = [k for k in body.iterchildren() if k.tag.endswith("}p") or k.tag.endswith("}tbl")]
+        for k in reversed(kids[-3:]):
+            if k.xpath(".//w:drawing"):
+                return True
+        return False
+
+    def _place(self, path, caption, wi):
         par = self.d.add_paragraph()
         par.alignment = WD_ALIGN_PARAGRAPH.CENTER
         par.paragraph_format.keep_with_next = True
         par.paragraph_format.space_before = Pt(6)
         par.paragraph_format.space_after = Pt(0)
+        if getattr(self, "_break_next", False):
+            par.paragraph_format.page_break_before = True
+            self._break_next = False
         par.add_run().add_picture(path, width=Inches(wi))
         self.caption("Figure", caption)
+
+    def figure(self, path, caption, width=6.3, max_h=8.0):
+        if self.defer:
+            self.pending.append((path, caption))
+            return
+        p2 = self._cached(path)
+        w, h = Image.open(p2).size
+        wi = width
+        hi = wi * h / w
+        if hi > max_h:
+            wi = max_h * w / h
+        self._place(p2, caption, wi)
+
+    # text area of a page in inches (width, height): A4 less the margins
+    AREA = {"P": (6.46, 9.96), "L": (9.88, 6.54)}
+    room = {}  # free height left on the page at each flush point, measured on a first build
+    measure = False
+
+    def _cap_h(self, caption, width):
+        chars = len(caption) + 12
+        lines = -(-chars // int(width * 14.5))
+        return (8 + lines * 13.8) / 72 + 0.1
+
+    def _fit(self, w, h, box_w, box_h, caption):
+        k = min(box_w / w, (box_h - 0.3 - self._cap_h(caption, box_w)) / h)
+        return w * k
+
+    def _start_page(self, orient):
+        if orient == "L":
+            if self.orient != "L":
+                self._new_section(True)
+            else:
+                self._break_next = True
+        else:
+            if self.orient == "L":
+                self._new_section(False)
+            else:
+                self._break_next = True
+        self.orient = orient
+
+    def flush_figures(self):
+        """Lay out the waiting figures at the end of a chapter. The first one goes in the space
+        left under the text when it shows almost as large there; each other one fills a page in
+        the orientation that shows it largest, and two wide, short figures share a page."""
+        figs, self.pending = self.pending, []
+        if not figs:
+            return
+        self._flushes = getattr(self, "_flushes", 0) + 1
+        n = self._flushes
+        if self.measure:
+            par = self.d.add_paragraph()
+            par.paragraph_format.space_before = Pt(0)
+            r = par.add_run(f"QQF{n}QQ")
+            r.font.size = Pt(2)
+        items = []
+        for path, caption in figs:
+            p2 = self._cached(path)
+            w, h = Image.open(p2).size
+            PW, PH = self.AREA["P"]
+            LW, LH = self.AREA["L"]
+            wp = self._fit(w, h, PW, PH, caption)
+            wl = self._fit(w, h, LW, LH, caption)
+            wh = self._fit(w, h, PW, PH / 2 - 0.05, caption)
+            items.append([p2, caption, w, h, {"P": wp, "L": wl, "H": wh}])
+        area = lambda it, k: it[4][k] ** 2 * it[3] / it[2]
+        for it in items:
+            best = max(area(it, "P"), area(it, "L"))
+            it.append("H" if area(it, "H") >= 0.85 * best else ("P" if area(it, "P") >= area(it, "L") else "L"))
+        i = 0
+        free = self.room.get(n, 0) if self.orient == "P" else 0
+        if free > 2.0:
+            def score(it):
+                wf = self._fit(it[2], it[3], self.AREA["P"][0], free, it[1])
+                return wf ** 2 * it[3] / it[2] / max(area(it, "P"), area(it, "L")), wf
+            j = max(range(len(items)), key=lambda j: score(items[j])[0])
+            sc, wf = score(items[j])
+            if sc >= (0.7 if free < 3.5 else 0.4):
+                items.insert(0, items.pop(j))
+                p2, cap, w, h, ws, kind = items[0]
+                self._place(p2, cap, wf)
+                i = 1
+                if kind == "H" and len(items) > 1 and items[1][5] == "H":
+                    free2 = free - wf * h / w - self._cap_h(cap, 6.46) - 0.15
+                    q = items[1]
+                    wq = self._fit(q[2], q[3], self.AREA["P"][0], free2, q[1])
+                    if free2 > 2.0 and wq ** 2 * q[3] / q[2] >= 0.85 * area(q, "H"):
+                        self._place(q[0], q[1], wq)
+                        i = 2
+        while i < len(items):
+            p2, cap, w, h, ws, kind = items[i]
+            if kind == "H" and i + 1 < len(items) and items[i + 1][5] == "H":
+                self._start_page("P")
+                self._place(p2, cap, ws["H"])
+                q = items[i + 1]
+                self._place(q[0], q[1], q[4]["H"])
+                i += 2
+                continue
+            orient = "L" if kind == "L" else "P"
+            self._start_page(orient)
+            self._place(p2, cap, ws[orient])
+            used = ws[orient] * h / w + self._cap_h(cap, self.AREA[orient][0]) + 0.1
+            i += 1
+            # stack the next figures of the same orientation while they fit at full size
+            while i < len(items) and items[i][5] == kind and kind != "H":
+                q = items[i]
+                need = q[4][orient] * q[3] / q[2] + self._cap_h(q[1], self.AREA[orient][0]) + 0.1
+                if used + need > self.AREA[orient][1] - 0.3:
+                    break
+                self._place(q[0], q[1], q[4][orient])
+                used += need
+                i += 1
 
     def _new_section(self, landscape):
         from docx.enum.section import WD_ORIENT, WD_SECTION
@@ -587,6 +732,20 @@ def build_with_toc(make, out_docx):
     d = make(None)
     sum(1 for l, _ in d.heads if l <= 2)
     fake = {t: "00" for _, t in d.heads}
+    if d.pending is not None and hasattr(d, "_flushes"):
+        Doc.measure, Doc.room = True, {}
+        m = make(fake)
+        m.save(tmp + "/measure.docx")
+        mpdf = to_pdf(tmp + "/measure.docx", tmp)
+        room = {}
+        with pdfplumber.open(mpdf) as P:
+            for pg in P.pages:
+                for wd in pg.extract_words():
+                    mm = re.fullmatch(r"QQF(\d+)QQ", wd["text"])
+                    if mm:
+                        room[int(mm.group(1))] = (pg.height - 2.2 / 2.54 * 72 - wd["top"]) / 72
+        Doc.measure, Doc.room = False, room
+        print("room", {k: round(v, 2) for k, v in room.items()})
     d = make(fake)
     d.save(tmp + "/pass.docx")
     pdf = to_pdf(tmp + "/pass.docx", tmp)
@@ -603,7 +762,10 @@ def build_with_toc(make, out_docx):
             lines = [
                 l.strip() for l in tx.split("\n") if "....." not in l and l.strip() != "Contents"
             ]
-            if t in lines or any(l.startswith(t) and len(l) < len(t) + 3 for l in lines):
+            if t in lines or any(
+                (l.startswith(t) and len(l) < len(t) + 3) or (len(l) > 24 and t.startswith(l))
+                for l in lines
+            ):
                 pages[t] = i
                 start = i
                 break
