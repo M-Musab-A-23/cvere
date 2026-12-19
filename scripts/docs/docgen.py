@@ -30,7 +30,8 @@ def _font(run, size=None, bold=None, italic=None, color=None, name=FONT):
     for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
         rf.set(qn(a), name)
     if size:
-        run.font.size = Pt(size)
+        # house style: body text 12 pt, nothing smaller anywhere in the document
+        run.font.size = Pt(max(12, size))
     if bold is not None:
         run.bold = bold
     if italic is not None:
@@ -69,6 +70,53 @@ def borders(table, color="7F7F7F", sz=4):
         x.set(qn("w:color"), color)
         b.append(x)
     tblPr.append(b)
+
+
+_MEASURE = {}
+
+
+def _word_w(word, bold):
+    """Width of one word in inches at 12 pt Times New Roman (Liberation Serif has the same metrics)."""
+    from PIL import ImageFont
+
+    key = bold
+    if key not in _MEASURE:
+        base = "/usr/share/fonts/truetype/liberation/LiberationSerif-"
+        _MEASURE[key] = ImageFont.truetype(base + ("Bold" if bold else "Regular") + ".ttf", 120)
+    return _MEASURE[key].getlength(word) / 10 / 72
+
+
+TEXT_W = 6.45  # A4 portrait minus 2.3 cm margins, in inches
+
+
+def fit_widths(header, rows, widths, first_bold=False):
+    """Make every column wide enough for its longest word at 12 pt, so no word is ever broken,
+    keeping the table within the text width and close to the proportions asked for."""
+    import re
+
+    n = len(widths)
+    need = [0.0] * n
+    for ri, row in enumerate([header, *rows]):
+        for i, txt in enumerate(row[:n]):
+            bold = ri == 0 or (first_bold and i == 0) or str(txt) in ("Done", "Partial")
+            for w in re.split(r"\s+", re.sub(r"[*`]", "", str(txt))):
+                if w:
+                    need[i] = max(need[i], _word_w(w, bold) + 0.16)
+    # a very long word (a setting name, a URL) may break rather than squeeze the other columns
+    need = [min(x, 0.3 * TEXT_W) for x in need]
+    total = min(TEXT_W, max(sum(widths), sum(need)))
+    w = [x * total / sum(widths) for x in widths]
+    for _ in range(20):
+        w = [max(a, b) for a, b in zip(w, need, strict=True)]
+        over = sum(w) - total
+        if over <= 0.001:
+            break
+        slack = [a - b for a, b in zip(w, need, strict=True)]
+        s_tot = sum(slack)
+        if s_tot <= 0:
+            break
+        w = [a - over * sl / s_tot for a, sl in zip(w, slack, strict=True)]
+    return w
 
 
 def set_widths(t, widths):
@@ -136,7 +184,7 @@ def rich(par, text, size=11, color=BLACK, bold=False, italic=False):
             _font(r, size, True, italic, color)
         elif part.startswith("`"):
             r = par.add_run(part[1:-1])
-            _font(r, size - 1, bold, italic, RGBColor(0x1F, 0x38, 0x64), name="Courier New")
+            _font(r, size, bold, italic, RGBColor(0x1F, 0x38, 0x64))
         elif part.startswith("*") and len(part) > 2:
             r = par.add_run(part[1:-1])
             _font(r, size, bold, True, color)
@@ -156,13 +204,14 @@ class Doc:
         self.heads = []
         st = self.d.styles["Normal"]
         st.font.name = FONT
-        st.font.size = Pt(11)
+        st.font.size = Pt(12)
         st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
         pf = st.paragraph_format
+        # one spacing rule everywhere: 6 pt before each paragraph, nothing after, 1.15 lines
         pf.space_before = Pt(6)
-        pf.space_after = Pt(6)
+        pf.space_after = Pt(0)
         pf.line_spacing = 1.15
-        for name, size in (("Heading 1", 14), ("Heading 2", 12), ("Heading 3", 11)):
+        for name, size in (("Heading 1", 18), ("Heading 2", 16), ("Heading 3", 14)):
             h = self.d.styles[name]
             h.font.name = FONT
             h.font.size = Pt(size)
@@ -179,8 +228,8 @@ class Doc:
             for a in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
                 if rf.get(qn(a)) is not None:
                     del rf.attrib[qn(a)]
-            h.paragraph_format.space_before = Pt(14 if size == 14 else 10)
-            h.paragraph_format.space_after = Pt(6)
+            h.paragraph_format.space_before = Pt({18: 18, 16: 12, 14: 12}[size])
+            h.paragraph_format.space_after = Pt(0)
             h.paragraph_format.keep_with_next = True
         s = self.d.sections[0]
         s.page_height = Cm(29.7)
@@ -243,7 +292,7 @@ class Doc:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_after = Pt(4)
         r = p.add_run(doc_title)
-        _font(r, 20, True, color=NAVY)
+        _font(r, 18, True, color=NAVY)
         p = d.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_after = Pt(2)
@@ -274,12 +323,28 @@ class Doc:
                     if j < len(lines) - 1:
                         r.add_break()
         set_widths(t, [1.8, 4.0])
-        d.add_page_break()
+        for row in t.rows:
+            row.height = Cm(0.95)
+        # the cover is its own section, centred vertically, so the space above and below is equal
+        from docx.enum.section import WD_SECTION
+
+        d.add_section(WD_SECTION.NEW_PAGE)
+        cover_pr = d.sections[0]._sectPr
+        va = OxmlElement("w:vAlign")
+        va.set(qn("w:val"), "center")
+        anchor = cover_pr.find(qn("w:titlePg"))
+        if anchor is None:
+            anchor = cover_pr.find(qn("w:docGrid"))
+        if anchor is not None:
+            anchor.addprevious(va)
+        else:
+            cover_pr.append(va)
+        d.sections[-1].different_first_page_header_footer = False
 
     def heading(self, text, level=1):
         h = self.d.add_heading(level=level)
         r = h.add_run(text)
-        _font(r, {1: 14, 2: 12, 3: 11}[level], True, color=BLACK)
+        _font(r, {1: 18, 2: 16, 3: 14}[level], True, color=BLACK)
         self.heads.append((level, text))
         # a bookmark around the heading, so that the contents page can link to it
         n = len(self.heads)
@@ -296,28 +361,31 @@ class Doc:
         r._r.addnext(be)
         return h
 
-    def p(self, text, size=11, align=None, after=6, italic=False):
+    def p(self, text, size=12, align=None, after=0, italic=False):
         par = self.d.add_paragraph()
         par.paragraph_format.space_before = Pt(6)
-        par.paragraph_format.space_after = Pt(max(after, 6))
+        par.paragraph_format.space_after = Pt(0)
+        par.paragraph_format.line_spacing = 1.15
         if align == "c":
             par.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if align == "j":
             par.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         return rich(par, text, size, italic=italic)
 
-    def bullets(self, items, size=11, numbered=False):
+    def bullets(self, items, size=12, numbered=False):
         for i, it in enumerate(items):
             par = self.d.add_paragraph(style="List Number" if numbered else "List Bullet")
-            par.paragraph_format.space_before = Pt(4)
-            par.paragraph_format.space_after = Pt(4)
+            par.paragraph_format.space_before = Pt(6)
+            par.paragraph_format.space_after = Pt(0)
             par.paragraph_format.line_spacing = 1.15
             rich(par, it, size)
 
     def caption(self, kind, text, before=False):
         par = self.d.add_paragraph()
         par.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        par.paragraph_format.space_after = Pt(4 if before else 10)
+        # a table caption sits 6 pt below the text above and 6 pt above its table;
+        # a figure caption sits right under its figure
+        par.paragraph_format.space_after = Pt(6 if before else 0)
         par.paragraph_format.space_before = Pt(6 if before else 2)
         if before:
             par.paragraph_format.keep_with_next = True
@@ -346,6 +414,7 @@ class Doc:
     ):
         if caption:
             self.caption("Table", caption, before=True)
+        widths = fit_widths(header, rows, widths, first_bold)
         t = self.d.add_table(rows=1, cols=len(header))
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         borders(t)
@@ -364,7 +433,10 @@ class Doc:
             _font(r, size, True, color=RGBColor(0xFF, 0xFF, 0xFF))
         for ri, row in enumerate(rows):
             cells = t.add_row().cells
-            no_split(t.rows[-1])
+            # short rows stay whole; long rows may continue on the next page instead of
+            # leaving a blank gap at the bottom of this one
+            if sum(len(str(v)) for v in row) < 220:
+                no_split(t.rows[-1])
             for i, v in enumerate(row):
                 par = cells[i].paragraphs[0]
                 par.paragraph_format.space_before = Pt(3)
@@ -394,8 +466,6 @@ class Doc:
                 if zebra and ri % 2:
                     shade(cells[i], "F2F2F2")
         set_widths(t, widths)
-        sp = self.d.add_paragraph()
-        sp.paragraph_format.space_after = Pt(4)
         return t
 
     def figure(self, path, caption, width=6.3, max_h=8.0):
@@ -426,7 +496,8 @@ class Doc:
         par = self.d.add_paragraph()
         par.alignment = WD_ALIGN_PARAGRAPH.CENTER
         par.paragraph_format.keep_with_next = True
-        par.paragraph_format.space_after = Pt(2)
+        par.paragraph_format.space_before = Pt(6)
+        par.paragraph_format.space_after = Pt(0)
         par.add_run().add_picture(path, width=Inches(wi))
         self.caption("Figure", caption)
 
@@ -459,9 +530,10 @@ class Doc:
     def toc_placeholder(self):
         self.heading_toc = self.d.add_paragraph()
         r = self.heading_toc.add_run("Contents")
-        _font(r, 14, True)
+        _font(r, 18, True)
+        self.heading_toc.paragraph_format.space_before = Pt(0)
         self.toc_par = self.d.add_paragraph()
-        self.d.add_page_break()
+        self.toc_par.paragraph_format.space_before = Pt(0)
 
     def fill_toc(self, pages):
         anchor = self.toc_par
@@ -474,8 +546,9 @@ class Doc:
 
             P = Paragraph(par, anchor._parent)
             anchor = P
-            P.paragraph_format.space_before = Pt(2 if lvl == 2 else 5)
-            P.paragraph_format.space_after = Pt(2 if lvl == 2 else 3)
+            P.paragraph_format.space_before = Pt(0 if lvl == 2 else 4)
+            P.paragraph_format.space_after = Pt(0)
+            P.paragraph_format.line_spacing = 1.1
             P.paragraph_format.left_indent = Inches(0.3 * (lvl - 1))
             P.paragraph_format.tab_stops.add_tab_stop(
                 Inches(6.35), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
@@ -486,7 +559,7 @@ class Doc:
             P._p.append(hl)
             for t in (txt, "\t" + str(pages.get(txt, ""))):
                 r = P.add_run(t)
-                _font(r, 11 if lvl == 1 else 10.5, lvl == 1)
+                _font(r, 12, lvl == 1)
                 hl.append(r._r)
 
     def save(self, path):
@@ -517,14 +590,16 @@ def build_with_toc(make, out_docx):
     pages = {}
     with pdfplumber.open(pdf) as P:
         texts = [(i + 1, (pg.extract_text() or "")) for i, pg in enumerate(P.pages)]
-    start = 3
+    start = 2
     for lvl, t in d.heads:
         if lvl > 2:
             continue
         for i, tx in texts:
-            if i < start or "....." in tx or "Contents" in tx.split("\n")[0]:
+            if i < start:
                 continue
-            lines = [l.strip() for l in tx.split("\n")]
+            lines = [
+                l.strip() for l in tx.split("\n") if "....." not in l and l.strip() != "Contents"
+            ]
             if t in lines or any(l.startswith(t) and len(l) < len(t) + 3 for l in lines):
                 pages[t] = i
                 start = i
