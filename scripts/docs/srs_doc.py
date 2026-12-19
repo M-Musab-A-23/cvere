@@ -220,8 +220,11 @@ def make(pages):
     d.p(
         "CVere is a self-contained web application: a React frontend, a FastAPI backend with background workers, a database and a local model server (Ollama). The only outside services are the public sources used to verify credentials, and only in online verification mode."
     )
-    d.figures_landscape(
-        [(DIAG + "context.png", "System context: users, CVere and the systems it uses")]
+    d.figure(
+        DIAG + "context.png",
+        "System context: users, CVere and the systems it uses",
+        width=6.46,
+        max_h=6.0,
     )
     d.heading("2.2 Modules", 2)
     pm = stats.per_module()
@@ -235,7 +238,7 @@ def make(pages):
             [
                 mid,
                 name,
-                owner,
+                owner.replace("Muhammad ", "M. "),
                 str(v["fr"]),
                 str(len(nfr_mod.get(mid, []))),
                 f"{pr['M']} / {pr['S']} / {pr['C']}",
@@ -264,7 +267,7 @@ def make(pages):
             "Owner",
             "FR",
             "NFR",
-            "Must / Should / Could",
+            "M/S/C",
             "Done",
             "Partial",
             "Planned",
@@ -276,7 +279,7 @@ def make(pages):
         first_bold=True,
     )
     d.p(
-        f"**Done** counts only requirements that work as specified. **Partial** requirements have a tested rule-based or formula-based baseline, but the LLM-driven version the project aims for is not built, so they are not counted as complete (Section 4.0). An NFR can apply to several modules, so the NFR column adds up to more than 33. In total {tot['impl']} of {tot['fr']} FRs are done, {tot['partial']} are partial and {tot['planned']} are planned; all 33 NFRs are verified.",
+        f"**M/S/C:** Must / Should / Could. **Done** counts only requirements that work as specified. **Partial** requirements have a tested rule-based or formula-based baseline, but the LLM-driven version the project aims for is not built, so they are not counted as complete (Section 4.0). An NFR can apply to several modules, so the NFR column adds up to more than 33. In total {tot['impl']} of {tot['fr']} FRs are done, {tot['partial']} are partial and {tot['planned']} are planned; all 33 NFRs are verified.",
         size=10,
     )
     v1 = stats.v1_by_module()
@@ -516,20 +519,19 @@ def make(pages):
                 .replace("the system shall ", "shall "),
                 meta.FRMETA[k][0],
                 src(meta.FRMETA[k][1]),
-                meta.FRMETA[k][2],
-                UC_OF.get(k, ""),
+                f"{meta.FRMETA[k][2]}\n{UC_OF.get(k, '')}".strip(),
                 tc_range(k),
                 status_word(D[k]["status"]),
             ]
             for k in ids
         ]
         d.table(
-            ["ID", "Requirement", "Pri.", "Source", "Obj.", "UC", "TC", "Status"],
+            ["ID", "Requirement", "Pri.", "Source", "Obj. / UC", "TC", "Status"],
             rows,
-            [0.5, 2.9, 0.35, 0.8, 0.45, 0.45, 0.7, 0.6],
+            [0.6, 2.6, 0.45, 0.85, 0.65, 0.85, 0.7],
             f"{mid} functional requirements ({len(ids)}){' : planned for FYDP-II' if mid == 'Orchestration' else ''}",
             size=8.5,
-            align="clclcclc",
+            align="clclclc",
             first_bold=True,
         )
     # ---------- 5 NFR
