@@ -1,0 +1,45 @@
+digraph classes {
+graph [newrank=true rankdir=TB fontname="Liberation Serif" fontsize=13 nodesep=0.25 ranksep=0.35 ratio=fill size="6.4,9.0!" margin=0.02 pad=0.12 compound=true bgcolor=white];
+node [shape=plain fontname="Liberation Serif" fontsize=12.5];
+edge [fontname="Liberation Serif" fontsize=12 color="#44546A"];
+subgraph cluster_0 { label="Job runner (Platform)" labeljust=l style="rounded,dashed" color="#1F3864";
+"JobRunner" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>JobRunner</b></td></tr><tr><td align="left" balign="left" cellpadding="3">name<br/>kinds<br/>handlers<br/>timeouts</td></tr><tr><td align="left" balign="left" cellpadding="3">start()<br/>stop()<br/>run_one()<br/>drain()<br/>run_periodic()</td></tr></table>>];
+"Handler" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>Handler</b></td></tr><tr><td align="left" balign="left" cellpadding="3">run(ctx)<br/>fail(ctx, error)<br/>reset(ctx)</td></tr></table>>];
+"JobContext" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>JobContext</b></td></tr><tr><td align="left" balign="left" cellpadding="3">job_id<br/>kind<br/>target_id<br/>attempt<br/>max_attempts<br/>payload</td></tr></table>>];
+"Followup" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>Followup</b></td></tr><tr><td align="left" balign="left" cellpadding="3">kind<br/>target_id<br/>payload</td></tr></table>>];
+}
+subgraph cluster_1 { label="Claims and verification (M4, M5)" labeljust=l style="rounded,dashed" color="#1F3864";
+"Claim" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>Claim</b></td></tr><tr><td align="left" balign="left" cellpadding="3">id<br/>kind<br/>section<br/>text<br/>source<br/>refs<br/>meta</td></tr></table>>];
+"Corroboration" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>Corroboration</b></td></tr><tr><td align="left" balign="left" cellpadding="3">verdict<br/>confidence<br/>reason<br/>verified_by<br/>verifications<br/>externally_supported</td></tr></table>>];
+"Verifier" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><i>«interface»</i><br/><b>Verifier</b></td></tr><tr><td align="left" balign="left" cellpadding="3">name<br/>needs_network</td></tr><tr><td align="left" balign="left" cellpadding="3">applies_to(claim)<br/>verify(claim, ctx)</td></tr></table>>];
+"VerificationResult" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>VerificationResult</b></td></tr><tr><td align="left" balign="left" cellpadding="3">verifier<br/>verdict<br/>confidence<br/>reason<br/>evidence<br/>notes<br/>flags<br/>needs_network</td></tr></table>>];
+}
+subgraph cluster_2 { label="Scoring (M4)" labeljust=l style="rounded,dashed" color="#1F3864";
+"Aggregate" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>Aggregate</b></td></tr><tr><td align="left" balign="left" cellpadding="3">outcomes<br/>flags<br/>overall_fit<br/>coverage<br/>fit_adjusted</td></tr></table>>];
+"DimensionOutcome" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>DimensionOutcome</b></td></tr><tr><td align="left" balign="left" cellpadding="3">dimension_key<br/>weight<br/>must_have<br/>level<br/>confidence<br/>cited_claims<br/>source<br/>notes</td></tr></table>>];
+"Evidence" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>Evidence</b></td></tr><tr><td align="left" balign="left" cellpadding="3">verdict<br/>confidence<br/>external<br/>section<br/>flags</td></tr></table>>];
+}
+subgraph cluster_3 { label="Ranking (M6)" labeljust=l style="rounded,dashed" color="#1F3864";
+"CandidateInput" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>CandidateInput</b></td></tr><tr><td align="left" balign="left" cellpadding="3">application_id<br/>fit_adjusted<br/>coverage<br/>dimensions<br/>flags</td></tr></table>>];
+"DimInput" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>DimInput</b></td></tr><tr><td align="left" balign="left" cellpadding="3">key<br/>weight<br/>level<br/>confidence<br/>must_have</td></tr></table>>];
+}
+subgraph cluster_4 { label="Interview kit (M7)" labeljust=l style="rounded,dashed" color="#1F3864";
+"KitInput" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>KitInput</b></td></tr><tr><td align="left" balign="left" cellpadding="3">stage<br/>job_title<br/>duration_minutes<br/>dimensions</td></tr></table>>];
+"KitResult" [label=<<table border="1" cellborder="1" cellspacing="0" color="#1F3864"><tr><td bgcolor="#DCE6F2" cellpadding="3"><b>KitResult</b></td></tr><tr><td align="left" balign="left" cellpadding="3">dimensions<br/>source<br/>notes<br/>dropped</td></tr></table>>];
+}
+"JobRunner" -> "Handler" [dir=back arrowtail=odiamond label=" by kind" taillabel="1" headlabel="*"];
+"JobRunner" -> "JobContext" [style=dashed arrowhead=vee label=" creates"];
+"Handler" -> "Followup" [style=dashed arrowhead=vee label=" returns"];
+"Verifier" -> "VerificationResult" [style=dashed arrowhead=vee label=" produces"];
+"Claim" -> "Corroboration" [style=dashed arrowhead=vee label=" corroborate()"];
+"Corroboration" -> "Corroboration" [style=dashed arrowhead=vee label=" merge(results)"];
+"Aggregate" -> "DimensionOutcome" [dir=back arrowtail=diamond taillabel="1" headlabel="*"];
+"CandidateInput" -> "DimInput" [dir=back arrowtail=diamond taillabel="1" headlabel="*"];
+"KitInput" -> "KitResult" [style=dashed arrowhead=vee label=" generate_kit()"];
+{rank=same; "JobRunner"; "Verifier"; "Claim";}
+{rank=same; "Handler"; "JobContext"; "VerificationResult"; "Corroboration";}
+{rank=same; "Followup"; "KitInput";}
+{rank=same; "Aggregate"; "Evidence"; "CandidateInput"; "KitResult";}
+{rank=same; "DimensionOutcome"; "DimInput";}
+"Followup" -> "Aggregate" [style=invis];
+}
