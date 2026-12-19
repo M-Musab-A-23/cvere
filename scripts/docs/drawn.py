@@ -244,15 +244,97 @@ def bh(n):  # height of a box with a title and n body lines
 
 
 BANDS = [  # label, rows of boxes: (title, body, width share), body lines
-    ("Users (web browser)", [[("Candidate", "no account: secret status link", 1), ("Staff", "Recruiter, Interviewer, Admin", 1)]], 1),
-    ("Presentation: React single page app", [[("Careers site and status page", "open jobs, apply, book interview,\nanswer offer, give feedback", 1), ("Recruiter workspace", "dashboard, pipeline, candidates,\njobs, rubrics, ranking, interviews", 1)]], 2),
-    ("API: FastAPI", [[("27 routers", "REST endpoints, Pydantic checks,\nslow work answered 202, queued", 1), ("Security", "session cookie, CSRF token, roles,\nlogin rate limits, headers", 1)]], 2),
-    ("Services", [[("Domain services", "parse, verify, assess,\nrank, shortlist, interview,\ndecide, offer, feedback", 1.08), ("Job queue (Platform)", "queue_jobs table;\nmodel lane: parse, rubric,\nassess, kit; other lane", 1.08), ("Audit log", "every state\nchange, with\nthe actor", 0.84)]], 3),
-    ("Agents (blinded input)", [
-        [("M2 Rubric", "receiver, parser,\ncritic, lint", 1), ("M3 Parsing", "extract, OCR,\nquarantine", 1), ("M4 Assessment", "claims, blinding,\nscoring", 1), ("M5 Verification", "GitHub, Crossref,\narXiv, links", 1)],
-        [("M6 Ranking", "bands, tiers,\nshortlist", 1), ("M7 Interview kit", "questions from\nblinded input", 1), ("M8 Decision", "packet, levels,\nbrief", 1), ("M9 Fairness", "selection rates,\nimpact ratio", 1)],
-    ], 2),
-    ("Data (organisation's machine)", [[("File storage", "CVs, letters,\nprivate names", 1), ("Database", "SQLite or\nPostgreSQL 16", 1), ("Ollama", "qwen2.5:3b,\nself-hosted", 1), ("Public sources", "GitHub, arXiv,\nCrossref (read)", 1)]], 2),
+    (
+        "Users (web browser)",
+        [
+            [
+                ("Candidate", "no account: secret status link", 1),
+                ("Staff", "Recruiter, Interviewer, Admin", 1),
+            ]
+        ],
+        1,
+    ),
+    (
+        "Presentation: React single page app",
+        [
+            [
+                (
+                    "Careers site and status page",
+                    "open jobs, apply, book interview,\nanswer offer, give feedback",
+                    1,
+                ),
+                (
+                    "Recruiter workspace",
+                    "dashboard, pipeline, candidates,\njobs, rubrics, ranking, interviews",
+                    1,
+                ),
+            ]
+        ],
+        2,
+    ),
+    (
+        "API: FastAPI",
+        [
+            [
+                (
+                    "27 routers",
+                    "REST endpoints, Pydantic checks,\nslow work answered 202, queued",
+                    1,
+                ),
+                ("Security", "session cookie, CSRF token, roles,\nlogin rate limits, headers", 1),
+            ]
+        ],
+        2,
+    ),
+    (
+        "Services",
+        [
+            [
+                (
+                    "Domain services",
+                    "parse, verify, assess,\nrank, shortlist, interview,\ndecide, offer, feedback",
+                    1.08,
+                ),
+                (
+                    "Job queue (Platform)",
+                    "queue_jobs table;\nmodel lane: parse, rubric,\nassess, kit; other lane",
+                    1.08,
+                ),
+                ("Audit log", "every state\nchange, with\nthe actor", 0.84),
+            ]
+        ],
+        3,
+    ),
+    (
+        "Agents (blinded input)",
+        [
+            [
+                ("M2 Rubric", "receiver, parser,\ncritic, lint", 1),
+                ("M3 Parsing", "extract, OCR,\nquarantine", 1),
+                ("M4 Assessment", "claims, blinding,\nscoring", 1),
+                ("M5 Verification", "GitHub, Crossref,\narXiv, links", 1),
+            ],
+            [
+                ("M6 Ranking", "bands, tiers,\nshortlist", 1),
+                ("M7 Interview kit", "questions from\nblinded input", 1),
+                ("M8 Decision", "packet, levels,\nbrief", 1),
+                ("M9 Fairness", "selection rates,\nimpact ratio", 1),
+            ],
+        ],
+        2,
+    ),
+    (
+        "Data (organisation's machine)",
+        [
+            [
+                ("File storage", "CVs, letters,\nprivate names", 1),
+                ("Database", "SQLite or\nPostgreSQL 16", 1),
+                ("Ollama", "qwen2.5:3b,\nself-hosted", 1),
+                ("Public sources", "GitHub, arXiv,\nCrossref (read)", 1),
+            ]
+        ],
+        2,
+    ),
 ]
 GAP_B, GAP_R, GAP_C, X0 = 0.07, 0.08, 0.08, 0.05
 heights = [PADT + len(rows) * bh(n) + (len(rows) - 1) * GAP_R + 0.08 for _, rows, n in BANDS]
@@ -262,9 +344,27 @@ pos = {}
 y = H - 0.02
 for (label, rows, n), hb in zip(BANDS, heights):
     y -= hb
-    ax.add_patch(FancyBboxPatch((X0, y), W - 2 * X0, hb, boxstyle="round,pad=0,rounding_size=0.1",
-                                fc=G if label.startswith("Data") else L, ec=N, lw=1.3))
-    ax.text(X0 + 0.12, y + hb - 0.08, label, ha="left", va="top", fontsize=FS, fontweight="bold", color=N)
+    ax.add_patch(
+        FancyBboxPatch(
+            (X0, y),
+            W - 2 * X0,
+            hb,
+            boxstyle="round,pad=0,rounding_size=0.1",
+            fc=G if label.startswith("Data") else L,
+            ec=N,
+            lw=1.3,
+        )
+    )
+    ax.text(
+        X0 + 0.12,
+        y + hb - 0.08,
+        label,
+        ha="left",
+        va="top",
+        fontsize=FS,
+        fontweight="bold",
+        color=N,
+    )
     top = y + hb - PADT
     agents = label.startswith("Agents")
     for row in rows:
@@ -291,10 +391,17 @@ def mid_t(t, dx=0.5):
 
 
 def elabel(x, y, text, ha="left"):
-    ax.text(x, y, text, fontsize=FS, color=N, ha=ha, va="center", style="italic",
-            bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none"))
-
-
+    ax.text(
+        x,
+        y,
+        text,
+        fontsize=FS,
+        color=N,
+        ha=ha,
+        va="center",
+        style="italic",
+        bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none"),
+    )
 
 
 def down(x, y0, y1, label=""):
@@ -310,10 +417,20 @@ def xr(t, dx):
 
 down(xr("Candidate", 0.9), mid_b("Candidate")[1], mid_t("Careers site and status page")[1])
 down(xr("Staff", 0.5), mid_b("Staff")[1], mid_t("Recruiter workspace")[1])
-down(xr("Careers site and status page", 0.8), mid_b("Careers site and status page")[1], mid_t("27 routers")[1], "HTTPS")
+down(
+    xr("Careers site and status page", 0.8),
+    mid_b("Careers site and status page")[1],
+    mid_t("27 routers")[1],
+    "HTTPS",
+)
 down(xr("Recruiter workspace", 0.5), mid_b("Recruiter workspace")[1], mid_t("Security")[1])
 down(xr("Domain services", 0.7), mid_b("27 routers")[1], mid_t("Domain services")[1])
-down(xr("M4 Assessment", 0.45), mid_b("Job queue (Platform)")[1], mid_t("M4 Assessment")[1], "run job")
+down(
+    xr("M4 Assessment", 0.45),
+    mid_b("Job queue (Platform)")[1],
+    mid_t("M4 Assessment")[1],
+    "run job",
+)
 yb = mid_b("M6 Ranking")[1] - 0.08  # bottom edge of the agents band
 down(xr("Database", 0.7), yb, mid_t("Database")[1], "SQL")
 down(xr("Ollama", 0.45), yb, mid_t("Ollama")[1], "prompts")
@@ -322,100 +439,108 @@ print("architecture", W, round(H, 2))
 save(f, "architecture")
 
 # ---------- pipeline to tests ----------
+# Drawn at the printed size (a full portrait page of the Test Plan), so the text prints at 12 pt.
+import textwrap
+
 pm = stats.per_module()
 name = {m[0]: m[1] for m in meta.MODULES}
-W, H = 16, 7.6
-f, ax = fig(W, H, k=0.74)
-ax.text(
-    W / 2,
-    H - 0.2,
-    "Pipeline stages, modules, requirements and tests (run of 17 December 2026)",
-    ha="center",
-    va="top",
-    fontsize=15,
-    fontweight="bold",
-    color=N,
-)
-stages = [
-    ("Stage 1", "Job posting", ["M1", "M2"]),
-    ("Stage 2", "Application", ["M3"]),
-    ("Stage 3", "Screening", ["M5", "M4"]),
-    ("Stage 4", "Shortlisting", ["M6"]),
-    ("Stages 5, 6", "Interviews", ["M7"]),
-    ("Stage 7", "Decision and offer", ["M8"]),
+FS = 12.2
+LINE = FS * 1.3 / 72
+W = 6.46
+LW = 1.42  # stage label column
+GAPY = 0.06
+X1 = LW + 0.17
+FULL = W - 0.05 - X1
+HALF = (FULL - 0.08) / 2
+rows = [
+    ("Stage 1\nJob posting", ["M1", "M2"], L),
+    ("Stage 2\nApplication", ["M3"], L),
+    ("Stage 3\nScreening", ["M4", "M5"], L),
+    ("Stage 4\nShortlisting", ["M6"], L),
+    ("Stages 5, 6\nInterviews", ["M7"], L),
+    ("Stage 7\nDecision, offer", ["M8"], L),
+    (None, ["M9", "M10"], G),
+    (None, ["Platform", "Orchestration"], G),
 ]
-sw = 2.45
-gap = 0.17
-x0 = 0.3
 
 
-def mb(x, y, m, w=2.15):
+def content(m, wide):
     v = pm[m]
-    import textwrap
+    if m == "Orchestration":
+        return (
+            "Orchestration, 8 FR",
+            "Dynamic agent orchestration",
+            "planned for FYDP-II",
+            "#595959",
+        )
+    title = f"{m}: {v['fr']} FR, {v['tests']} tests"
+    if v["partial"]:
+        st, col = f"{v['impl']} done, {v['partial']} partial (baseline)", "#9C5700"
+    else:
+        st, col = f"{v['tc_pass']} of {v['fr']} FR passed", "#1E6B34"
+    return title, name[m], st, col
 
-    box(
-        ax,
-        x,
-        y,
-        w,
-        1.55,
-        m,
-        f"{textwrap.fill(name[m], 24)}\n{v['fr']} FR  |  {v['tests']} tests",
-        head=True,
-        fs=8.6,
-    )
-    status = (
-        f"{v['impl']} done, {v['partial']} partial"
-        if v["partial"]
-        else f"{v['tc_pass']} of {v['fr']} FR passed"
+
+def wrapped(m, wide):
+    t, nm, st, col = content(m, wide)
+    return t, (nm if wide else textwrap.fill(nm, 24)), st, col
+
+
+def row_h(ms):
+    wide = len(ms) == 1
+    n = max(wrapped(m, wide)[1].count("\n") + 1 for m in ms)
+    return 0.42 + (n + 1) * LINE + 0.08, n
+
+
+H = sum(row_h(ms)[0] + GAPY for _, ms, _ in rows) + 0.14
+f, ax = fig(W, H)
+
+
+def mbox(x, y, w, h, m, wide):
+    t, nm, st, col = wrapped(m, wide)
+    box(ax, x, y, w, h, t, nm, head=True, fs=FS)
+    ty = y + h - 0.42 - (nm.count("\n") + 1) * LINE
+    ax.text(x + w / 2, ty, st, ha="center", va="top", fontsize=FS, fontweight="bold", color=col)
+
+
+def label(y, h, text, fill):
+    ax.add_patch(
+        FancyBboxPatch(
+            (0.05, y), LW, h, boxstyle="round,pad=0,rounding_size=0.08", fc=fill, ec=N, lw=1.2
+        )
     )
     ax.text(
-        x + w / 2,
-        y + 0.18,
-        status,
+        0.05 + LW / 2,
+        y + h / 2,
+        text,
         ha="center",
-        fontsize=9,
+        va="center",
+        fontsize=FS,
         fontweight="bold",
-        color="#9C5700" if v["partial"] else "#1E6B34",
+        color=N,
+        linespacing=1.3,
     )
 
 
-for i, (s, t, ms) in enumerate(stages):
-    x = x0 + i * (sw + gap)
-    band(ax, x, 2.75, sw, 4.25, f"{s}\n{t}")
-    for j, m in enumerate(ms):
-        mb(x + 0.15, 4.6 - j * 1.75, m)
-    if i:
-        arrow(ax, (x - gap - 0.02, 5.3), (x + 0.02, 5.3))
-band(ax, 0.3, 0.25, 15.4, 2.25, "Cross-cutting modules", fill=G, dashed=True)
-for i, m in enumerate(["M9", "M10", "Platform"]):
-    mb(0.6 + i * 2.5, 0.4, m)
-o = pm["Orchestration"]
-box(
-    ax,
-    8.4,
-    0.4,
-    3.6,
-    1.55,
-    "Orchestration (planned)",
-    f"Dynamic agent orchestration\n\n{o['fr']} FR specified, FYDP-II\nacceptance tests written later",
-    fill="white",
-    head=True,
-    fs=8.6,
-)
-tot_fr = sum(v["impl"] for v in pm.values())
-tot_part = sum(v["partial"] for v in pm.values())
-box(
-    ax,
-    12.3,
-    0.4,
-    3.2,
-    1.55,
-    "Totals (MVS)",
-    f"{tot_fr} FR done, {tot_part} partial\n(rule-based baseline)\n33 NFR verified\n{sum(1 for t in tc.TCS if t['result'] != 'Planned')} test cases executed\n3,091 automated tests",
-    fill="white",
-    head=True,
-    fs=8.6,
-)
+y = H - 0.03
+cross_top = None
+for i, (lab_, ms, fill) in enumerate(rows):
+    h, _ = row_h(ms)
+    if lab_ is None and cross_top is None:
+        y -= 0.1
+        ax.plot([0.05, W - 0.05], [y + 0.02, y + 0.02], color=N, lw=1.2, ls="--")
+        y -= 0.04
+        cross_top = y
+    y -= h
+    if lab_:
+        label(y, h, lab_, fill)
+    if len(ms) == 1:
+        mbox(X1, y, FULL, h, ms[0], True)
+    else:
+        mbox(X1, y, HALF, h, ms[0], False)
+        mbox(X1 + HALF + 0.08, y, HALF, h, ms[1], False)
+    y -= GAPY
+label(y + GAPY, cross_top - y - GAPY, "Cross-cutting\nmodules", G)
+print("pipeline_tests", W, round(H, 2))
 save(f, "pipeline_tests")
 print("ok")
