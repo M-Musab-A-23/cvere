@@ -232,154 +232,93 @@ ctx_label(5.45, 1.62, "read only")
 save(f, "context")
 
 # ---------- architecture ----------
-# Drawn at 11 x 8.2 inches so that it prints near full size on a landscape page: small canvas,
-# large type. The cross-cutting concerns are a table in the SDS, next to this figure.
-W, H = 11.0, 8.2
+# Drawn at the printed size (a full portrait page of the SDS), so every label prints at 12 pt.
+W = 6.46
+FS = 12.2
+LINE = FS * 1.3 / 72
+PADT = 0.31  # band label above the boxes
+
+
+def bh(n):  # height of a box with a title and n body lines
+    return 0.38 + n * LINE + 0.06
+
+
+BANDS = [  # label, rows of boxes: (title, body, width share), body lines
+    ("Users (web browser)", [[("Candidate", "no account: secret status link", 1), ("Staff", "Recruiter, Interviewer, Admin", 1)]], 1),
+    ("Presentation: React single page app", [[("Careers site and status page", "open jobs, apply, book interview,\nanswer offer, give feedback", 1), ("Recruiter workspace", "dashboard, pipeline, candidates,\njobs, rubrics, ranking, interviews", 1)]], 2),
+    ("API: FastAPI", [[("27 routers", "REST endpoints, Pydantic checks,\nslow work answered 202, queued", 1), ("Security", "session cookie, CSRF token, roles,\nlogin rate limits, headers", 1)]], 2),
+    ("Services", [[("Domain services", "parse, verify, assess,\nrank, shortlist, interview,\ndecide, offer, feedback", 1.08), ("Job queue (Platform)", "queue_jobs table;\nmodel lane: parse, rubric,\nassess, kit; other lane", 1.08), ("Audit log", "every state\nchange, with\nthe actor", 0.84)]], 3),
+    ("Agents (blinded input)", [
+        [("M2 Rubric", "receiver, parser,\ncritic, lint", 1), ("M3 Parsing", "extract, OCR,\nquarantine", 1), ("M4 Assessment", "claims, blinding,\nscoring", 1), ("M5 Verification", "GitHub, Crossref,\narXiv, links", 1)],
+        [("M6 Ranking", "bands, tiers,\nshortlist", 1), ("M7 Interview kit", "questions from\nblinded input", 1), ("M8 Decision", "packet, levels,\nbrief", 1), ("M9 Fairness", "selection rates,\nimpact ratio", 1)],
+    ], 2),
+    ("Data (organisation's machine)", [[("File storage", "CVs, letters,\nprivate names", 1), ("Database", "SQLite or\nPostgreSQL 16", 1), ("Ollama", "qwen2.5:3b,\nself-hosted", 1), ("Public sources", "GitHub, arXiv,\nCrossref (read)", 1)]], 2),
+]
+GAP_B, GAP_R, GAP_C, X0 = 0.07, 0.08, 0.08, 0.05
+heights = [PADT + len(rows) * bh(n) + (len(rows) - 1) * GAP_R + 0.08 for _, rows, n in BANDS]
+H = sum(heights) + GAP_B * (len(BANDS) - 1) + 0.04
 f, ax = fig(W, H)
-FS = 9.2  # body text
+pos = {}
+y = H - 0.02
+for (label, rows, n), hb in zip(BANDS, heights):
+    y -= hb
+    ax.add_patch(FancyBboxPatch((X0, y), W - 2 * X0, hb, boxstyle="round,pad=0,rounding_size=0.1",
+                                fc=G if label.startswith("Data") else L, ec=N, lw=1.3))
+    ax.text(X0 + 0.12, y + hb - 0.08, label, ha="left", va="top", fontsize=FS, fontweight="bold", color=N)
+    top = y + hb - PADT
+    agents = label.startswith("Agents")
+    for row in rows:
+        inner = W - 2 * X0 - 0.2 - GAP_C * (len(row) - 1)
+        tot = sum(r[2] for r in row)
+        x = X0 + 0.1
+        for t, body, share in row:
+            w = inner * share / tot
+            box(ax, x, top - bh(n), w, bh(n), t, body, fill="white", head=agents, fs=FS)
+            pos[t] = (x, top - bh(n), w, bh(n))
+            x += w + GAP_C
+        top -= bh(n) + GAP_R
+    y -= GAP_B
 
 
-def lbox(x, y, w, h, title, body="", fill="white", head=False):
-    box(ax, x, y, w, h, title, body, fill=fill, head=head, fs=FS)
+def mid_b(t, dx=0.5):
+    x, yy, w, h = pos[t]
+    return (x + w * dx, yy)
+
+
+def mid_t(t, dx=0.5):
+    x, yy, w, h = pos[t]
+    return (x + w * dx, yy + h)
 
 
 def elabel(x, y, text, ha="left"):
-    ax.text(
-        x,
-        y,
-        text,
-        fontsize=9,
-        color=N,
-        ha=ha,
-        va="center",
-        style="italic",
-        bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"),
-    )
+    ax.text(x, y, text, fontsize=FS, color=N, ha=ha, va="center", style="italic",
+            bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none"))
 
 
-LW = 7.55  # width of the layered stack
-band(ax, 0.1, 7.05, LW, 1.05, "Users (web browser)")
-lbox(1.0, 7.12, 2.6, 0.62, "Candidate", "no account: secret status link")
-lbox(4.2, 7.12, 3.1, 0.62, "Staff", "Recruiter, Interviewer, Admin (roles)")
-band(ax, 0.1, 5.55, LW, 1.35, "Presentation: React + TypeScript single page app")
-lbox(
-    0.25,
-    5.63,
-    3.55,
-    0.92,
-    "Careers site and status page",
-    "open jobs, apply, book interview,\nanswer offer, feedback, self-identification",
-)
-lbox(
-    3.95,
-    5.63,
-    3.55,
-    0.92,
-    "Recruiter workspace",
-    "dashboard, pipeline board, candidate page,\njobs, rubric editor, ranking, interviews, admin",
-)
-band(ax, 0.1, 4.05, LW, 1.35, "API: FastAPI (HTTPS, JSON)")
-lbox(
-    0.25,
-    4.13,
-    3.55,
-    0.92,
-    "27 routers",
-    "REST endpoints, Pydantic validation,\nslow work answered 202 and queued",
-)
-lbox(
-    3.95,
-    4.13,
-    3.55,
-    0.92,
-    "Security",
-    "session cookie and CSRF token, require_role,\nlogin rate limits, security headers",
-)
-band(ax, 0.1, 2.4, LW, 1.5, "Services")
-lbox(
-    0.25,
-    2.48,
-    2.55,
-    1.07,
-    "Domain services",
-    "parse, verify, assess, rank,\nshortlist, interviews, decisions,\noffers, feedback, retention",
-)
-lbox(
-    2.9,
-    2.48,
-    2.6,
-    1.07,
-    "Job queue (Platform)",
-    "queue_jobs table, priorities;\nmodel lane: parse, rubric, assess, kit;\nother lane: verify, rank, expiry",
-)
-lbox(5.6, 2.48, 1.9, 1.07, "Audit log", "every state change,\nactor from the session")
-band(ax, 0.1, 0.1, LW, 2.15, "Agents (blinded input, validated output)")
-agents = [
-    ("M2 Rubric", "receiver, parser,\ncritic, lint"),
-    ("M3 Parsing", "extract, OCR,\nquarantine, links"),
-    ("M4 Section agents", "claims, blinding,\nscoring"),
-    ("M5 Verification", "GitHub, Crossref,\narXiv, links"),
-    ("M6 Ranking", "bands, tiers,\nshortlist"),
-    ("M7 Interview kit", "questions from\nblinded input"),
-    ("M8 Decision", "packet, combined\nlevels, brief"),
-    ("M9 Fairness", "selection rates,\nimpact ratio, Fisher"),
-]
-for i, (t, b) in enumerate(agents):
-    r, c = divmod(i, 4)
-    box(ax, 0.25 + c * 1.83, 1.1 - r * 0.92, 1.73, 0.8, t, b, head=True, fs=8.6)
-band(ax, 7.85, 0.1, 3.05, 8.0, "Data and infrastructure\n(the organisation's machine)")
-lbox(
-    8.0,
-    5.95,
-    2.75,
-    1.1,
-    "Database",
-    "SQLite or PostgreSQL 16\n29 tables\nAlembic migrations",
-    fill=G,
-)
-lbox(
-    8.0,
-    4.45,
-    2.75,
-    1.1,
-    "File storage",
-    "CVs and offer letters\nrandom names, private\nsafety checked",
-    fill=G,
-)
-lbox(
-    8.0,
-    2.95,
-    2.75,
-    1.1,
-    "Ollama, qwen2.5:3b",
-    "self-hosted model\none call at a time\nno external AI service",
-    fill=G,
-)
-lbox(
-    8.0,
-    0.3,
-    2.75,
-    1.1,
-    "Public sources (read only)",
-    "GitHub API, Crossref, arXiv,\ncertificate pages",
-    fill=G,
-)
-arrow(ax, (2.3, 7.12), (2.3, 6.55))
-arrow(ax, (5.75, 7.12), (5.75, 6.55))
-arrow(ax, (3.4, 5.63), (3.4, 5.05))
-elabel(3.5, 5.47, "HTTPS")
-arrow(ax, (5.75, 5.63), (5.75, 5.05))
-arrow(ax, (1.5, 4.13), (1.5, 3.55))
-arrow(ax, (2.8, 3.0), (2.9, 3.0))
-arrow(ax, (4.6, 2.48), (4.6, 1.9))
-elabel(4.7, 2.33, "run job")
-arrow(ax, (7.65, 3.2), (8.0, 6.3))
-elabel(7.75, 5.05, "SQL", ha="center")
-arrow(ax, (7.65, 3.0), (8.0, 4.85))
-arrow(ax, (7.65, 1.45), (8.0, 3.4))
-elabel(7.75, 2.2, "blinded\nprompts", ha="center")
-arrow(ax, (7.65, 0.7), (8.0, 0.85))
-elabel(7.75, 0.45, "SSRF-safe", ha="center")
+
+
+def down(x, y0, y1, label=""):
+    arrow(ax, (x, y0), (x, y1))
+    if label:
+        elabel(x + 0.07, y1 + 0.16, label)
+
+
+def xr(t, dx):
+    x, yy, w, h = pos[t]
+    return x + w * dx
+
+
+down(xr("Candidate", 0.9), mid_b("Candidate")[1], mid_t("Careers site and status page")[1])
+down(xr("Staff", 0.5), mid_b("Staff")[1], mid_t("Recruiter workspace")[1])
+down(xr("Careers site and status page", 0.8), mid_b("Careers site and status page")[1], mid_t("27 routers")[1], "HTTPS")
+down(xr("Recruiter workspace", 0.5), mid_b("Recruiter workspace")[1], mid_t("Security")[1])
+down(xr("Domain services", 0.7), mid_b("27 routers")[1], mid_t("Domain services")[1])
+down(xr("M4 Assessment", 0.45), mid_b("Job queue (Platform)")[1], mid_t("M4 Assessment")[1], "run job")
+yb = mid_b("M6 Ranking")[1] - 0.08  # bottom edge of the agents band
+down(xr("Database", 0.7), yb, mid_t("Database")[1], "SQL")
+down(xr("Ollama", 0.45), yb, mid_t("Ollama")[1], "prompts")
+down(xr("Public sources", 0.35), yb, mid_t("Public sources")[1], "SSRF-safe")
+print("architecture", W, round(H, 2))
 save(f, "architecture")
 
 # ---------- pipeline to tests ----------
