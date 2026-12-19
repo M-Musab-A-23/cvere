@@ -651,6 +651,7 @@ def make(pages):
     d.figure(
         DIAG + "m2_runtime_sequence.png",
         "M2 runtime sequence from the recruiter's request to the stored rubric",
+        own_page=True,
         width=6.46,
         max_h=9.0,
     )
@@ -825,11 +826,13 @@ def make(pages):
     d.figure(
         DIAG + "deploy_laptop.png",
         "Deployment on the reference laptop (8 GB RAM, no GPU needed)",
+        own_page=True,
         width=6.0,
     )
     d.figure(
         DIAG + "deploy_gpu.png",
         "Optional deployment with the model on the laboratory GPU",
+        own_page=True,
         width=6.0,
     )
     d.table(
