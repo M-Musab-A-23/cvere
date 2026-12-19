@@ -134,6 +134,103 @@ def save(f, name):
     plt.close(f)
 
 
+# ---------- system context ----------
+# Drawn at the printed size (the full text width of the SRS page), so every label prints at 12 pt.
+W, H = 6.46, 5.65
+f, ax = fig(W, H)
+f.set_size_inches(W, H * 0.9)  # squeeze the layout vertically; the 12 pt text keeps its size
+FS = 12
+
+
+def ctx_label(x, y, text, ha="center"):
+    ax.text(
+        x,
+        y,
+        text,
+        fontsize=FS,
+        color=N,
+        ha=ha,
+        va="center",
+        style="italic",
+        linespacing=1.15,
+        bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none"),
+    )
+
+
+def cbox(x, y, w, h, title, body="", fill="white"):
+    """A box with its title (and body) centred vertically."""
+    ax.add_patch(
+        FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0,rounding_size=0.06", fc=fill, ec=N, lw=1.1
+        )
+    )
+    if body:
+        ax.text(
+            x + w / 2,
+            y + h / 2 + 0.13,
+            title,
+            ha="center",
+            va="center",
+            fontsize=FS + 1,
+            fontweight="bold",
+            color=T,
+        )
+        ax.text(
+            x + w / 2,
+            y + h / 2 - 0.16,
+            body,
+            ha="center",
+            va="center",
+            fontsize=FS,
+            color=T,
+            linespacing=1.15,
+        )
+    else:
+        ax.text(
+            x + w / 2,
+            y + h / 2,
+            title,
+            ha="center",
+            va="center",
+            fontsize=FS + 1,
+            fontweight="bold",
+            color=T,
+        )
+
+
+people = [
+    ("Candidate", "careers site,\nstatus link"),
+    ("Recruiter", "workspace"),
+    ("Interviewer", "kits,\nscorecards"),
+    ("Admin", "approvals,\nfairness"),
+]
+pw = 1.5
+for i, (who, use) in enumerate(people):
+    x = 0.05 + i * (pw + 0.12)
+    cbox(x, 5.05, pw, 0.5, who)
+band(ax, 0.05, 1.25, 4.35, 3.15, "CVere (system boundary)")
+for i, (who, use) in enumerate(people):
+    x = 0.05 + i * (pw + 0.12)
+    arrow(ax, (x + pw / 2, 5.05), (2.35 + i * 0.5, 4.0))
+    ctx_label(x + pw / 2, 4.72, use)
+cbox(0.3, 3.4, 3.85, 0.6, "React frontend")
+cbox(0.3, 2.3, 3.85, 0.6, "FastAPI backend and workers")
+arrow(ax, (1.2, 3.4), (1.2, 2.9), style="<|-|>")
+ctx_label(2.6, 3.15, "REST JSON, session cookie, CSRF")
+cbox(0.3, 1.4, 1.8, 0.55, "Database", fill=G)
+cbox(2.35, 1.4, 1.8, 0.55, "Files (data/)", fill=G)
+arrow(ax, (1.2, 2.3), (1.2, 1.95), style="<|-|>")
+arrow(ax, (3.25, 2.3), (3.25, 1.95), style="<|-|>")
+cbox(4.6, 3.2, 1.81, 0.95, "Ollama", "local model,\nsame machine", fill=G)
+arrow(ax, (4.15, 2.6), (4.6, 3.45), style="<|-|>")
+ctx_label(5.5, 2.75, "blinded prompts")
+band(ax, 0.05, 0.05, 6.36, 1.0, "Online verification only (read only)", dashed=True)
+for i, src in enumerate(["GitHub API", "Crossref", "arXiv", "Pages in the CV"]):
+    cbox(0.2 + i * 1.56, 0.13, 1.46, 0.46, src)
+arrow(ax, (3.6, 2.3), (5.0, 1.05), ls="--")
+ctx_label(5.45, 1.62, "read only")
+save(f, "context")
+
 # ---------- architecture ----------
 # Drawn at 11 x 8.2 inches so that it prints near full size on a landscape page: small canvas,
 # large type. The cross-cutting concerns are a table in the SDS, next to this figure.
