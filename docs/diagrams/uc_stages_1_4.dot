@@ -1,8 +1,8 @@
 digraph uc {
-graph [rankdir=LR fontname="Times-Roman" fontsize=18 labelloc=t label="Use case diagram: stages 1 to 4 (job posting to shortlisting)" nodesep=0.25 ranksep=1.1 splines=true];
-node [fontname="Times-Roman" fontsize=13]; edge [arrowhead=none color="#44546A"];
-"Recruiter" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Recruiter</font></td></tr></table>>];
-"Candidate" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">Candidate</font></td></tr></table>>];
+graph [rankdir=LR fontname="Times-Roman" fontsize=15 labelloc=t label="Use case diagram: stages 1 to 4 (job posting to shortlisting)" nodesep=0.2 ranksep=0.9 splines=true ratio=fill size="6.4,9.1!" margin=0.05];
+node [fontname="Times-Roman" fontsize=12.5 margin="0.06,0.03"]; edge [arrowhead=none color="#44546A"];
+"Recruiter" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="13">Recruiter</font></td></tr></table>>];
+"Candidate" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="13">Candidate</font></td></tr></table>>];
 "Local model" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nLocal model"];
 "Job queue" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nJob queue"];
 "Public sources" [shape=box style="rounded,filled" fillcolor="#F2F2F2" color="#1F3864" label="«system»\nPublic sources"];
@@ -35,5 +35,5 @@ subgraph cluster_sys { label="CVere" fontsize=16 style="rounded" color="#1F3864"
 "Candidate" -> "UC-17";
 "UC-22" -> "Job queue";
 "UC-22" -> "Local model";
-"UC-01" -> "UC-02" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=11 fontname="Times-Roman"];
+"UC-01" -> "UC-02" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=12 fontname="Times-Roman"];
 }

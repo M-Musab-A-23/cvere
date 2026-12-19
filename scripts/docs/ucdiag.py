@@ -43,12 +43,12 @@ def draw(name, title, ucs):
     right = list(dict.fromkeys(right))
     L = [
         "digraph uc {",
-        f'graph [rankdir=LR fontname="Times-Roman" fontsize=18 labelloc=t label="{title}" nodesep=0.25 ranksep=1.1 splines=true];',
-        'node [fontname="Times-Roman" fontsize=13]; edge [arrowhead=none color="#44546A"];',
+        f'graph [rankdir=LR fontname="Times-Roman" fontsize=15 labelloc=t label="{title}" nodesep=0.2 ranksep=0.9 splines=true ratio=fill size="6.4,9.1!" margin=0.05];',
+        'node [fontname="Times-Roman" fontsize=12.5 margin="0.06,0.03"]; edge [arrowhead=none color="#44546A"];',
     ]
     for a in left:
         L.append(
-            f'"{a}" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="14">{a}</font></td></tr></table>>];'
+            f'"{a}" [shape=plain label=<<table border="0" cellspacing="0" cellpadding="1"><tr><td fixedsize="true" width="44" height="80"><img src="actor.png" scale="true"/></td></tr><tr><td><font point-size="13">{a}</font></td></tr></table>>];'
         )
     for a in right:
         L.append(
@@ -77,12 +77,12 @@ def draw(name, title, ucs):
     for a, b in INCLUDES:
         if a in [u[0] for u in ucs] and b in [u[0] for u in ucs]:
             L.append(
-                f'"{a}" -> "{b}" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=11 fontname="Times-Roman"];'
+                f'"{a}" -> "{b}" [style=dashed arrowhead=vee constraint=false label="«include»" fontsize=12 fontname="Times-Roman"];'
             )
     L.append("}")
     p = OUT + name + ".dot"
     open(p, "w").write("\n".join(L))
-    for fmt, x in (("svg", []), ("png", ["-Gdpi=170"])):
+    for fmt, x in (("svg", []), ("png", ["-Gdpi=300"])):
         subprocess.run(
             ["dot", "-T" + fmt, *x, name + ".dot", "-o", name + "." + fmt], check=True, cwd=OUT
         )
