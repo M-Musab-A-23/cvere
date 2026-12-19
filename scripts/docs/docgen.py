@@ -534,6 +534,8 @@ class Doc:
         self.heading_toc.paragraph_format.space_before = Pt(0)
         self.toc_par = self.d.add_paragraph()
         self.toc_par.paragraph_format.space_before = Pt(0)
+        # the report itself starts on the page after the contents
+        self.d.add_page_break()
 
     def fill_toc(self, pages):
         anchor = self.toc_par
@@ -546,9 +548,10 @@ class Doc:
 
             P = Paragraph(par, anchor._parent)
             anchor = P
-            P.paragraph_format.space_before = Pt(0 if lvl == 2 else 4)
+            # single-spaced so the whole contents list fits on one page at 12 pt
+            P.paragraph_format.space_before = Pt(0 if lvl == 2 else 3)
             P.paragraph_format.space_after = Pt(0)
-            P.paragraph_format.line_spacing = 1.1
+            P.paragraph_format.line_spacing = 1.0
             P.paragraph_format.left_indent = Inches(0.3 * (lvl - 1))
             P.paragraph_format.tab_stops.add_tab_stop(
                 Inches(6.35), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
