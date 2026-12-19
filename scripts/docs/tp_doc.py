@@ -18,6 +18,8 @@ def make(pages):
         [("DOCUMENT", "Test Plan (IEEE 829)\nVersion 2.0")] + COVER,
     )
     d.toc_placeholder()
+    d.defer = True
+    d.chapter_pages = True
     d.heading("Version history")
     d.table(
         ["Version", "Date", "Author", "Change"],
@@ -58,6 +60,7 @@ def make(pages):
         align="ccll",
     )
     # 1
+    d.page_break()
     d.heading("1. Introduction")
     d.heading("1.1 Purpose", 2)
     d.p(
@@ -159,6 +162,9 @@ def make(pages):
         first_bold=True,
     )
     d.heading("2.2 Results by module", 2)
+    d.p(
+        "The charts at the end of this chapter show the test cases per module and per quality attribute, the automated tests by level, and the pipeline stages with their requirements and test results."
+    )
     rows = []
     tot = collections.Counter()
     for mid, name, owner, stage in meta.MODULES:
@@ -237,7 +243,9 @@ def make(pages):
         "Auto tests: distinct automated test functions referenced by the module's requirements in the traceability matrix; a test can verify several requirements. Partial: requirements whose rule-based baseline passes its test cases (marked Pass (baseline)) but whose LLM-driven version is not built, so they are not counted as done (SRS Section 4.0).",
         size=9,
     )
-    d.figure(DIAG + "chart_tc_per_module.png", "Functional test cases per module", width=6.0)
+    d.figure(
+        DIAG + "chart_tc_per_module.png", "Functional test cases per module", width=6.0, kind="H"
+    )
     rows = []
     for cat in CATS:
         g = [t for t in TCS if t["group"] == cat]
@@ -271,15 +279,19 @@ def make(pages):
         align="lccccl",
         first_bold=True,
     )
-    d.figure(DIAG + "chart_nfr.png", "Non-functional requirements and their test cases", width=6.0)
-    d.figure(DIAG + "chart_tests_by_level.png", "Executed automated tests by level", width=6.0)
-    d.figures_landscape(
-        [
-            (
-                DIAG + "pipeline_tests.png",
-                "Pipeline stages mapped to modules, requirements and test results",
-            )
-        ]
+    d.figure(
+        DIAG + "chart_nfr.png",
+        "Non-functional requirements and their test cases",
+        width=6.0,
+        kind="H",
+    )
+    d.figure(
+        DIAG + "chart_tests_by_level.png", "Executed automated tests by level", width=6.0, kind="H"
+    )
+    d.figure(
+        DIAG + "pipeline_tests.png",
+        "Pipeline stages mapped to modules, requirements and test results",
+        own_page=True,
     )
     # 3 strategy
     d.heading("3. Test strategy")
@@ -890,7 +902,12 @@ def make(pages):
         "Test risks",
         size=8.5,
     )
-    d.heading("Appendix A. How to run the tests")
+    d.flush_figures()
+    d.chapter_pages = False
+    if d.orient == "L":
+        d._start_page("P")
+        d._break_next = False
+    d.heading("Appendix A. How to run the tests", new_page=True)
     d.table(
         ["Suite", "Command"],
         [
