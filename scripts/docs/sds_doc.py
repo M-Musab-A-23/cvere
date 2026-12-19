@@ -14,6 +14,8 @@ def make(pages):
         [("DOCUMENT", "Software Design Specification\nVersion 2.0")] + COVER,
     )
     d.toc_placeholder()
+    d.defer = True
+    d.chapter_pages = True
     d.heading("Version history")
     d.table(
         ["Version", "Date", "Author", "Change"],
@@ -113,14 +115,16 @@ def make(pages):
         "Design summary",
     )
     # 2
-    d.figures_landscape(
-        heading=[("2. Architecture", 1), ("2.1 Architecture diagram", 2)],
-        figs=[
-            (
-                DIAG + "architecture.png",
-                "CVere architecture: users, presentation, API, services, agents, and the data and infrastructure on the organisation's machine",
-            )
-        ],
+    d.heading("2. Architecture")
+    d.heading("2.1 Architecture diagram", 2)
+    d.p(
+        "The architecture diagram"
+        + " at the end of this chapter"
+        + " shows the layers from the browser to the agents, and the database, files and local model on the organisation's machine."
+    )
+    d.figure(
+        DIAG + "architecture.png",
+        "CVere architecture, from the browser to the data on the organisation's machine",
     )
     d.p(
         "Requests from the browser reach FastAPI routers, which check the session, the CSRF token and the role, then call domain services. Slow work (parsing, verification, assessment, ranking, rubric and kit generation) is written to the job queue and answered with 202; workers run the agents and chain the next job in the same transaction. Agents receive blinded text and return validated JSON. Data never leaves the machine except the read only verification requests.",
@@ -322,7 +326,7 @@ def make(pages):
     )
     d.heading("2.4 Module dependencies (generated from the code)", 2)
     d.p(
-        "scripts/diagrams/from_code.py reads every import statement of backend/app and agents/ and counts the imports between the parts of the system. The result is shown at three levels of detail: by layer (Figure below), every dependency with its number of imports (table), and the agent layer in full.",
+        "scripts/diagrams/from_code.py reads every import statement of backend/app and agents/ and counts the imports between the parts of the system. The result is shown at three levels of detail: by layer (figure at the end of this chapter), every dependency with its number of imports (table), and the agent layer in full.",
         size=10.5,
     )
     d.figure(
@@ -397,6 +401,11 @@ def make(pages):
         "Actors",
     )
     d.heading("3.2 Use case diagrams", 2)
+    d.p(
+        "The two use case diagrams"
+        + " at the end of this chapter"
+        + " show the 23 use cases inside the system boundary with their actors: stages 1 to 4 (posting to shortlist) and stages 5 to 7 (interviews to offer)."
+    )
     d.figure(
         DIAG + "uc_stages_1_4.png",
         "Use case diagram, stages 1 to 4: job posting, application, screening and shortlisting",
@@ -471,23 +480,25 @@ def make(pages):
             first_bold=True,
         )
     # 4 structure
-    d.figures_landscape(
-        heading=[("4. Structural design", 1), ("4.1 Class diagram", 2)],
-        figs=[
-            (
-                DIAG + "class_main.png",
-                "Main classes: job runner and handlers, claims and corroboration, the Verifier interface, aggregation and the interview kit inputs",
-            )
-        ],
+    d.heading("4. Structural design")
+    d.heading("4.1 Class diagram", 2)
+    d.p(
+        "The class diagram"
+        + " at the end of this chapter"
+        + " shows the main classes: the job runner and its handlers, claims and their corroboration, the Verifier interface, score aggregation and the inputs of the interview kit."
+    )
+    d.figure(
+        DIAG + "class_main.png",
+        "Main classes: job runner and handlers, claims and corroboration, the Verifier interface, aggregation and the interview kit inputs",
     )
     d.heading("4.2 Database (generated from the ORM models)", 2)
     d.p(
-        'The diagrams below are drawn by scripts/diagrams/from_code.py from the SQLAlchemy metadata, so they always match backend/app/models.py. Crow\'s foot ends mark the "many" side; labels name the foreign key.',
+        'The diagrams at the end of this chapter are drawn by scripts/diagrams/from_code.py from the SQLAlchemy metadata, so they always match backend/app/models.py. Crow\'s foot ends mark the "many" side; labels name the foreign key.',
         size=10.5,
     )
     d.figure(
         DIAG + "er_overview.png",
-        "Database overview: 29 tables and their foreign keys (table names only; keys in the diagrams below, all columns in the data dictionary)",
+        "Database overview: 29 tables and their foreign keys (table names only; keys in the domain diagrams, all columns in the data dictionary)",
         width=6.46,
         max_h=9.0,
     )
@@ -554,15 +565,17 @@ def make(pages):
         "Agent packages",
     )
     # 5 behaviour
-    d.figures_landscape(
-        heading=[("5. Interaction and state design", 1), ("5.1 Sequence diagrams", 2)],
-        figs=[
-            (DIAG + "seq_apply_parse.png", "Sequence, part 1: apply and parse (UC-04, UC-05)"),
-            (
-                DIAG + "seq_interview_kit.png",
-                "Sequence: invitation and interview kit generation (UC-09, UC-12)",
-            ),
-        ],
+    d.heading("5. Interaction and state design")
+    d.heading("5.1 Sequence diagrams", 2)
+    d.p(
+        "The sequence diagrams"
+        + " at the end of this chapter"
+        + " follow one candidate from application to offer: apply and parse; verify, assess and rank; invitation and interview kit; booking and scorecards; decision packet and approval; offer and answer."
+    )
+    d.figure(DIAG + "seq_apply_parse.png", "Sequence, part 1: apply and parse (UC-04, UC-05)")
+    d.figure(
+        DIAG + "seq_interview_kit.png",
+        "Sequence: invitation and interview kit generation (UC-09, UC-12)",
     )
     d.figure(
         DIAG + "seq_verify_assess_rank.png",
@@ -589,6 +602,11 @@ def make(pages):
         max_h=9.0,
     )
     d.heading("5.2 State diagrams", 2)
+    d.p(
+        "The state diagrams"
+        + " at the end of this chapter"
+        + " give the states and transitions of an application, a background job and a rubric version."
+    )
     d.figure(
         DIAG + "state_application.png",
         "State machine: application stages (one table of allowed moves, FR-54)",
@@ -598,14 +616,16 @@ def make(pages):
     d.figure(DIAG + "state_queue.png", "State machine: background job (FR-73, FR-74)", width=5.0)
     d.figure(DIAG + "state_rubric.png", "State machine: rubric versions (FR-07)", width=3.4)
     # 6 module detail
-    d.figures_landscape(
-        heading=[("6. Module design and algorithms", 1), ("6.1 M2: dynamic rubric generator", 2)],
-        figs=[
-            (
-                DIAG + "m2_pipeline.png",
-                "M2 end to end pipeline: prepare and gate, synthesis, guardrails, critic and lint",
-            )
-        ],
+    d.heading("6. Module design and algorithms")
+    d.heading("6.1 M2: dynamic rubric generator", 2)
+    d.p(
+        "The M2 diagrams"
+        + " at the end of this chapter"
+        + " show the end to end pipeline, the two synthesis modes with their fallbacks, the bounded critic loop and the runtime sequence."
+    )
+    d.figure(
+        DIAG + "m2_pipeline.png",
+        "M2 end to end pipeline: prepare and gate, synthesis, guardrails, critic and lint",
     )
     d.figure(
         DIAG + "m2_modes_single.png", "M2 synthesis, single mode, with its fallback", width=5.0
@@ -799,6 +819,9 @@ def make(pages):
     )
     # 8 deployment
     d.heading("8. Deployment")
+    d.p(
+        "CVere runs on one machine: the reference laptop with 8 GB RAM and no GPU, or a lab machine with a GPU for larger models. The two deployment diagrams at the end of this chapter show both; the table below lists the checks that run on every change."
+    )
     d.figure(
         DIAG + "deploy_laptop.png",
         "Deployment on the reference laptop (8 GB RAM, no GPU needed)",
@@ -947,6 +970,7 @@ def make(pages):
         "Orchestration roadmap (provisional)",
         align="ccl",
     )
+    d.flush_figures()
     if pages is not None:
         d.fill_toc(pages)
     return d
