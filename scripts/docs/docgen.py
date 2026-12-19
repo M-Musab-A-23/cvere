@@ -348,7 +348,7 @@ class Doc:
             cover_pr.append(va)
         d.sections[-1].different_first_page_header_footer = False
 
-    def heading(self, text, level=1):
+    def heading(self, text, level=1, new_page=False):
         if level == 1 and self.chapter_pages:
             self.flush_figures()
             if self.orient == "L":
@@ -359,7 +359,9 @@ class Doc:
         else:
             brk = False
         h = self.d.add_heading(level=level)
-        if brk:
+        if getattr(self, "_toc_break", False):
+            new_page, self._toc_break = True, False
+        if brk or new_page:
             h.paragraph_format.page_break_before = True
         r = h.add_run(text)
         _font(r, {1: 18, 2: 16, 3: 14}[level], True, color=BLACK)
@@ -511,7 +513,14 @@ class Doc:
             box = diff.point(lambda v: 255 if v > 12 else 0).getbbox()
             if box:
                 pad = 12
-                bg = bg.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(bg.width, box[2] + pad), min(bg.height, box[3] + pad)))
+                bg = bg.crop(
+                    (
+                        max(0, box[0] - pad),
+                        max(0, box[1] - pad),
+                        min(bg.width, box[2] + pad),
+                        min(bg.height, box[3] + pad),
+                    )
+                )
             bg.quantize(colors=96, method=Image.Quantize.MEDIANCUT).save(p2, optimize=True)
         return p2
 
@@ -535,10 +544,10 @@ class Doc:
         par.add_run().add_picture(path, width=Inches(wi))
         self.caption("Figure", caption)
 
-    def figure(self, path, caption, width=6.3, max_h=8.0, own_page=False):
+    def figure(self, path, caption, width=6.3, max_h=8.0, own_page=False, kind=None):
         """own_page: when laid out at the end of a chapter, never share a page with text."""
         if self.defer:
-            self.pending.append((path, caption, own_page))
+            self.pending.append((path, caption, own_page, kind))
             return
         p2 = self._cached(path)
         w, h = Image.open(p2).size
@@ -590,7 +599,7 @@ class Doc:
             r = par.add_run(f"QQF{n}QQ")
             r.font.size = Pt(2)
         items = []
-        for path, caption, own in figs:
+        for path, caption, own, want in figs:
             p2 = self._cached(path)
             w, h = Image.open(p2).size
             PW, PH = self.AREA["P"]
@@ -598,21 +607,32 @@ class Doc:
             wp = self._fit(w, h, PW, PH, caption)
             wl = self._fit(w, h, LW, LH, caption)
             wh = self._fit(w, h, PW, PH / 2 - 0.05, caption)
-            items.append([p2, caption, w, h, {"P": wp, "L": wl, "H": wh}, None, own])
+            items.append([p2, caption, w, h, {"P": wp, "L": wl, "H": wh}, want, own])
         area = lambda it, k: it[4][k] ** 2 * it[3] / it[2]
         for it in items:
             best = max(area(it, "P"), area(it, "L"))
-            it[5] = ("H" if area(it, "H") >= 0.85 * best else ("P" if area(it, "P") >= area(it, "L") else "L"))
+            if it[5]:  # the caller chose the layout (a chart drawn at half-page size)
+                continue
+            it[5] = (
+                "H"
+                if area(it, "H") >= 0.85 * best
+                else ("P" if area(it, "P") >= area(it, "L") else "L")
+            )
             if it[6] and it[5] == "H":
                 it[5] = "P" if area(it, "P") >= area(it, "L") else "L"
         i = 0
         free = self.room.get(n, 0) if self.orient == "P" else 0
         if free > 2.0:
+
             def score(it):
                 if it[6]:
                     return 0, 0
                 wf = self._fit(it[2], it[3], self.AREA["P"][0], free, it[1])
-                return wf ** 2 * it[3] / it[2] / max(area(it, "P"), area(it, "L")), wf
+                if it[5] == "H":  # a half-page figure goes there only at (almost) its full size
+                    r = wf**2 * it[3] / it[2] / area(it, "H")
+                    return (r if r >= 0.95 else 0), wf
+                return wf**2 * it[3] / it[2] / max(area(it, "P"), area(it, "L")), wf
+
             j = max(range(len(items)), key=lambda j: score(items[j])[0])
             sc, wf = score(items[j])
             if sc >= (0.7 if free < 3.5 else 0.4):
@@ -624,7 +644,7 @@ class Doc:
                     free2 = free - wf * h / w - self._cap_h(cap, 6.46) - 0.15
                     q = items[1]
                     wq = self._fit(q[2], q[3], self.AREA["P"][0], free2, q[1])
-                    if free2 > 2.0 and wq ** 2 * q[3] / q[2] >= 0.85 * area(q, "H"):
+                    if free2 > 2.0 and wq**2 * q[3] / q[2] >= 0.85 * area(q, "H"):
                         self._place(q[0], q[1], wq)
                         i = 2
         while i < len(items):
@@ -689,8 +709,9 @@ class Doc:
         self.heading_toc.paragraph_format.space_before = Pt(0)
         self.toc_par = self.d.add_paragraph()
         self.toc_par.paragraph_format.space_before = Pt(0)
-        # the report itself starts on the page after the contents
-        self.d.add_page_break()
+        # the report itself starts on the page after the contents: the next heading opens a page
+        # (a page break paragraph would make a blank page when the contents fill their page)
+        self._toc_break = True
 
     def fill_toc(self, pages):
         anchor = self.toc_par

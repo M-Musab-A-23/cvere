@@ -9,7 +9,10 @@ import config
 SRC = config.DIAG + "src/class_main.mmd"
 GROUPS = [
     ("Job runner (Platform)", ["JobRunner", "Handler", "JobContext", "Followup"]),
-    ("Claims and verification (M4, M5)", ["Claim", "Corroboration", "Verifier", "VerificationResult"]),
+    (
+        "Claims and verification (M4, M5)",
+        ["Claim", "Corroboration", "Verifier", "VerificationResult"],
+    ),
     ("Scoring (M4)", ["Aggregate", "DimensionOutcome", "Evidence"]),
     ("Ranking (M6)", ["CandidateInput", "DimInput"]),
     ("Interview kit (M7)", ["KitInput", "KitResult"]),
@@ -39,10 +42,10 @@ def node(name):
 
 
 ARROW = {
-    "..>": 'style=dashed arrowhead=vee',
-    "o--": 'dir=back arrowtail=odiamond',
-    "*--": 'dir=back arrowtail=diamond',
-    "-->": 'arrowhead=vee',
+    "..>": "style=dashed arrowhead=vee",
+    "o--": "dir=back arrowtail=odiamond",
+    "*--": "dir=back arrowtail=diamond",
+    "-->": "arrowhead=vee",
 }
 L_ = [
     "digraph classes {",
@@ -51,7 +54,9 @@ L_ = [
     'edge [fontname="Liberation Serif" fontsize=12 color="#44546A"];',
 ]
 for i, (label, names) in enumerate(GROUPS):
-    L_.append(f'subgraph cluster_{i} {{ label="{label}" labeljust=l style="rounded,dashed" color="{N}";')
+    L_.append(
+        f'subgraph cluster_{i} {{ label="{label}" labeljust=l style="rounded,dashed" color="{N}";'
+    )
     L_ += [node(n) for n in names]
     L_.append("}")
 for a, ma, op, mb, b, lab in rels:
@@ -75,7 +80,11 @@ L_.append('"Followup" -> "Aggregate" [style=invis];')
 L_.append("}")
 open(config.DIAG + "class_main.dot", "w").write("\n".join(L_))
 for fmt, x in (("png", ["-Gdpi=300"]), ("svg", [])):
-    subprocess.run(["dot", "-T" + fmt, *x, "class_main.dot", "-o", "class_main." + fmt], check=True, cwd=config.DIAG)
+    subprocess.run(
+        ["dot", "-T" + fmt, *x, "class_main.dot", "-o", "class_main." + fmt],
+        check=True,
+        cwd=config.DIAG,
+    )
 print("ok", len(classes), "classes", len(rels), "relations")
 
 # Graphviz leaves a black frame round the PNG when it scales to the page: paint it white.
